@@ -32,7 +32,7 @@ export default function HymnsLibraryPage() {
       <section className="px-4 md:px-8 max-w-7xl mx-auto flex flex-col md:flex-row gap-8">
 
         {/* Main Library */}
-        <div className="flex-1 space-y-6">
+        {/* <div className="flex-1 space-y-6">
           <div className="flex justify-between items-center bg-surface-container-low p-2 rounded-xl sticky top-0 z-10">
             <div className="flex gap-2">
               <button className="px-4 py-2 bg-surface-container-lowest text-primary shadow-sm rounded-lg font-bold text-sm">Tất cả</button>
@@ -57,10 +57,10 @@ export default function HymnsLibraryPage() {
               </Link>
             ))}
           </div>
-        </div>
+        </div> */}
 
         {/* Setlists / Playlists Sidebar */}
-        <div className="w-full md:w-80 space-y-6">
+        {/* <div className="w-full md:w-80 space-y-6">
           <div className="bg-surface-container-high p-6 rounded-2xl">
             <div className="flex justify-between items-center mb-6">
               <div className="flex items-center gap-2">
@@ -92,8 +92,15 @@ export default function HymnsLibraryPage() {
               </div>
             </div>
           </div>
+        </div> */}
+
+        {/* Đang phát triển */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className='w-full flex items-center justify-center'>
+            <p className='text-on-surface-variant'>Đang phát triển</p>
+          </div>
         </div>
-      </section>
-    </div>
+      </section >
+    </div >
   );
 }

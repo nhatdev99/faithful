@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { useEffect, useState, useRef } from 'react';
 import { ChevronLeft, ChevronRight, Settings2, Bookmark, Search, X, Copy, Share, ImagePlus, Pencil } from 'lucide-react';
@@ -429,55 +429,57 @@ export default function BibleReaderPage() {
 
       {/* â”€â”€ Selection Floating Toolbar â”€â”€ */}
       {isSelectionMode && selectedVerses.length > 0 && (
-        <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 animate-in slide-in-from-bottom-5 duration-300">
-          <div className="bg-surface-container-high/90 backdrop-blur-xl border border-primary/20 rounded-full px-4 py-2 shadow-2xl flex items-center gap-4">
-            <div className="px-3 py-1 bg-primary/10 rounded-full border border-primary/20">
-              <span className="text-sm font-bold text-primary">
-                Đã chọn {selectedVerses.length} câu
+        <div className="fixed bottom-20 md:bottom-24 left-1/2 -translate-x-1/2 z-50 animate-in slide-in-from-bottom-5 duration-300 max-w-[95vw]">
+          <div className="bg-surface-container-high/90 backdrop-blur-xl border border-primary/20 rounded-full px-2 sm:px-4 py-2 shadow-2xl flex items-center gap-2 sm:gap-4 overflow-hidden">
+            <div className="px-2 sm:px-3 py-1 bg-primary/10 rounded-full border border-primary/20 flex-shrink-0">
+              <span className="text-xs sm:text-sm font-bold text-primary whitespace-nowrap">
+                <span className="hidden sm:inline">Đã chọn </span>
+                {selectedVerses.length}
+                <span className="hidden sm:inline"> câu</span>
               </span>
             </div>
 
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-0.5 sm:gap-1">
               <button
                 onClick={handleCopySelected}
-                className="p-2 text-on-surface-variant hover:text-primary hover:bg-primary/10 rounded-full transition-all"
+                className="p-1.5 sm:p-2 text-on-surface-variant hover:text-primary hover:bg-primary/10 rounded-full transition-all"
                 title="Sao chép"
               >
-                <Copy size={20} />
+                <Copy size={18} className="sm:w-5 sm:h-5" />
               </button>
               <button
                 onClick={handleSaveAllSelected}
-                className="p-2 text-on-surface-variant hover:text-secondary hover:bg-secondary/10 rounded-full transition-all"
+                className="p-1.5 sm:p-2 text-on-surface-variant hover:text-secondary hover:bg-secondary/10 rounded-full transition-all"
                 title="Lưu tất cả"
               >
-                <Bookmark size={20} />
+                <Bookmark size={18} className="sm:w-5 sm:h-5" />
               </button>
               <button
                 onClick={openNoteDialogFromSelected}
-                className="p-2 text-on-surface-variant hover:text-secondary hover:bg-secondary/10 rounded-full transition-all"
+                className="p-1.5 sm:p-2 text-on-surface-variant hover:text-secondary hover:bg-secondary/10 rounded-full transition-all"
                 title="Ghi chú"
               >
-                <Pencil size={20} />
+                <Pencil size={18} className="sm:w-5 sm:h-5" />
               </button>
               <button
                 onClick={handleShareSelectedToCommunity}
-                className="p-2 text-on-surface-variant hover:text-primary hover:bg-primary/10 rounded-full transition-all"
+                className="p-1.5 sm:p-2 text-on-surface-variant hover:text-primary hover:bg-primary/10 rounded-full transition-all"
                 title="Đăng bài viết"
               >
-                <Share size={20} />
+                <Share size={18} className="sm:w-5 sm:h-5" />
               </button>
             </div>
 
-            <div className="w-px h-6 bg-outline-variant/30 mx-1" />
+            <div className="w-px h-6 bg-outline-variant/30 mx-0.5 sm:mx-1 flex-shrink-0" />
 
             <button
               onClick={() => {
                 setIsSelectionMode(false);
                 setSelectedVerses([]);
               }}
-              className="p-2 text-on-surface-variant hover:text-error-fixed hover:bg-error-fixed/10 rounded-full transition-all"
+              className="p-1.5 sm:p-2 text-on-surface-variant hover:text-error-fixed hover:bg-error-fixed/10 rounded-full transition-all flex-shrink-0"
             >
-              <X size={20} />
+              <X size={18} className="sm:w-5 sm:h-5" />
             </button>
           </div>
         </div>

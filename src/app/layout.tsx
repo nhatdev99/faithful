@@ -27,7 +27,7 @@ export const metadata: Metadata = {
   creator: "Vo Thanh Nhat",
   publisher: "Trung Tín",
   icons: {
-    icon: "/faithful.png",
+    icon: "/icon.png",
   },
   openGraph: {
     type: "website",

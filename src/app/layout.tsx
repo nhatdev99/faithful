@@ -7,10 +7,42 @@ import { Providers } from "@/components/Providers";
 import { Toaster } from "sonner";
 
 export const metadata: Metadata = {
-  title: "Trung Tín - Thờ phượng và học Kinh Thánh mỗi ngày",
-  description: "Ứng dụng thờ phượng và học Kinh Thánh mỗi ngày. Cầu nguyện, ghi chú, chia sẻ và kết nối với cộng đồng Cơ Đốc",
+  title: {
+    template: "%s | Trung Tín",
+    default: "Trung Tín - Thờ phượng và Học Kinh Thánh",
+  },
+  description:
+    "Ứng dụng đọc Kinh Thánh, ca hát Thánh Ca, ghi chú bài giảng và kết nối cộng đồng tín hữu Cơ Đốc Giáo tại Việt Nam.",
+  keywords: [
+    "Kinh Thánh",
+    "Trung Tín",
+    "Thánh Ca",
+    "Lời Chúa",
+    "Cầu nguyện",
+    "Cơ Đốc Giáo",
+    "Học Kinh Thánh",
+    "Faithful App",
+  ],
+  authors: [{ name: "Vo Thanh Nhat" }],
+  creator: "Vo Thanh Nhat",
+  publisher: "Trung Tín",
   icons: {
     icon: "/favicon.ico",
+  },
+  openGraph: {
+    type: "website",
+    locale: "vi_VN",
+    url: "https://faithful-vn.vercel.app",
+    siteName: "Trung Tín",
+    title: "Trung Tín - Thờ phượng và Học Kinh Thánh",
+    description:
+      "Nền tảng kỹ thuật số dành cho cộng đồng Cơ Đốc: Đọc Kinh Thánh, ghi chú và kết nối.",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Trung Tín - Thờ phượng và Học Kinh Thánh",
+    description:
+      "Ứng dụng đọc Kinh Thánh và cộng đồng Cơ Đốc giáo.",
   },
 };
 

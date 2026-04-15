@@ -43,7 +43,7 @@ export default function BibleReaderPage() {
   const [noteSubmitting, setNoteSubmitting] = useState(false);
 
   // Selection states
-  const [selectedVerses, setSelectedVerses] = useState<{verse: number, text: string}[]>([]);
+  const [selectedVerses, setSelectedVerses] = useState<{ verse: number, text: string }[]>([]);
   const [isSelectionMode, setIsSelectionMode] = useState(false);
 
   const bookMeta = currentPosition ? getBookMeta(currentPosition.bookId) : null;
@@ -146,7 +146,7 @@ export default function BibleReaderPage() {
       .map(v => `${v.verse}. ${v.text}`)
       .join('\n');
     const citation = `${bookName} ${currentPosition.chapter}:${selectedVerses.map(v => v.verse).join(',')}`;
-    
+
     navigator.clipboard.writeText(`${citation}\n\n${text}`);
     toast.success("Đã sao chép các câu đã chọn");
   };
@@ -380,7 +380,7 @@ export default function BibleReaderPage() {
                   )}
                   <div className="paragraph-section inline">
                     {section.verses.map((verse) => (
-                      <VerseItem 
+                      <VerseItem
                         key={verse.verse}
                         verse={verse}
                         bookId={currentPosition.bookId}
@@ -430,36 +430,36 @@ export default function BibleReaderPage() {
       {/* â”€â”€ Selection Floating Toolbar â”€â”€ */}
       {isSelectionMode && selectedVerses.length > 0 && (
         <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 animate-in slide-in-from-bottom-5 duration-300">
-          <div className="bg-surface-container-high/90 backdrop-blur-xl border border-primary/20 rounded-full px-4 py-2 shadow-2xl flex flex-wrap items-center gap-4">
+          <div className="bg-surface-container-high/90 backdrop-blur-xl border border-primary/20 rounded-full px-4 py-2 shadow-2xl flex items-center gap-4">
             <div className="px-3 py-1 bg-primary/10 rounded-full border border-primary/20">
               <span className="text-sm font-bold text-primary">
                 Đã chọn {selectedVerses.length} câu
               </span>
             </div>
-            
+
             <div className="flex items-center gap-1">
-              <button 
+              <button
                 onClick={handleCopySelected}
                 className="p-2 text-on-surface-variant hover:text-primary hover:bg-primary/10 rounded-full transition-all"
                 title="Sao chép"
               >
                 <Copy size={20} />
               </button>
-              <button 
+              <button
                 onClick={handleSaveAllSelected}
                 className="p-2 text-on-surface-variant hover:text-secondary hover:bg-secondary/10 rounded-full transition-all"
                 title="Lưu tất cả"
               >
                 <Bookmark size={20} />
               </button>
-              <button 
+              <button
                 onClick={openNoteDialogFromSelected}
                 className="p-2 text-on-surface-variant hover:text-secondary hover:bg-secondary/10 rounded-full transition-all"
                 title="Ghi chú"
               >
                 <Pencil size={20} />
               </button>
-              <button 
+              <button
                 onClick={handleShareSelectedToCommunity}
                 className="p-2 text-on-surface-variant hover:text-primary hover:bg-primary/10 rounded-full transition-all"
                 title="Đăng bài viết"
@@ -467,10 +467,10 @@ export default function BibleReaderPage() {
                 <Share size={20} />
               </button>
             </div>
-            
+
             <div className="w-px h-6 bg-outline-variant/30 mx-1" />
-            
-            <button 
+
+            <button
               onClick={() => {
                 setIsSelectionMode(false);
                 setSelectedVerses([]);

@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+
+<html class="light" lang="vi"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif:wght@400;700&amp;family=Manrope:wght@400;500;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            "colors": {
+                    "inverse-surface": "#303221",
+                    "tertiary-fixed-dim": "#a4d393",
+                    "inverse-primary": "#bfc2ff",
+                    "outline-variant": "#c6c5d5",
+                    "surface-container": "#efefd7",
+                    "on-primary-fixed-variant": "#3239a3",
+                    "outline": "#767684",
+                    "on-surface": "#1b1d0e",
+                    "primary-fixed-dim": "#bfc2ff",
+                    "error": "#ba1a1a",
+                    "on-error": "#ffffff",
+                    "on-tertiary-container": "#68945a",
+                    "on-tertiary": "#ffffff",
+                    "on-secondary": "#ffffff",
+                    "surface-container-low": "#f5f5dc",
+                    "surface-container-high": "#eaead1",
+                    "on-secondary-container": "#785a1a",
+                    "primary": "#00003c",
+                    "surface-tint": "#4b53bc",
+                    "surface-container-lowest": "#ffffff",
+                    "surface-variant": "#e4e4cc",
+                    "surface-bright": "#fbfbe2",
+                    "on-surface-variant": "#464653",
+                    "on-secondary-fixed-variant": "#5d4201",
+                    "background": "#fbfbe2",
+                    "tertiary": "#000e00",
+                    "on-tertiary-fixed-variant": "#28501e",
+                    "on-background": "#1b1d0e",
+                    "inverse-on-surface": "#f2f2d9",
+                    "on-error-container": "#93000a",
+                    "on-tertiary-fixed": "#022100",
+                    "error-container": "#ffdad6",
+                    "secondary": "#775a19",
+                    "tertiary-container": "#022800",
+                    "on-secondary-fixed": "#261900",
+                    "tertiary-fixed": "#c0f0ad",
+                    "surface-container-highest": "#e4e4cc",
+                    "on-primary-fixed": "#00006e",
+                    "on-primary": "#ffffff",
+                    "surface-dim": "#dbdcc3",
+                    "surface": "#fbfbe2",
+                    "secondary-fixed": "#ffdea5",
+                    "primary-container": "#000080",
+                    "secondary-container": "#fed488",
+                    "primary-fixed": "#e0e0ff",
+                    "on-primary-container": "#777eea",
+                    "secondary-fixed-dim": "#e9c176"
+            },
+            "borderRadius": {
+                    "DEFAULT": "0.125rem",
+                    "lg": "0.25rem",
+                    "xl": "0.5rem",
+                    "full": "0.75rem"
+            },
+            "fontFamily": {
+                    "headline": ["Noto Serif"],
+                    "body": ["Manrope"],
+                    "label": ["Manrope"]
+            }
+          },
+        },
+      }
+    </script>
+<style>
+        body { font-family: 'Manrope', sans-serif; background-color: #fbfbe2; }
+        .font-serif { font-family: 'Noto Serif', serif; }
+        .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 24; }
+    </style>
+</head>
+<body class="bg-background text-on-surface selection:bg-secondary-container">
+<!-- TopAppBar -->
+<header class="sticky top-0 w-full bg-[#fbfbe2]/80 dark:bg-stone-950/80 backdrop-blur-xl z-50">
+<div class="flex justify-between items-center px-8 py-4 max-w-full mx-auto">
+<div class="text-2xl font-serif font-bold text-[#00003c] dark:text-stone-50">Trung Tín</div>
+<div class="flex items-center gap-6">
+<div class="hidden md:flex items-center gap-8 font-serif tracking-wide">
+<a class="text-[#1b1d0e]/60 hover:text-[#775a19] transition-colors duration-300" href="#">Home</a>
+<a class="text-[#1b1d0e]/60 hover:text-[#775a19] transition-colors duration-300" href="#">Bible</a>
+<a class="text-[#00003c] font-bold" href="#">Community</a>
+</div>
+<div class="flex items-center gap-4">
+<span class="material-symbols-outlined text-primary cursor-pointer" data-icon="account_circle">account_circle</span>
+</div>
+</div>
+</div>
+</header>
+<div class="flex min-h-screen">
+<!-- SideNavBar -->
+<aside class="hidden lg:flex flex-col fixed left-0 top-0 h-full bg-[#fbfbe2] dark:bg-stone-950 h-screen w-64 z-40 border-r border-[#c6c5d5]/15">
+<div class="p-8">
+<div class="text-xl font-serif text-[#00003c] dark:text-stone-50">Trung Tín</div>
+<p class="text-[10px] uppercase tracking-widest text-secondary mt-1">The Digital Sanctuary</p>
+</div>
+<nav class="flex-1 flex flex-col mt-4">
+<a class="text-[#1b1d0e]/70 px-6 py-3 hover:bg-[#f5f5dc] transition-all flex items-center gap-4" href="#">
+<span class="material-symbols-outlined" data-icon="home_max">home_max</span>
+<span class="font-sans text-sm font-medium tracking-tight">Home</span>
+</a>
+<a class="text-[#1b1d0e]/70 px-6 py-3 hover:bg-[#f5f5dc] transition-all flex items-center gap-4" href="#">
+<span class="material-symbols-outlined" data-icon="book_5">book_5</span>
+<span class="font-sans text-sm font-medium tracking-tight">Bible</span>
+</a>
+<a class="text-[#1b1d0e]/70 px-6 py-3 hover:bg-[#f5f5dc] transition-all flex items-center gap-4" href="#">
+<span class="material-symbols-outlined" data-icon="edit_note">edit_note</span>
+<span class="font-sans text-sm font-medium tracking-tight">Notes</span>
+</a>
+<a class="text-[#1b1d0e]/70 px-6 py-3 hover:bg-[#f5f5dc] transition-all flex items-center gap-4" href="#">
+<span class="material-symbols-outlined" data-icon="music_note">music_note</span>
+<span class="font-sans text-sm font-medium tracking-tight">Hymns</span>
+</a>
+<a class="text-[#00003c] dark:text-stone-50 font-bold border-l-4 border-[#775a19] bg-[#f5f5dc] px-6 py-3 flex items-center gap-4" href="#">
+<span class="material-symbols-outlined" data-icon="groups">groups</span>
+<span class="font-sans text-sm font-medium tracking-tight">Community</span>
+</a>
+<a class="text-[#1b1d0e]/70 px-6 py-3 hover:bg-[#f5f5dc] transition-all flex items-center gap-4" href="#">
+<span class="material-symbols-outlined" data-icon="person">person</span>
+<span class="font-sans text-sm font-medium tracking-tight">Profile</span>
+</a>
+</nav>
+<div class="p-6 mt-auto">
+<div class="bg-surface-container-low p-4 rounded-xl flex items-center gap-3">
+<img alt="User Profile Avatar" class="w-10 h-10 rounded-full object-cover border-2 border-secondary/20" data-alt="portrait of a kind man with warm expression against a soft natural outdoor background" src="https://lh3.googleusercontent.com/aida-public/AB6AXuALj-hScc5BSEYVqZPj9Krx4KhV54JmHnnb_qnoJGGtvcIqv8dW8Dy7sOIyE4rgsF72zJA44yIdQF560Y9yr63dBzI8U1lY-fuYYfxw4aOJ5R1lHx_jDEwc5KyFckU40hJ7OHzO_4txDbc433HrlCRw2UCQQj_xvxS44-3FKtUcS2aFpOhS-_V0wKIgIVIZpHQmXldeAf_UWGSDAjgFyUd3P8n1XaVyXAi66YxkT_CS-q8bCO9hwxiU7A-ar5X6PI2qMeRRilYCu8-p"/>
+<div>
+<p class="text-xs font-bold text-primary">Minh Đức</p>
+<p class="text-[10px] text-on-surface-variant">Member since 2023</p>
+</div>
+</div>
+</div>
+</aside>
+<!-- Main Content Area -->
+<main class="flex-1 lg:ml-64 px-4 md:px-12 py-8 pb-32 max-w-6xl mx-auto">
+<!-- Header Section -->
+<header class="mb-12">
+<h1 class="text-4xl font-serif text-primary tracking-tight mb-2">Community Fellowship</h1>
+<p class="text-on-surface-variant font-body">Share your journey, reflections, and prayers with the digital sanctuary.</p>
+</header>
+<div class="grid grid-cols-1 xl:grid-cols-12 gap-8 items-start">
+<!-- Left Column: Feed -->
+<div class="xl:col-span-8 space-y-8">
+<!-- Post Composer -->
+<div class="bg-surface-container-lowest rounded-xl p-6 shadow-[0px_12px_32px_rgba(27,29,14,0.05)] border border-outline-variant/10">
+<div class="flex gap-4">
+<img class="w-12 h-12 rounded-full object-cover" data-alt="close-up of man smiling gently in soft daylight" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDTENIfE3hgbyrnkSV28WWAHtZGBOks6pu5OlYfzglO_1k4tQSoA3DjiPBeks52aUDpksXcGeCbRLAZWJgTx4heLeqSvcL7cUioM6NL2JS_riCecVeRiAWIAAiX_O0W8uFCy55QywjQVftAsK3cujL-gcxceHjk4f3y7kho228DFsVNXJ_j4waVZi53AVg_hFe2H51rDC1q5DE-6TskufwLDAgK9hhICnRriwVieIpuz80bV-N5wJQZHaoM8MAoVOsRLWMWaKyica44"/>
+<div class="flex-1">
+<textarea class="w-full bg-transparent border-none focus:ring-0 text-on-surface placeholder:text-on-surface-variant/50 min-h-[100px] resize-none font-body text-lg" placeholder="Share a reflection or a prayer request..."></textarea>
+<div class="flex justify-between items-center mt-4 pt-4 border-t border-surface-variant">
+<div class="flex gap-4">
+<button class="text-on-surface-variant hover:text-secondary transition-colors">
+<span class="material-symbols-outlined" data-icon="image">image</span>
+</button>
+<button class="text-on-surface-variant hover:text-secondary transition-colors">
+<span class="material-symbols-outlined" data-icon="sentiment_satisfied">sentiment_satisfied</span>
+</button>
+<button class="text-on-surface-variant hover:text-secondary transition-colors">
+<span class="material-symbols-outlined" data-icon="location_on">location_on</span>
+</button>
+</div>
+<button class="bg-primary text-on-primary px-6 py-2 rounded-full text-sm font-bold tracking-wide hover:opacity-90 transition-opacity">Post</button>
+</div>
+</div>
+</div>
+</div>
+<!-- Feed Tabs -->
+<div class="flex gap-8 border-b border-surface-variant pb-2">
+<button class="text-primary font-bold border-b-2 border-secondary px-2 pb-2">Public Feed</button>
+<button class="text-on-surface-variant hover:text-primary transition-colors px-2 pb-2">My Groups</button>
+<button class="text-on-surface-variant hover:text-primary transition-colors px-2 pb-2">Private Circles</button>
+</div>
+<!-- Feed Post 1 -->
+<article class="bg-surface-container-lowest rounded-xl p-8 shadow-[0px_12px_32px_rgba(27,29,14,0.05)] transition-transform hover:-translate-y-1 duration-300">
+<div class="flex justify-between items-start mb-6">
+<div class="flex gap-4">
+<img class="w-10 h-10 rounded-full object-cover" data-alt="portrait of a young woman with a peaceful look in golden hour light" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAP4_F_TQP-cm_RLFOvk66iit5Xn4C4VSzec8HOvi_zN6y0S7g87CJEm9p33wHzjKG5REKwcmoNReYJC8TWGocpS2o-10LAoI-1lHC1xYkUo0RGVuOK2b-OGrUdzqmBis8BzwnorEeWBmp2HVt49F1EFzrSnAppBF2VPMaE73LQ-EeVrYrN8jsCqr9RAdsKWleXg0h-GOb1JtBdvH-LAq-_Hz3XZGgPwOiEkYggEgavYYZfoVB6nK7CImSspsiarQFJpxH0_5q_9G_u"/>
+<div>
+<h4 class="text-sm font-bold text-primary">Lê Thu Thảo</h4>
+<p class="text-[10px] text-on-surface-variant uppercase tracking-widest">A Moment of Grace • 2h ago</p>
+</div>
+</div>
+<button class="text-on-surface-variant hover:text-primary">
+<span class="material-symbols-outlined" data-icon="more_horiz">more_horiz</span>
+</button>
+</div>
+<p class="text-on-surface leading-relaxed mb-6 font-body text-lg italic border-l-4 border-secondary/30 pl-6">
+                            "The Lord is my shepherd; I shall not want. He makes me lie down in green pastures. He leads me beside still waters." — Psalm 23:1-2
+                        </p>
+<p class="text-on-surface leading-relaxed mb-6">
+                            Finding such peace this morning reflecting on these words. In the noise of the city, we often forget the 'still waters' available in prayer.
+                        </p>
+<div class="flex items-center gap-6 pt-4 border-t border-surface-variant/40">
+<button class="flex items-center gap-2 text-on-surface-variant hover:text-secondary group transition-colors">
+<span class="material-symbols-outlined" data-icon="favorite" style="font-variation-settings: 'FILL' 1;">favorite</span>
+<span class="text-xs font-bold">128</span>
+</button>
+<button class="flex items-center gap-2 text-on-surface-variant hover:text-secondary transition-colors">
+<span class="material-symbols-outlined" data-icon="chat_bubble">chat_bubble</span>
+<span class="text-xs font-bold">14</span>
+</button>
+<button class="flex items-center gap-2 text-on-surface-variant hover:text-secondary transition-colors ml-auto">
+<span class="material-symbols-outlined" data-icon="share">share</span>
+</button>
+</div>
+</article>
+<!-- Feed Post 2 (Scripture Focus style) -->
+<article class="bg-surface-container-lowest rounded-xl overflow-hidden shadow-[0px_12px_32px_rgba(27,29,14,0.05)]">
+<div class="h-48 w-full bg-cover bg-center" data-alt="misty mountain range at sunrise with soft atmospheric layers and warm light" style="background-image: url('https://lh3.googleusercontent.com/aida-public/AB6AXuDRYkmWpLjfr-mqXVY81pMyhtPlXFAb_Uad3Da2AQB80eDXCTgCC5ktMCd4xiUcNII6UCLznyyKoyWzxUBjxKhnU0I8RNVinpvUjyC7y7i1eb0mZCiDKVEG8HoxPWeB0r4mSrK8CqGE8JyhtyJU-5S2_8ytzmWgMx6u8O1ZWrf1BOpn6kixPqfFYPJSX8j_by6cZzC8tX01mPo87ikttdgNNBOX_EBjLVR9GeQj3prcKkdLX95kMTs-Es-PEva5Knk6eNGWAqxiL3QN')">
+</div>
+<div class="p-8">
+<div class="flex gap-4 mb-4">
+<img class="w-10 h-10 rounded-full object-cover" data-alt="headshot of a man with spectacles looking thoughtful" src="https://lh3.googleusercontent.com/aida-public/AB6AXuComN0c4SbSos-WWISANXhgc8koEQK1qLd8hXXHc7m8Dd2VCpDcuiaw4R8g5NYDKSd-rIbvTmGgJueQ6JV5gMldPiEZvnxonmSlXPcNVcSgPzlFY6ypeCp0F6SVVtu3QQSNm6bHE_X1cQ-QmX-FWuYmJ-ERdmNe7uKv3ObKbBHmKQKY1PCp9EVxJGlpx52V8riMW9XE-Z-MFXgpsFqyVxNGv7G7ONsZ8B9W0KSNemgJKVvsRm11s_TX_u-qD-9hTIfNjwcoQl36aova"/>
+<div>
+<h4 class="text-sm font-bold text-primary">Phạm Hải Nam</h4>
+<p class="text-[10px] text-on-surface-variant uppercase tracking-widest">Photography &amp; Faith • 5h ago</p>
+</div>
+</div>
+<h3 class="text-xl font-serif text-primary mb-3">Witnessing God's Creation</h3>
+<p class="text-on-surface-variant leading-relaxed mb-6">
+                                Capturing this sunrise reminded me of Lamentations 3:22-23: "His compassions fail not. They are new every morning."
+                            </p>
+<div class="flex items-center gap-6">
+<button class="flex items-center gap-2 text-on-surface-variant hover:text-secondary transition-colors">
+<span class="material-symbols-outlined" data-icon="favorite">favorite</span>
+<span class="text-xs font-bold">245</span>
+</button>
+<button class="flex items-center gap-2 text-on-surface-variant hover:text-secondary transition-colors">
+<span class="material-symbols-outlined" data-icon="chat_bubble">chat_bubble</span>
+<span class="text-xs font-bold">32</span>
+</button>
+</div>
+</div>
+</article>
+</div>
+<!-- Right Column: Sidebar -->
+<div class="xl:col-span-4 space-y-8 sticky top-24">
+<!-- Group Invite Card -->
+<div class="bg-primary text-on-primary rounded-xl p-8 overflow-hidden relative">
+<div class="relative z-10">
+<span class="material-symbols-outlined text-secondary text-4xl mb-4" data-icon="temple_buddhist">temple_buddhist</span>
+<h3 class="text-xl font-serif mb-2">Morning Prayer Circle</h3>
+<p class="text-on-primary-container text-sm leading-relaxed mb-6">
+                                Join 45 others in our daily morning devotion at 6:00 AM. A quiet space for meditation and collective strength.
+                            </p>
+<button class="w-full bg-secondary-fixed-dim text-on-secondary-fixed font-bold py-3 rounded-full text-sm hover:bg-secondary-fixed transition-colors">
+                                Join Group
+                            </button>
+</div>
+<!-- Subtle abstract decoration -->
+<div class="absolute -bottom-8 -right-8 w-32 h-32 bg-primary-container rounded-full opacity-20"></div>
+</div>
+<!-- Groups Directory -->
+<div class="bg-surface-container-low rounded-xl p-6">
+<h4 class="text-[10px] uppercase tracking-widest text-secondary font-bold mb-6">Suggested Groups</h4>
+<div class="space-y-6">
+<div class="flex items-center gap-4 group cursor-pointer">
+<div class="w-12 h-12 rounded-lg bg-surface-variant flex items-center justify-center text-primary group-hover:bg-secondary/20 transition-colors">
+<span class="material-symbols-outlined" data-icon="auto_stories">auto_stories</span>
+</div>
+<div class="flex-1">
+<p class="text-sm font-bold text-primary">Bible Scholars</p>
+<p class="text-[10px] text-on-surface-variant">1.2k Members • 3 posts today</p>
+</div>
+<span class="material-symbols-outlined text-outline-variant" data-icon="chevron_right">chevron_right</span>
+</div>
+<div class="flex items-center gap-4 group cursor-pointer">
+<div class="w-12 h-12 rounded-lg bg-surface-variant flex items-center justify-center text-primary group-hover:bg-secondary/20 transition-colors">
+<span class="material-symbols-outlined" data-icon="diversity_1">diversity_1</span>
+</div>
+<div class="flex-1">
+<p class="text-sm font-bold text-primary">Young Adults Ministry</p>
+<p class="text-[10px] text-on-surface-variant">450 Members • Active now</p>
+</div>
+<span class="material-symbols-outlined text-outline-variant" data-icon="chevron_right">chevron_right</span>
+</div>
+<div class="flex items-center gap-4 group cursor-pointer">
+<div class="w-12 h-12 rounded-lg bg-surface-variant flex items-center justify-center text-primary group-hover:bg-secondary/20 transition-colors">
+<span class="material-symbols-outlined" data-icon="music_note">music_note</span>
+</div>
+<div class="flex-1">
+<p class="text-sm font-bold text-primary">Hymn Lovers</p>
+<p class="text-[10px] text-on-surface-variant">890 Members • 12 posts today</p>
+</div>
+<span class="material-symbols-outlined text-outline-variant" data-icon="chevron_right">chevron_right</span>
+</div>
+</div>
+<button class="w-full mt-8 text-xs font-bold text-secondary uppercase tracking-widest hover:underline decoration-2 underline-offset-4">Discover All Groups</button>
+</div>
+<!-- Guidelines Card -->
+<div class="p-6 border border-outline-variant/20 rounded-xl">
+<h4 class="text-sm font-bold text-primary mb-3">Sanctuary Manners</h4>
+<ul class="text-xs text-on-surface-variant space-y-3 leading-relaxed">
+<li class="flex items-start gap-2">
+<span class="text-secondary">•</span> 
+                                Speak with kindness and reverence.
+                            </li>
+<li class="flex items-start gap-2">
+<span class="text-secondary">•</span> 
+                                Respect the privacy of prayer requests.
+                            </li>
+<li class="flex items-start gap-2">
+<span class="text-secondary">•</span> 
+                                Aim to uplift and encourage fellow members.
+                            </li>
+</ul>
+</div>
+</div>
+</div>
+</main>
+</div>
+<!-- BottomNavBar (Mobile) -->
+<nav class="lg:hidden fixed bottom-0 left-0 w-full bg-[#fbfbe2]/90 dark:bg-stone-950/90 backdrop-blur-lg border-t border-[#c6c5d5]/15 flex justify-around items-center pt-3 pb-6 z-50 shadow-[0px_-12px_32px_rgba(27,29,14,0.05)]">
+<a class="flex flex-col items-center text-[#1b1d0e]/40 dark:text-stone-500" href="#">
+<span class="material-symbols-outlined" data-icon="home">home</span>
+<span class="text-[10px] font-sans uppercase tracking-widest mt-1">Home</span>
+</a>
+<a class="flex flex-col items-center text-[#1b1d0e]/40 dark:text-stone-500" href="#">
+<span class="material-symbols-outlined" data-icon="menu_book">menu_book</span>
+<span class="text-[10px] font-sans uppercase tracking-widest mt-1">Bible</span>
+</a>
+<a class="flex flex-col items-center text-[#775a19] dark:text-[#e9c176]" href="#">
+<span class="material-symbols-outlined" data-icon="groups">groups</span>
+<span class="text-[10px] font-sans uppercase tracking-widest mt-1">Community</span>
+</a>
+<a class="flex flex-col items-center text-[#1b1d0e]/40 dark:text-stone-500" href="#">
+<span class="material-symbols-outlined" data-icon="description">description</span>
+<span class="text-[10px] font-sans uppercase tracking-widest mt-1">Notes</span>
+</a>
+<a class="flex flex-col items-center text-[#1b1d0e]/40 dark:text-stone-500" href="#">
+<span class="material-symbols-outlined" data-icon="account_circle">account_circle</span>
+<span class="text-[10px] font-sans uppercase tracking-widest mt-1">Profile</span>
+</a>
+</nav>
+</body></html>

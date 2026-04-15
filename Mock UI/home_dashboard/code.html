@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+
+<html class="light" lang="vi"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Trung Tín - The Digital Sanctuary</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif:ital,wght@0,400;0,700;1,400&amp;family=Manrope:wght@300;400;500;600;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            "colors": {
+                "surface-tint": "#4b53bc",
+                "surface-bright": "#fbfbe2",
+                "secondary-fixed-dim": "#e9c176",
+                "inverse-primary": "#bfc2ff",
+                "tertiary": "#000e00",
+                "surface-variant": "#e4e4cc",
+                "primary-container": "#000080",
+                "secondary-fixed": "#ffdea5",
+                "on-error-container": "#93000a",
+                "on-error": "#ffffff",
+                "on-secondary": "#ffffff",
+                "secondary": "#775a19",
+                "primary": "#00003c",
+                "background": "#fbfbe2",
+                "on-primary-fixed": "#00006e",
+                "on-primary-container": "#777eea",
+                "on-secondary-fixed": "#261900",
+                "tertiary-container": "#022800",
+                "primary-fixed": "#e0e0ff",
+                "on-surface": "#1b1d0e",
+                "surface-container-lowest": "#ffffff",
+                "surface-container-highest": "#e4e4cc",
+                "on-tertiary-fixed-variant": "#28501e",
+                "on-background": "#1b1d0e",
+                "surface-dim": "#dbdcc3",
+                "error-container": "#ffdad6",
+                "surface-container-high": "#eaead1",
+                "on-secondary-container": "#785a1a",
+                "on-primary-fixed-variant": "#3239a3",
+                "secondary-container": "#fed488",
+                "on-primary": "#ffffff",
+                "primary-fixed-dim": "#bfc2ff",
+                "inverse-on-surface": "#f2f2d9",
+                "on-tertiary-container": "#68945a",
+                "on-tertiary": "#ffffff",
+                "outline": "#767684",
+                "error": "#ba1a1a",
+                "surface": "#fbfbe2",
+                "tertiary-fixed-dim": "#a4d393",
+                "outline-variant": "#c6c5d5",
+                "inverse-surface": "#303221",
+                "on-surface-variant": "#464653",
+                "on-secondary-fixed-variant": "#5d4201",
+                "surface-container": "#efefd7",
+                "surface-container-low": "#f5f5dc",
+                "on-tertiary-fixed": "#022100",
+                "tertiary-fixed": "#c0f0ad"
+            },
+            "borderRadius": {
+                "DEFAULT": "0.125rem",
+                "lg": "0.25rem",
+                "xl": "0.5rem",
+                "full": "0.75rem"
+            },
+            "fontFamily": {
+                "headline": ["Noto Serif"],
+                "body": ["Manrope"],
+                "label": ["Manrope"]
+            }
+          },
+        },
+      }
+    </script>
+<style>
+        body { font-family: 'Manrope', sans-serif; }
+        h1, h2, h3, .serif { font-family: 'Noto Serif', serif; }
+        .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 24; }
+        .bg-glass { backdrop-filter: blur(12px); }
+    </style>
+</head>
+<body class="bg-surface text-on-surface min-h-screen">
+<!-- TopAppBar -->
+<header class="sticky top-0 w-full z-40 bg-[#fbfbe2]/80 dark:bg-stone-950/80 backdrop-blur-xl flex justify-between items-center px-8 py-4 max-w-full mx-auto">
+<div class="flex items-center gap-8">
+<h1 class="text-2xl font-serif font-bold text-[#00003c] dark:text-stone-50 tracking-wide">Trung Tín</h1>
+<nav class="hidden md:flex gap-8">
+<a class="text-[#00003c] font-bold font-serif tracking-wide hover:text-[#775a19] transition-colors duration-300" href="#">Trang Chủ</a>
+<a class="text-[#1b1d0e]/60 dark:text-stone-400 font-serif tracking-wide hover:text-[#775a19] transition-colors duration-300" href="#">Bible</a>
+<a class="text-[#1b1d0e]/60 dark:text-stone-400 font-serif tracking-wide hover:text-[#775a19] transition-colors duration-300" href="#">Hymns</a>
+</nav>
+</div>
+<div class="flex items-center gap-4">
+<div class="relative hidden sm:block">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant/50">search</span>
+<input class="bg-surface-container border-none rounded-full py-2 pl-10 pr-4 text-sm focus:ring-1 focus:ring-secondary w-64" placeholder="Tìm kiếm kinh thánh..." type="text"/>
+</div>
+<button class="text-on-surface/80 hover:text-secondary transition-colors">
+<span class="material-symbols-outlined text-2xl" data-icon="account_circle">account_circle</span>
+</button>
+</div>
+</header>
+<div class="flex min-h-[calc(100vh-72px)]">
+<!-- SideNavBar -->
+<aside class="hidden lg:flex flex-col fixed left-0 top-0 h-full bg-[#fbfbe2] dark:bg-stone-950 h-screen w-64 border-r-0 z-50 pt-24">
+<div class="px-6 mb-8">
+<h2 class="text-xl font-serif text-[#00003c] dark:text-stone-50">Trung Tín</h2>
+<p class="text-xs text-on-surface/60 font-medium tracking-tight">The Digital Sanctuary</p>
+</div>
+<nav class="flex flex-col flex-1">
+<a class="flex items-center gap-4 px-6 py-3 text-[#00003c] dark:text-stone-50 font-bold border-l-4 border-[#775a19] bg-[#f5f5dc] dark:bg-stone-900 scale-100 active:scale-95 duration-200" href="#">
+<span class="material-symbols-outlined" data-icon="home_max">home_max</span>
+<span class="font-sans text-sm font-medium tracking-tight">Home</span>
+</a>
+<a class="flex items-center gap-4 px-6 py-3 text-[#1b1d0e]/70 dark:text-stone-400 hover:bg-[#f5f5dc] dark:hover:bg-stone-900 transition-all scale-100 active:scale-95 duration-200" href="#">
+<span class="material-symbols-outlined" data-icon="book_5">book_5</span>
+<span class="font-sans text-sm font-medium tracking-tight">Bible</span>
+</a>
+<a class="flex items-center gap-4 px-6 py-3 text-[#1b1d0e]/70 dark:text-stone-400 hover:bg-[#f5f5dc] dark:hover:bg-stone-900 transition-all scale-100 active:scale-95 duration-200" href="#">
+<span class="material-symbols-outlined" data-icon="edit_note">edit_note</span>
+<span class="font-sans text-sm font-medium tracking-tight">Notes</span>
+</a>
+<a class="flex items-center gap-4 px-6 py-3 text-[#1b1d0e]/70 dark:text-stone-400 hover:bg-[#f5f5dc] dark:hover:bg-stone-900 transition-all scale-100 active:scale-95 duration-200" href="#">
+<span class="material-symbols-outlined" data-icon="music_note">music_note</span>
+<span class="font-sans text-sm font-medium tracking-tight">Hymns</span>
+</a>
+<a class="flex items-center gap-4 px-6 py-3 text-[#1b1d0e]/70 dark:text-stone-400 hover:bg-[#f5f5dc] dark:hover:bg-stone-900 transition-all scale-100 active:scale-95 duration-200" href="#">
+<span class="material-symbols-outlined" data-icon="groups">groups</span>
+<span class="font-sans text-sm font-medium tracking-tight">Community</span>
+</a>
+<a class="flex items-center gap-4 px-6 py-3 text-[#1b1d0e]/70 dark:text-stone-400 hover:bg-[#f5f5dc] dark:hover:bg-stone-900 transition-all scale-100 active:scale-95 duration-200 mt-auto mb-8" href="#">
+<span class="material-symbols-outlined" data-icon="person">person</span>
+<span class="font-sans text-sm font-medium tracking-tight">Profile</span>
+</a>
+</nav>
+</aside>
+<!-- Main Content -->
+<main class="flex-1 lg:ml-64 p-4 md:p-8 pb-24 md:pb-12 max-w-7xl mx-auto w-full">
+<!-- Hero / Verse of the Day Section -->
+<section class="mb-12">
+<div class="relative overflow-hidden rounded-xl bg-surface-container-lowest min-h-[320px] flex items-center shadow-[0px_12px_32px_rgba(27,29,14,0.05)]">
+<div class="absolute inset-0 z-0">
+<img class="w-full h-full object-cover opacity-20" data-alt="serene morning landscape with soft golden sunlight breaking through morning mist over rolling green hills and distant mountains" src="https://lh3.googleusercontent.com/aida-public/AB6AXuC2AcWaHXiOiXjCWpfBFJHOLqJwLltt8n-i2KAvBRWjMANxoTvy-p8jy4r4WyAAxTQ4-5shBPTsTjiy-J0XoTuW6zzRHLWZkH3fOcMEV2uhUpdC8AjvWc2qq6QdEMIP1V7T9Pz8sYsGUOd5o3qKe_6akhK-FLQu7umEgRcEfFAp5bCy-1g_T0xlH9vjJHbC12aqQRb7NeyQU770pldhhXkSweHzCrE2-Y6eID16XbgmtIaoZ_nEg9cyDhDKntx9cPoAcUlccJIMliSn"/>
+<div class="absolute inset-0 bg-gradient-to-r from-surface via-surface/40 to-transparent"></div>
+</div>
+<div class="relative z-10 p-8 md:p-16 max-w-2xl">
+<span class="text-secondary font-bold tracking-widest uppercase text-xs mb-4 block">Câu Gốc Trong Ngày</span>
+<h2 class="text-3xl md:text-4xl font-serif text-primary mb-6 leading-tight italic">
+                            "Chúa là Đấng chăn giữ tôi, tôi sẽ chẳng thiếu thốn gì."
+                        </h2>
+<p class="text-on-surface/70 font-medium mb-8">— Thi-thiên 23:1</p>
+<div class="flex gap-4">
+<button class="bg-primary text-on-primary px-6 py-3 rounded-xl font-semibold flex items-center gap-2 transition-transform active:scale-95">
+<span class="material-symbols-outlined text-sm" data-icon="share">share</span> Chia sẻ
+                            </button>
+<button class="text-primary border border-primary/20 hover:bg-primary/5 px-6 py-3 rounded-xl font-semibold transition-transform active:scale-95">
+                                Lưu lại
+                            </button>
+</div>
+</div>
+</div>
+</section>
+<!-- Dashboard Grid -->
+<div class="grid grid-cols-1 md:grid-cols-12 gap-8">
+<!-- Daily Journey / Streak -->
+<div class="md:col-span-8 space-y-8">
+<div class="bg-surface-container-low p-8 rounded-xl">
+<div class="flex justify-between items-end mb-8">
+<div>
+<h3 class="text-2xl font-serif text-primary mb-1">Hành trình hàng ngày</h3>
+<p class="text-sm text-on-surface/60">Bạn đã duy trì thói quen 12 ngày liên tiếp!</p>
+</div>
+<div class="text-right">
+<span class="text-4xl font-serif text-secondary font-bold">12</span>
+<p class="text-[10px] uppercase tracking-widest text-secondary font-bold">Ngày</p>
+</div>
+</div>
+<!-- Visual Calendar Progress -->
+<div class="flex justify-between gap-2 overflow-x-auto pb-2">
+<div class="flex-1 min-w-[40px] aspect-square bg-surface-container-highest rounded-lg flex flex-col items-center justify-center border border-secondary/10">
+<span class="text-[10px] text-on-surface/40 mb-1">T2</span>
+<span class="material-symbols-outlined text-secondary" data-icon="check_circle" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+</div>
+<div class="flex-1 min-w-[40px] aspect-square bg-surface-container-highest rounded-lg flex flex-col items-center justify-center border border-secondary/10">
+<span class="text-[10px] text-on-surface/40 mb-1">T3</span>
+<span class="material-symbols-outlined text-secondary" data-icon="check_circle" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+</div>
+<div class="flex-1 min-w-[40px] aspect-square bg-surface-container-highest rounded-lg flex flex-col items-center justify-center border border-secondary/10">
+<span class="text-[10px] text-on-surface/40 mb-1">T4</span>
+<span class="material-symbols-outlined text-secondary" data-icon="check_circle" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+</div>
+<div class="flex-1 min-w-[40px] aspect-square bg-secondary-container rounded-lg flex flex-col items-center justify-center shadow-sm">
+<span class="text-[10px] text-on-secondary-container font-bold mb-1">H.Nay</span>
+<span class="material-symbols-outlined text-secondary" data-icon="pending">pending</span>
+</div>
+<div class="flex-1 min-w-[40px] aspect-square bg-surface rounded-lg flex flex-col items-center justify-center border border-outline-variant/15 opacity-50">
+<span class="text-[10px] text-on-surface/40 mb-1">T6</span>
+</div>
+<div class="flex-1 min-w-[40px] aspect-square bg-surface rounded-lg flex flex-col items-center justify-center border border-outline-variant/15 opacity-50">
+<span class="text-[10px] text-on-surface/40 mb-1">T7</span>
+</div>
+<div class="flex-1 min-w-[40px] aspect-square bg-surface rounded-lg flex flex-col items-center justify-center border border-outline-variant/15 opacity-50">
+<span class="text-[10px] text-on-surface/40 mb-1">CN</span>
+</div>
+</div>
+</div>
+<!-- Continue Reading Card -->
+<div class="bg-primary text-on-primary p-8 rounded-xl flex flex-col md:flex-row justify-between items-center gap-6 relative overflow-hidden">
+<div class="absolute top-0 right-0 p-4 opacity-10">
+<span class="material-symbols-outlined text-[120px]" data-icon="auto_stories">auto_stories</span>
+</div>
+<div class="z-10 text-center md:text-left">
+<h3 class="text-xl font-serif mb-2">Tiếp tục đọc</h3>
+<p class="text-on-primary/70 text-sm font-medium">Lần cuối tại: <span class="text-secondary-fixed-dim">Sáng thế ký 12:4</span></p>
+</div>
+<button class="z-10 bg-secondary text-on-primary px-8 py-4 rounded-xl font-bold flex items-center gap-3 transition-all hover:bg-secondary/90 active:scale-95 shadow-lg shadow-black/20">
+                            Mở ngay <span class="material-symbols-outlined" data-icon="arrow_forward">arrow_forward</span>
+</button>
+</div>
+<!-- Bento Quick Access -->
+<div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+<a class="bg-surface-container-high p-6 rounded-xl text-center group transition-all hover:bg-surface-container-highest" href="#">
+<span class="material-symbols-outlined text-3xl text-primary mb-3 block group-hover:scale-110 transition-transform" data-icon="book_2">book_2</span>
+<span class="text-xs font-bold uppercase tracking-widest text-on-surface/80">Kinh Thánh</span>
+</a>
+<a class="bg-surface-container-high p-6 rounded-xl text-center group transition-all hover:bg-surface-container-highest" href="#">
+<span class="material-symbols-outlined text-3xl text-primary mb-3 block group-hover:scale-110 transition-transform" data-icon="library_music">library_music</span>
+<span class="text-xs font-bold uppercase tracking-widest text-on-surface/80">Thánh Ca</span>
+</a>
+<a class="bg-surface-container-high p-6 rounded-xl text-center group transition-all hover:bg-surface-container-highest" href="#">
+<span class="material-symbols-outlined text-3xl text-primary mb-3 block group-hover:scale-110 transition-transform" data-icon="stylus_note">stylus_note</span>
+<span class="text-xs font-bold uppercase tracking-widest text-on-surface/80">Ghi Chú</span>
+</a>
+<a class="bg-surface-container-high p-6 rounded-xl text-center group transition-all hover:bg-surface-container-highest" href="#">
+<span class="material-symbols-outlined text-3xl text-primary mb-3 block group-hover:scale-110 transition-transform" data-icon="forum">forum</span>
+<span class="text-xs font-bold uppercase tracking-widest text-on-surface/80">Cộng Đồng</span>
+</a>
+</div>
+</div>
+<!-- Right Sidebar Widgets -->
+<div class="md:col-span-4 space-y-8">
+<!-- Progress Widget -->
+<div class="bg-surface-container-lowest p-8 rounded-xl shadow-[0px_12px_32px_rgba(27,29,14,0.05)] border-l-4 border-secondary">
+<h4 class="font-serif text-lg text-primary mb-6">Tiến độ đọc Kinh Thánh</h4>
+<div class="relative w-32 h-32 mx-auto mb-6">
+<svg class="w-full h-full transform -rotate-90">
+<circle class="text-surface-container-high" cx="64" cy="64" fill="transparent" r="56" stroke="currentColor" stroke-width="8"></circle>
+<circle class="text-secondary" cx="64" cy="64" fill="transparent" r="56" stroke="currentColor" stroke-dasharray="351.8" stroke-dashoffset="193.5" stroke-width="8"></circle>
+</svg>
+<div class="absolute inset-0 flex flex-col items-center justify-center">
+<span class="text-2xl font-bold text-primary">45%</span>
+<span class="text-[10px] text-on-surface/40 uppercase">Hoàn tất</span>
+</div>
+</div>
+<p class="text-center text-sm text-on-surface/60 italic mb-4">"Kế hoạch: Đọc trọn Kinh Thánh trong 1 năm"</p>
+<button class="w-full text-xs font-bold text-secondary uppercase tracking-widest hover:opacity-70 transition-opacity">Xem chi tiết kế hoạch</button>
+</div>
+<!-- Upcoming Events / Notes -->
+<div class="bg-surface-container-low p-6 rounded-xl">
+<h4 class="font-serif text-lg text-primary mb-4 flex items-center justify-between">
+                            Ghi chú mới nhất
+                            <span class="material-symbols-outlined text-secondary text-sm" data-icon="add_circle">add_circle</span>
+</h4>
+<div class="space-y-4">
+<div class="p-4 bg-surface rounded-lg">
+<p class="text-sm font-bold text-primary mb-1">Suy ngẫm về Tình Yêu</p>
+<p class="text-xs text-on-surface/50 line-clamp-2">Đoạn kinh thánh Giăng 3:16 nhắc nhở tôi về sự hy sinh vô điều kiện...</p>
+</div>
+<div class="p-4 bg-surface rounded-lg">
+<p class="text-sm font-bold text-primary mb-1">Lời hứa bình an</p>
+<p class="text-xs text-on-surface/50 line-clamp-2">Khi cảm thấy lo âu, Phi-líp 4:6-7 là điểm tựa vững chắc...</p>
+</div>
+</div>
+</div>
+</div>
+</div>
+</main>
+</div>
+<!-- BottomNavBar -->
+<nav class="lg:hidden fixed bottom-0 left-0 w-full z-50 bg-[#fbfbe2]/90 dark:bg-stone-950/90 backdrop-blur-lg border-t border-[#c6c5d5]/15 pt-3 pb-safe flex justify-around items-center shadow-[0px_-12px_32px_rgba(27,29,14,0.05)]">
+<a class="flex flex-col items-center text-[#775a19] dark:text-[#e9c176]" href="#">
+<span class="material-symbols-outlined" data-icon="home" style="font-variation-settings: 'FILL' 1;">home</span>
+<span class="text-[10px] font-sans uppercase tracking-widest mt-1">Home</span>
+</a>
+<a class="flex flex-col items-center text-[#1b1d0e]/40 dark:text-stone-500" href="#">
+<span class="material-symbols-outlined" data-icon="menu_book">menu_book</span>
+<span class="text-[10px] font-sans uppercase tracking-widest mt-1">Bible</span>
+</a>
+<a class="flex flex-col items-center text-[#1b1d0e]/40 dark:text-stone-500" href="#">
+<span class="material-symbols-outlined" data-icon="library_music">library_music</span>
+<span class="text-[10px] font-sans uppercase tracking-widest mt-1">Hymns</span>
+</a>
+<a class="flex flex-col items-center text-[#1b1d0e]/40 dark:text-stone-500" href="#">
+<span class="material-symbols-outlined" data-icon="description">description</span>
+<span class="text-[10px] font-sans uppercase tracking-widest mt-1">Notes</span>
+</a>
+<a class="flex flex-col items-center text-[#1b1d0e]/40 dark:text-stone-500" href="#">
+<span class="material-symbols-outlined" data-icon="account_circle">account_circle</span>
+<span class="text-[10px] font-sans uppercase tracking-widest mt-1">Profile</span>
+</a>
+</nav>
+</body></html>

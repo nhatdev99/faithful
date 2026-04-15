@@ -158,6 +158,8 @@ Hệ thống phải hỗ trợ:
 
 ## 5.2 Streak Module
 
+**Implemented Phase 4**
+
 ### 5.2.1 Mục tiêu
 Khuyến khích người dùng đọc Kinh Thánh hằng ngày và duy trì thói quen.
 

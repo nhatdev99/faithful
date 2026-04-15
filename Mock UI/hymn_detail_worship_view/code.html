@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+
+<html class="light" lang="vi"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif:wght@400;700&amp;family=Manrope:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            "colors": {
+                    "inverse-surface": "#303221",
+                    "tertiary-fixed-dim": "#a4d393",
+                    "inverse-primary": "#bfc2ff",
+                    "outline-variant": "#c6c5d5",
+                    "surface-container": "#efefd7",
+                    "on-primary-fixed-variant": "#3239a3",
+                    "outline": "#767684",
+                    "on-surface": "#1b1d0e",
+                    "primary-fixed-dim": "#bfc2ff",
+                    "error": "#ba1a1a",
+                    "on-error": "#ffffff",
+                    "on-tertiary-container": "#68945a",
+                    "on-tertiary": "#ffffff",
+                    "on-secondary": "#ffffff",
+                    "surface-container-low": "#f5f5dc",
+                    "surface-container-high": "#eaead1",
+                    "on-secondary-container": "#785a1a",
+                    "primary": "#00003c",
+                    "surface-tint": "#4b53bc",
+                    "surface-container-lowest": "#ffffff",
+                    "surface-variant": "#e4e4cc",
+                    "surface-bright": "#fbfbe2",
+                    "on-surface-variant": "#464653",
+                    "on-secondary-fixed-variant": "#5d4201",
+                    "background": "#fbfbe2",
+                    "tertiary": "#000e00",
+                    "on-tertiary-fixed-variant": "#28501e",
+                    "on-background": "#1b1d0e",
+                    "inverse-on-surface": "#f2f2d9",
+                    "on-error-container": "#93000a",
+                    "on-tertiary-fixed": "#022100",
+                    "error-container": "#ffdad6",
+                    "secondary": "#775a19",
+                    "tertiary-container": "#022800",
+                    "on-secondary-fixed": "#261900",
+                    "tertiary-fixed": "#c0f0ad",
+                    "surface-container-highest": "#e4e4cc",
+                    "on-primary-fixed": "#00006e",
+                    "on-primary": "#ffffff",
+                    "surface-dim": "#dbdcc3",
+                    "surface": "#fbfbe2",
+                    "secondary-fixed": "#ffdea5",
+                    "primary-container": "#000080",
+                    "secondary-container": "#fed488",
+                    "primary-fixed": "#e0e0ff",
+                    "on-primary-container": "#777eea",
+                    "secondary-fixed-dim": "#e9c176"
+            },
+            "borderRadius": {
+                    "DEFAULT": "0.125rem",
+                    "lg": "0.25rem",
+                    "xl": "0.5rem",
+                    "full": "0.75rem"
+            },
+            "fontFamily": {
+                    "headline": ["Noto Serif"],
+                    "body": ["Manrope"],
+                    "label": ["Manrope"]
+            }
+          },
+        },
+      }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 24;
+        }
+        body {
+            font-family: 'Manrope', sans-serif;
+            background-color: #fbfbe2;
+            color: #1b1d0e;
+        }
+        .chord-text {
+            font-family: 'Manrope', sans-serif;
+            font-weight: 700;
+            color: #775a19;
+            font-size: 0.85rem;
+            position: absolute;
+            top: -1.2rem;
+            left: 0;
+        }
+        .lyric-line {
+            position: relative;
+            margin-top: 1.5rem;
+            display: inline-block;
+            white-space: pre-wrap;
+        }
+        .editorial-shadow {
+            box-shadow: 0px 12px 32px rgba(27, 29, 14, 0.05);
+        }
+    </style>
+</head>
+<body class="flex min-h-screen">
+<!-- SideNavBar (Authority: JSON & Design System) -->
+<aside class="hidden lg:flex flex-col fixed left-0 top-0 h-full w-64 bg-[#fbfbe2] border-r-0 z-40">
+<div class="px-8 py-10">
+<h1 class="text-xl font-headline font-bold text-[#00003c]">Trung Tín</h1>
+<p class="text-[10px] uppercase tracking-widest text-[#1b1d0e]/40 mt-1">The Digital Sanctuary</p>
+</div>
+<nav class="flex-1 space-y-1">
+<a class="text-[#1b1d0e]/70 px-8 py-3 flex items-center gap-4 hover:bg-[#f5f5dc] transition-all group active:scale-95 duration-200" href="#">
+<span class="material-symbols-outlined text-lg">home_max</span>
+<span class="font-medium">Home</span>
+</a>
+<a class="text-[#1b1d0e]/70 px-8 py-3 flex items-center gap-4 hover:bg-[#f5f5dc] transition-all group active:scale-95 duration-200" href="#">
+<span class="material-symbols-outlined text-lg">book_5</span>
+<span class="font-medium">Bible</span>
+</a>
+<a class="text-[#1b1d0e]/70 px-8 py-3 flex items-center gap-4 hover:bg-[#f5f5dc] transition-all group active:scale-95 duration-200" href="#">
+<span class="material-symbols-outlined text-lg">edit_note</span>
+<span class="font-medium">Notes</span>
+</a>
+<a class="text-[#00003c] font-bold border-l-4 border-[#775a19] bg-[#f5f5dc] px-8 py-3 flex items-center gap-4 group active:scale-95 duration-200" href="#">
+<span class="material-symbols-outlined text-lg">music_note</span>
+<span class="font-medium">Hymns</span>
+</a>
+<a class="text-[#1b1d0e]/70 px-8 py-3 flex items-center gap-4 hover:bg-[#f5f5dc] transition-all group active:scale-95 duration-200" href="#">
+<span class="material-symbols-outlined text-lg">groups</span>
+<span class="font-medium">Community</span>
+</a>
+<a class="text-[#1b1d0e]/70 px-8 py-3 flex items-center gap-4 hover:bg-[#f5f5dc] transition-all group active:scale-95 duration-200" href="#">
+<span class="material-symbols-outlined text-lg">person</span>
+<span class="font-medium">Profile</span>
+</a>
+</nav>
+<div class="p-8">
+<div class="bg-surface-container-highest p-4 rounded-xl flex items-center gap-3">
+<div class="w-10 h-10 rounded-full bg-primary flex items-center justify-center text-white font-bold">JD</div>
+<div class="overflow-hidden">
+<p class="text-xs font-bold truncate">John Deacon</p>
+<p class="text-[10px] opacity-60">Music Leader</p>
+</div>
+</div>
+</div>
+</aside>
+<!-- Main Canvas -->
+<main class="flex-1 lg:ml-64 flex flex-col min-h-screen">
+<!-- TopAppBar (Authority: JSON) -->
+<header class="sticky top-0 w-full bg-[#fbfbe2]/80 backdrop-blur-xl z-30 flex justify-between items-center px-8 py-4 max-w-full mx-auto">
+<div class="flex items-center gap-6">
+<span class="material-symbols-outlined cursor-pointer lg:hidden">menu</span>
+<div class="flex flex-col">
+<h2 class="text-2xl font-headline font-bold text-[#00003c] tracking-wide">Thánh Ca 412</h2>
+<span class="text-[10px] uppercase tracking-[0.2em] text-secondary font-bold">Gia-vê Là Mục Tử</span>
+</div>
+</div>
+<div class="flex items-center gap-4">
+<div class="hidden md:flex items-center bg-surface-container-low px-4 py-2 rounded-full gap-2 border border-outline-variant/15">
+<span class="material-symbols-outlined text-sm">search</span>
+<input class="bg-transparent border-none focus:ring-0 text-sm w-48 font-body" placeholder="Tìm kiếm bài hát..." type="text"/>
+</div>
+<button class="material-symbols-outlined p-2 hover:text-secondary transition-colors">account_circle</button>
+</div>
+</header>
+<div class="flex flex-1 flex-col xl:flex-row overflow-hidden">
+<!-- Hymn Content Section -->
+<section class="flex-1 overflow-y-auto bg-surface-bright px-6 py-10 md:px-12 lg:px-20">
+<!-- Performance Controls -->
+<div class="mb-12 flex flex-wrap items-center justify-between gap-6 bg-surface-container-lowest p-6 rounded-xl editorial-shadow">
+<div class="flex items-center gap-8">
+<div class="flex flex-col gap-1">
+<span class="text-[10px] uppercase font-bold text-outline tracking-wider">Tone Chủ</span>
+<div class="flex items-center gap-3">
+<button class="w-8 h-8 rounded-full flex items-center justify-center border border-outline-variant/30 hover:bg-surface-container-high transition-colors"><span class="material-symbols-outlined text-xs">remove</span></button>
+<span class="text-lg font-headline font-bold text-primary">Sol Trưởng (G)</span>
+<button class="w-8 h-8 rounded-full flex items-center justify-center border border-outline-variant/30 hover:bg-surface-container-high transition-colors"><span class="material-symbols-outlined text-xs">add</span></button>
+</div>
+</div>
+<div class="h-10 w-[1px] bg-outline-variant/20 hidden sm:block"></div>
+<div class="flex items-center gap-4">
+<button class="flex items-center gap-2 px-4 py-2 rounded-lg bg-surface-container-low hover:bg-surface-container-high transition-all">
+<span class="material-symbols-outlined text-secondary">sync</span>
+<span class="text-xs font-bold uppercase tracking-tight">Auto Scroll</span>
+</button>
+<button class="flex items-center gap-2 px-4 py-2 rounded-lg bg-surface-container-low hover:bg-surface-container-high transition-all">
+<span class="material-symbols-outlined">fullscreen</span>
+<span class="text-xs font-bold uppercase tracking-tight">Toàn Màn Hình</span>
+</button>
+</div>
+</div>
+<div class="flex items-center gap-3">
+<button class="px-6 py-2.5 bg-primary text-white rounded-xl font-bold text-sm flex items-center gap-2 active:scale-95 duration-200">
+<span class="material-symbols-outlined text-sm">print</span>
+                            In Bản Nhạc
+                        </button>
+</div>
+</div>
+<!-- Lyric Sheet -->
+<div class="max-w-3xl mx-auto pb-32">
+<!-- Verse 1 -->
+<div class="mb-16">
+<div class="flex items-baseline gap-4 mb-8">
+<span class="text-4xl font-headline font-bold text-secondary opacity-30 italic">01</span>
+<h3 class="text-xl font-headline font-bold text-primary border-b-2 border-secondary/20 pb-1">Lời 1</h3>
+</div>
+<div class="space-y-10 font-body text-lg leading-relaxed text-on-surface">
+<div>
+<span class="lyric-line"><span class="chord-text">G</span>Chúa là Mục Tử</span>
+<span class="lyric-line"><span class="chord-text">Bm</span>Người dẫn dắt con</span>
+<span class="lyric-line"><span class="chord-text">C</span>đi trên đồng xanh</span>
+<span class="lyric-line"><span class="chord-text">D</span>ngát hương cỏ nội.</span>
+</div>
+<div>
+<span class="lyric-line"><span class="chord-text">Em</span>Người cho con nghỉ</span>
+<span class="lyric-line"><span class="chord-text">Bm</span>bên dòng nước trong</span>
+<span class="lyric-line"><span class="chord-text">C</span>tâm hồn thư thái</span>
+<span class="lyric-line"><span class="chord-text">D7</span>an vui thảnh thơi.</span>
+</div>
+</div>
+</div>
+<!-- Chorus -->
+<div class="mb-16 bg-surface-container-low p-10 rounded-xl relative overflow-hidden">
+<div class="absolute left-0 top-0 bottom-0 w-1.5 bg-secondary"></div>
+<div class="flex items-baseline gap-4 mb-6">
+<h3 class="text-xl font-headline font-bold text-primary">Điệp Khúc</h3>
+</div>
+<div class="space-y-10 font-body text-xl italic leading-relaxed text-primary">
+<div>
+<span class="lyric-line font-bold"><span class="chord-text">G</span>Gia-vê là Mục Tử</span>
+<span class="lyric-line"><span class="chord-text">Em</span>con còn thiếu chi gì?</span>
+</div>
+<div>
+<span class="lyric-line font-bold"><span class="chord-text">Am</span>Gia-vê là Mục Tử</span>
+<span class="lyric-line"><span class="chord-text">D</span>Người thương dẫn con đi.</span>
+</div>
+</div>
+</div>
+<!-- Verse 2 -->
+<div class="mb-16">
+<div class="flex items-baseline gap-4 mb-8">
+<span class="text-4xl font-headline font-bold text-secondary opacity-30 italic">02</span>
+<h3 class="text-xl font-headline font-bold text-primary border-b-2 border-secondary/20 pb-1">Lời 2</h3>
+</div>
+<div class="space-y-10 font-body text-lg leading-relaxed text-on-surface">
+<div>
+<span class="lyric-line"><span class="chord-text">G</span>Dù con đi qua</span>
+<span class="lyric-line"><span class="chord-text">Bm</span>lũng tối u sầu</span>
+<span class="lyric-line"><span class="chord-text">C</span>lòng chẳng lo chi</span>
+<span class="lyric-line"><span class="chord-text">D</span>vì Chúa bên con.</span>
+</div>
+<div>
+<span class="lyric-line"><span class="chord-text">Em</span>Côn trượng của Ngài</span>
+<span class="lyric-line"><span class="chord-text">Bm</span>dẫn dắt bảo vệ</span>
+<span class="lyric-line"><span class="chord-text">C</span>con được bình an</span>
+<span class="lyric-line"><span class="chord-text">D7</span>trong vòng tay Cha.</span>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- Setlist Sidebar -->
+<aside class="w-full xl:w-96 bg-surface-container-low border-l border-outline-variant/10 overflow-y-auto">
+<div class="p-8">
+<div class="flex items-center justify-between mb-8">
+<h3 class="font-headline font-bold text-xl text-primary">Setlist Phượng Vụ</h3>
+<button class="material-symbols-outlined text-secondary">playlist_add</button>
+</div>
+<div class="space-y-4">
+<!-- Playlist Item Active -->
+<div class="bg-surface-container-lowest p-4 rounded-xl editorial-shadow border-l-4 border-secondary flex items-start gap-4">
+<div class="flex-1">
+<div class="flex items-center justify-between mb-1">
+<span class="text-[10px] uppercase font-bold text-secondary tracking-widest">Đang Phát</span>
+<span class="text-[10px] text-outline font-medium">TC 412</span>
+</div>
+<h4 class="font-bold text-primary">Gia-vê Là Mục Tử</h4>
+<p class="text-xs text-on-surface-variant mt-1">Tone: G Trưởng • 4/4</p>
+</div>
+<span class="material-symbols-outlined text-secondary" style="font-variation-settings: 'FILL' 1;">equalizer</span>
+</div>
+<!-- Playlist Item -->
+<div class="bg-surface-container p-4 rounded-xl hover:bg-surface-container-high transition-colors cursor-pointer group flex items-start gap-4">
+<div class="flex-1">
+<div class="flex items-center justify-between mb-1">
+<span class="text-[10px] uppercase font-bold text-outline tracking-widest">Tiếp Theo</span>
+<span class="text-[10px] text-outline font-medium">TC 105</span>
+</div>
+<h4 class="font-bold text-on-surface opacity-80 group-hover:opacity-100 transition-opacity">Khúc Ca Tạ Ơn</h4>
+<p class="text-xs text-on-surface-variant mt-1">Tone: C Trưởng • 3/4</p>
+</div>
+</div>
+<!-- Playlist Item -->
+<div class="bg-surface-container p-4 rounded-xl hover:bg-surface-container-high transition-colors cursor-pointer group flex items-start gap-4">
+<div class="flex-1">
+<div class="flex items-center justify-between mb-1">
+<span class="text-[10px] uppercase font-bold text-outline tracking-widest">Kết Lễ</span>
+<span class="text-[10px] text-outline font-medium">TC 588</span>
+</div>
+<h4 class="font-bold text-on-surface opacity-80 group-hover:opacity-100 transition-opacity">Chứng Nhân Tin Mừng</h4>
+<p class="text-xs text-on-surface-variant mt-1">Tone: Am • 2/4</p>
+</div>
+</div>
+<!-- Media Card -->
+<div class="mt-12 rounded-2xl overflow-hidden relative aspect-video group cursor-pointer">
+<img alt="Worship Background" class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" data-alt="cinematic view of a pipe organ in a dimly lit cathedral with soft light filtering through stained glass windows" src="https://lh3.googleusercontent.com/aida-public/AB6AXuB9XCFSxAocZGPfNQ8Q8SmUP8UQFs2-EfswLPRGxhXmXq1Se7nDG_SYGAHPc2MTkoMsW9ABxI6qjCR3d6oMV-qb3i2v-JPt_5j2BQoYWbj_qlANDg4P6lEQjmi09nH0ic1nQa-c9sfSWUrOQSwXfahap8_MJ3q4qCNv_53-cvdAvY372UXLOidWSZ2ZWSIOm8bpiekYfHncWLmZQqRWsISj2CEPjGJcawLiqCnDFwgucpf_P2pSK2KhzFPLsqvjWPIWKZvSVxdraa1f"/>
+<div class="absolute inset-0 bg-primary/40 flex items-center justify-center">
+<div class="w-12 h-12 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center border border-white/30">
+<span class="material-symbols-outlined text-white" style="font-variation-settings: 'FILL' 1;">play_arrow</span>
+</div>
+</div>
+<div class="absolute bottom-4 left-4 right-4">
+<p class="text-white text-[10px] font-bold uppercase tracking-widest mb-1">Video Hướng Dẫn</p>
+<p class="text-white text-xs font-medium">Cách đệm đàn ballad nhẹ nhàng</p>
+</div>
+</div>
+</div>
+<!-- Footer Details -->
+<div class="mt-12 pt-8 border-t border-outline-variant/10">
+<h5 class="text-[10px] uppercase font-bold text-outline tracking-widest mb-4">Thông Tin Nhạc Sĩ</h5>
+<div class="flex items-center gap-4">
+<div class="w-12 h-12 rounded-lg bg-surface-container-highest flex items-center justify-center">
+<span class="material-symbols-outlined text-secondary">history_edu</span>
+</div>
+<div>
+<p class="font-bold text-primary">Lm. Kim Long</p>
+<p class="text-xs text-on-surface-variant">Sáng tác: 1972</p>
+</div>
+</div>
+</div>
+</div>
+</aside>
+</div>
+</main>
+<!-- BottomNavBar (Mobile Only) -->
+<nav class="lg:hidden fixed bottom-0 left-0 w-full bg-[#fbfbe2]/90 backdrop-blur-lg border-t border-[#c6c5d5]/15 flex justify-around items-center pt-3 pb-safe z-50">
+<a class="flex flex-col items-center text-[#1b1d0e]/40" href="#">
+<span class="material-symbols-outlined">home</span>
+<span class="text-[10px] font-sans uppercase tracking-widest mt-1">Home</span>
+</a>
+<a class="flex flex-col items-center text-[#1b1d0e]/40" href="#">
+<span class="material-symbols-outlined">menu_book</span>
+<span class="text-[10px] font-sans uppercase tracking-widest mt-1">Bible</span>
+</a>
+<a class="flex flex-col items-center text-[#775a19]" href="#">
+<span class="material-symbols-outlined">library_music</span>
+<span class="text-[10px] font-sans uppercase tracking-widest mt-1">Hymns</span>
+</a>
+<a class="flex flex-col items-center text-[#1b1d0e]/40" href="#">
+<span class="material-symbols-outlined">description</span>
+<span class="text-[10px] font-sans uppercase tracking-widest mt-1">Notes</span>
+</a>
+<a class="flex flex-col items-center text-[#1b1d0e]/40" href="#">
+<span class="material-symbols-outlined">account_circle</span>
+<span class="text-[10px] font-sans uppercase tracking-widest mt-1">Profile</span>
+</a>
+</nav>
+</body></html>

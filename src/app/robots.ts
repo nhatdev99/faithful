@@ -7,6 +7,6 @@ export default function robots(): MetadataRoute.Robots {
       allow: '/',
       disallow: ['/api/', '/admin/', '/profile/'],
     },
-    sitemap: 'https://roncodes.faithful.app/sitemap.xml',
+    sitemap: 'https://faithful.roncodes.site/sitemap.xml',
   };
 }

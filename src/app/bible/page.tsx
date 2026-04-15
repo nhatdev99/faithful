@@ -1,7 +1,7 @@
-'use client';
+﻿'use client';
 
 import { useEffect, useState, useRef } from 'react';
-import { ChevronLeft, ChevronRight, Settings2, Bookmark, Search, X, Copy, Share } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Settings2, Bookmark, Search, X, Copy, Share, ImagePlus, Pencil } from 'lucide-react';
 import { useSession } from "@/components/AuthProvider";
 import { useBibleReaderStore } from '@/store/bible-reader-store';
 import { getBookMeta } from '@/services/bible-service';
@@ -10,8 +10,8 @@ import { SearchDialog } from '@/components/bible/SearchDialog';
 import { VerseItem } from '@/components/bible/VerseItem';
 import { saveVerseToCollection, saveManyVersesToCollection } from '@/lib/actions/bible-actions';
 import { toast } from 'sonner';
-import Link from 'next/link';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { MarkdownRichEditor } from '@/components/editor/MarkdownRichEditor';
 
 export default function BibleReaderPage() {
   const { user } = useSession();
@@ -30,6 +30,17 @@ export default function BibleReaderPage() {
   const [selectorOpen, setSelectorOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [highlightedVerse, setHighlightedVerse] = useState<number | null>(null);
+  const [shareDialogOpen, setShareDialogOpen] = useState(false);
+  const [shareContent, setShareContent] = useState("");
+  const [shareImageUrl, setShareImageUrl] = useState("");
+  const [showShareImageInput, setShowShareImageInput] = useState(false);
+  const [shareImagePreviewError, setShareImagePreviewError] = useState(false);
+  const [shareSubmitting, setShareSubmitting] = useState(false);
+  const [enableTapToSelect, setEnableTapToSelect] = useState(false);
+  const [noteDialogOpen, setNoteDialogOpen] = useState(false);
+  const [noteTitle, setNoteTitle] = useState("");
+  const [noteContent, setNoteContent] = useState("");
+  const [noteSubmitting, setNoteSubmitting] = useState(false);
 
   // Selection states
   const [selectedVerses, setSelectedVerses] = useState<{verse: number, text: string}[]>([]);
@@ -42,6 +53,17 @@ export default function BibleReaderPage() {
     setMounted(true);
     loadChapterData();
   }, [loadChapterData]);
+
+  useEffect(() => {
+    if (!mounted || typeof window === "undefined") return;
+
+    const media = window.matchMedia("(max-width: 1024px), (pointer: coarse)");
+    const update = () => setEnableTapToSelect(media.matches);
+
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, [mounted]);
 
   // Scroll to top or specific verse when position changes
   useEffect(() => {
@@ -99,7 +121,7 @@ export default function BibleReaderPage() {
     });
 
     if (res.success) {
-      toast.success(`Đã lưu ${bookName} ${currentPosition.chapter}:${verse}`);
+      toast.success(`ÄÃ£ lÆ°u ${bookName} ${currentPosition.chapter}:${verse}`);
       return { success: true };
     }
 
@@ -154,14 +176,152 @@ export default function BibleReaderPage() {
     }
   };
 
+  const openShareDialog = (verses: { verse: number; text: string }[]) => {
+    if (verses.length === 0) return;
+
+    const citation = `${bookName} ${currentPosition.chapter}:${verses.map((v) => v.verse).join(",")}`;
+    const quoted = verses.map((v) => `> ${v.verse}. ${v.text}`).join("\n");
+    const content = [`## Trích dẫn Kinh Thánh: ${citation}`, "", quoted, "", "_Chia sẻ từ Kinh Thánh_"].join("\n");
+
+    setShareContent(content);
+    setShareImageUrl("");
+    setShowShareImageInput(false);
+    setShareImagePreviewError(false);
+    setShareDialogOpen(true);
+  };
+
+  const handleShareSelectedToCommunity = () => {
+    if (!user?.id) {
+      toast.error("Vui lòng đăng nhập để chia sẻ vào cộng đồng");
+      return;
+    }
+
+    if (selectedVerses.length === 0) {
+      toast.error("Hãy chọn ít nhất một câu để chia sẻ");
+      return;
+    }
+
+    openShareDialog(selectedVerses);
+  };
+
+  const submitSharedPost = async () => {
+    if (!user?.id) {
+      toast.error("Vui lòng đăng nhập để chia sẻ vào cộng đồng");
+      return;
+    }
+
+    const content = shareContent.trim();
+    if (!content) {
+      toast.error("Nội dung bài viết không được để trống");
+      return;
+    }
+
+    try {
+      setShareSubmitting(true);
+      const response = await fetch("/api/posts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          content,
+          imageUrl: shareImageUrl.trim() || null,
+          communityId: null,
+        }),
+      });
+
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data?.error || "Không thể chia sẻ vào cộng đồng lúc này");
+      }
+
+      toast.success("Đã chia sẻ vào cộng đồng");
+      setShareDialogOpen(false);
+      setShareContent("");
+      setShareImageUrl("");
+      setShowShareImageInput(false);
+      setShareImagePreviewError(false);
+      setIsSelectionMode(false);
+      setSelectedVerses([]);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Không thể chia sẻ lúc này");
+    } finally {
+      setShareSubmitting(false);
+    }
+  };
+
+  const openNoteDialogFromSelected = () => {
+    if (!user?.id) {
+      toast.error("Vui lòng đăng nhập để tạo ghi chú");
+      return;
+    }
+
+    if (selectedVerses.length === 0) {
+      toast.error("Hãy chọn ít nhất một câu để ghi chú");
+      return;
+    }
+
+    const reference = `${bookName} ${currentPosition.chapter}:${selectedVerses.map((v) => v.verse).join(",")}`;
+    const verseLines = selectedVerses.map((v) => `${v.verse}. ${v.text}`).join("\n");
+
+    setNoteTitle(reference);
+    setNoteContent(`${reference}\n\n${verseLines}\n\nSuy ngẫm:`);
+    setNoteDialogOpen(true);
+  };
+
+  const submitNoteFromSelection = async () => {
+    if (!user?.id) {
+      toast.error("Vui lòng đăng nhập để tạo ghi chú");
+      return;
+    }
+
+    if (selectedVerses.length === 0) {
+      toast.error("Hãy chọn ít nhất một câu để ghi chú");
+      return;
+    }
+
+    const content = noteContent.trim();
+    if (!content) {
+      toast.error("Nội dung ghi chú không được để trống");
+      return;
+    }
+
+    try {
+      setNoteSubmitting(true);
+      const response = await fetch("/api/notes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          bookId: currentPosition.bookId,
+          chapter: currentPosition.chapter,
+          verse: selectedVerses[0].verse,
+          title: noteTitle.trim() || null,
+          content,
+        }),
+      });
+
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data?.error || "Không thể lưu ghi chú");
+      }
+
+      toast.success("Đã lưu ghi chú");
+      setNoteDialogOpen(false);
+      setNoteTitle("");
+      setNoteContent("");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Không thể lưu ghi chú");
+    } finally {
+      setNoteSubmitting(false);
+    }
+  };
+
   if (!mounted) {
-    return <div className="min-h-screen bg-background flex items-center justify-center">Loading...</div>;
+    return <div className="min-h-screen bg-background flex items-center justify-center">Đang tải...</div>;
   }
 
   return (
     <div className="min-h-screen bg-background flex flex-col relative">
-      {/* ── Top Bar (Book & Chapter Selector) ── */}
-      <header className="sticky top-0 bg-surface-container-lowest/90 backdrop-blur border-b border-outline-variant/30 px-4 md:px-8 py-3 flex items-center justify-between z-40">
+      {/* â”€â”€ Top Bar (Book & Chapter Selector) â”€â”€ */}
+      <header className="sticky top-0 backdrop-blur border-b border-outline-variant/30 px-4 md:px-8 py-3 flex items-center justify-between z-40">
         <div className="flex items-center gap-2">
           <button
             onClick={() => setSelectorOpen(true)}
@@ -188,7 +348,7 @@ export default function BibleReaderPage() {
         </div>
       </header>
 
-      {/* ── Main Reader Content ── */}
+      {/* â”€â”€ Main Reader Content â”€â”€ */}
       <main
         ref={scrollContainerRef}
         className="flex-1 overflow-y-auto px-4 md:px-8 py-12"
@@ -228,11 +388,11 @@ export default function BibleReaderPage() {
                         isHighlighted={highlightedVerse === verse.verse}
                         isSelected={selectedVerses.some(v => v.verse === verse.verse)}
                         isSelectionMode={isSelectionMode}
+                        enableTapToSelect={enableTapToSelect}
                         onToggleSelection={(num) => toggleVerseSelection(num, verse.text)}
                         onSave={handleSaveVerse}
                         onQuote={() => {
-                          setIsSelectionMode(true);
-                          toggleVerseSelection(verse.verse, verse.text);
+                          openShareDialog([{ verse: verse.verse, text: verse.text }]);
                         }}
                       />
                     ))}
@@ -246,7 +406,7 @@ export default function BibleReaderPage() {
             </div>
           )}
 
-          {/* ── Bottom Navigation Info ── */}
+          {/* â”€â”€ Bottom Navigation Info â”€â”€ */}
           <div className="mt-20 pt-8 border-t border-outline-variant/30 flex justify-between items-center">
             <button
               onClick={handlePrevChapter}
@@ -267,10 +427,10 @@ export default function BibleReaderPage() {
         </div>
       </main>
 
-      {/* ── Selection Floating Toolbar ── */}
+      {/* â”€â”€ Selection Floating Toolbar â”€â”€ */}
       {isSelectionMode && selectedVerses.length > 0 && (
         <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-50 animate-in slide-in-from-bottom-5 duration-300">
-          <div className="bg-surface-container-high/90 backdrop-blur-xl border border-primary/20 rounded-full px-4 py-2 shadow-2xl flex items-center gap-4">
+          <div className="bg-surface-container-high/90 backdrop-blur-xl border border-primary/20 rounded-full px-4 py-2 shadow-2xl flex flex-wrap items-center gap-4">
             <div className="px-3 py-1 bg-primary/10 rounded-full border border-primary/20">
               <span className="text-sm font-bold text-primary">
                 Đã chọn {selectedVerses.length} câu
@@ -293,6 +453,14 @@ export default function BibleReaderPage() {
                 <Bookmark size={20} />
               </button>
               <button 
+                onClick={openNoteDialogFromSelected}
+                className="p-2 text-on-surface-variant hover:text-secondary hover:bg-secondary/10 rounded-full transition-all"
+                title="Ghi chú"
+              >
+                <Pencil size={20} />
+              </button>
+              <button 
+                onClick={handleShareSelectedToCommunity}
                 className="p-2 text-on-surface-variant hover:text-primary hover:bg-primary/10 rounded-full transition-all"
                 title="Đăng bài viết"
               >
@@ -315,9 +483,165 @@ export default function BibleReaderPage() {
         </div>
       )}
 
-      {/* ── Dialogs ── */}
+      {/* â”€â”€ Dialogs â”€â”€ */}
       <BookSelectorDialog open={selectorOpen} onOpenChange={setSelectorOpen} />
       <SearchDialog open={searchOpen} onOpenChange={setSearchOpen} />
+      <Dialog
+        open={noteDialogOpen}
+        onOpenChange={(open) => {
+          setNoteDialogOpen(open);
+          if (!open) {
+            setNoteTitle("");
+            setNoteContent("");
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-xl bg-surface-container-lowest">
+          <DialogHeader>
+            <DialogTitle>Tạo ghi chú</DialogTitle>
+            <DialogDescription>
+              Lưu lại suy ngẫm của bạn từ câu Kinh Thánh đã chọn.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3">
+            <input
+              type="text"
+              value={noteTitle}
+              onChange={(e) => setNoteTitle(e.target.value)}
+              placeholder="Tiêu đề ghi chú"
+              className="w-full rounded-lg border border-outline-variant/30 bg-transparent px-3 py-2 text-sm outline-none focus:border-secondary"
+              disabled={noteSubmitting}
+            />
+            <MarkdownRichEditor
+              value={noteContent}
+              onChange={setNoteContent}
+              placeholder="Nội dung ghi chú..."
+              disabled={noteSubmitting}
+              minHeightClassName="min-h-[220px]"
+            />
+          </div>
+
+          <div className="flex items-center justify-end gap-2">
+            <button
+              type="button"
+              className="rounded-lg border border-outline-variant/30 px-4 py-2 text-sm hover:bg-surface-container"
+              onClick={() => setNoteDialogOpen(false)}
+              disabled={noteSubmitting}
+            >
+              Huy
+            </button>
+            <button
+              type="button"
+              className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
+              onClick={submitNoteFromSelection}
+              disabled={noteSubmitting}
+            >
+              {noteSubmitting ? "Đang lưu..." : "Lưu ghi chú"}
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
+      <Dialog
+        open={shareDialogOpen}
+        onOpenChange={(open) => {
+          setShareDialogOpen(open);
+          if (!open) {
+            setShareContent("");
+            setShareImageUrl("");
+            setShowShareImageInput(false);
+            setShareImagePreviewError(false);
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-2xl bg-surface-container-lowest">
+          <DialogHeader>
+            <DialogTitle>Đăng bài vào Cộng đồng</DialogTitle>
+            <DialogDescription>
+              Chỉnh sửa nội dung trước khi đăng. Bạn có thể thêm link hình ảnh.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3">
+            <textarea
+              value={shareContent}
+              onChange={(e) => setShareContent(e.target.value)}
+              className="min-h-[220px] w-full resize-y rounded-lg border border-outline-variant/30 bg-transparent p-3 text-sm outline-none focus:border-secondary"
+              placeholder="Nội dung bài viết..."
+              disabled={shareSubmitting}
+            />
+
+            <button
+              type="button"
+              onClick={() => {
+                if (showShareImageInput) {
+                  setShareImageUrl("");
+                }
+                setShowShareImageInput((prev) => !prev);
+                setShareImagePreviewError(false);
+              }}
+              className="inline-flex items-center gap-2 rounded-lg border border-outline-variant/30 px-3 py-2 text-sm hover:bg-surface-container"
+              disabled={shareSubmitting}
+            >
+              <ImagePlus size={16} />
+              {showShareImageInput ? "Ẩn ảnh" : "Thêm ảnh"}
+            </button>
+
+            {showShareImageInput ? (
+              <div className="space-y-2">
+                <input
+                  type="url"
+                  value={shareImageUrl}
+                  onChange={(e) => {
+                    setShareImageUrl(e.target.value);
+                    setShareImagePreviewError(false);
+                  }}
+                  placeholder="https://example.com/image.jpg"
+                  className="w-full rounded-lg border border-outline-variant/30 bg-transparent px-3 py-2 text-sm outline-none focus:border-secondary"
+                  disabled={shareSubmitting}
+                />
+
+                {shareImageUrl.trim() && !shareImagePreviewError ? (
+                  <div className="rounded-lg border border-outline-variant/20 bg-surface-container-low p-2">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={shareImageUrl}
+                      alt="Share image preview"
+                      className="max-h-[240px] w-full rounded-md object-cover"
+                      onError={() => setShareImagePreviewError(true)}
+                    />
+                  </div>
+                ) : null}
+
+                {shareImageUrl.trim() && shareImagePreviewError ? (
+                  <p className="text-xs text-destructive">Không xem trước được ảnh từ link này.</p>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+
+          <div className="flex items-center justify-end gap-2">
+            <button
+              type="button"
+              className="rounded-lg border border-outline-variant/30 px-4 py-2 text-sm hover:bg-surface-container"
+              onClick={() => setShareDialogOpen(false)}
+              disabled={shareSubmitting}
+            >
+              Huỷ
+            </button>
+            <button
+              type="button"
+              className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
+              onClick={submitSharedPost}
+              disabled={shareSubmitting}
+            >
+              {shareSubmitting ? "Đang đăng..." : "Đăng bài"}
+            </button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
+
+

@@ -1,47 +1,287 @@
 "use client";
 
-import { Calendar, Settings, Bookmark, FileText, Plus, Share, ArrowRight, Book, Music, MessageCircle, PenTool, CheckCircle, Clock } from 'lucide-react';
-import Image from 'next/image';
-import Link from 'next/link';
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import {
+  ArrowRight,
+  Book,
+  Bookmark,
+  Calendar,
+  CheckCircle,
+  Clock,
+  MessageCircle,
+  Music,
+  PenTool,
+  Plus,
+  Share,
+} from "lucide-react";
+import { toast } from "sonner";
 import { useSession } from "@/components/AuthProvider";
-import { useEffect, useState } from "react";
-import { Streak } from "@/types/streak";
 import { getStreak } from "@/services/streak-service";
+import { Streak } from "@/types/streak";
+
+type HomeVerse = {
+  id: string;
+  text: string;
+  book_id: string;
+  chapter: number;
+  verse: number;
+};
+
+type HomeNote = {
+  id: string;
+  title: string | null;
+  content: string;
+  book_id: string;
+  chapter: number;
+  verse: number;
+  updated_at: string;
+};
+
+type VerseOfDay = {
+  dateKey: string;
+  bookId: string;
+  bookName: string;
+  chapter: number;
+  verse: number;
+  text: string;
+  reference: string;
+};
+
+const DEFAULT_VERSE_OF_DAY: VerseOfDay = {
+  dateKey: "default",
+  bookId: "thi",
+  bookName: "Thi-thien",
+  chapter: 23,
+  verse: 1,
+  text: "Chúa là Đấng chăn giữ tôi, tôi sẽ chẳng thiếu thốn gì.",
+  reference: "Thi thiên 23:1",
+};
+
+const WEEK_LABELS = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
+
+function normalizeStreak(data: Streak | null) {
+  const source = (data || {}) as Record<string, unknown>;
+  return {
+    currentStreak:
+      (typeof source.currentStreak === "number" ? source.currentStreak : null) ??
+      (typeof source.current_streak === "number" ? source.current_streak : null) ??
+      0,
+    totalReadDays:
+      (typeof source.totalReadDays === "number" ? source.totalReadDays : null) ??
+      (typeof source.total_read_days === "number" ? source.total_read_days : null) ??
+      0,
+    todayReadCompleted:
+      (typeof source.todayReadCompleted === "boolean" ? source.todayReadCompleted : null) ??
+      (typeof source.today_read_completed === "boolean" ? source.today_read_completed : null) ??
+      false,
+  };
+}
+
+function truncate(text: string, max = 120) {
+  if (text.length <= max) return text;
+  return `${text.slice(0, max)}...`;
+}
+
+function formatRef(bookId: string, chapter: number, verse: number) {
+  return `${bookId.toUpperCase()} ${chapter}:${verse}`;
+}
 
 export default function Home() {
   const { user } = useSession();
   const [streak, setStreak] = useState<Streak | null>(null);
+  const [favoriteVerses, setFavoriteVerses] = useState<HomeVerse[]>([]);
+  const [recentNotes, setRecentNotes] = useState<HomeNote[]>([]);
+  const [verseOfDay, setVerseOfDay] = useState<VerseOfDay>(DEFAULT_VERSE_OF_DAY);
 
   useEffect(() => {
-    if (user?.id) {
-      loadStreak();
-    }
-  }, [user]);
+    const loadVerseOfDay = async () => {
+      try {
+        const response = await fetch("/api/verse-of-day", { cache: "no-store" });
+        const data = await response.json();
+        if (!response.ok) {
+          throw new Error(data?.error || "Không thể tải câu gốc trong ngày");
+        }
+        setVerseOfDay(data as VerseOfDay);
+      } catch (error) {
+        console.error("Không thể tải câu gốc trong ngày", error);
+        setVerseOfDay(DEFAULT_VERSE_OF_DAY);
+      }
+    };
 
-  const loadStreak = async () => {
-    if (!user?.id) return;
-    const data = await getStreak(user.id);
-    setStreak(data);
+    void loadVerseOfDay();
+  }, []);
+
+  const loadHomeData = useCallback(async () => {
+    if (!user?.id) {
+      setStreak(null);
+      setFavoriteVerses([]);
+      setRecentNotes([]);
+      return;
+    }
+
+    try {
+      const [streakData, versesRes, notesRes] = await Promise.all([
+        getStreak(user.id),
+        fetch("/api/verse-collections", { cache: "no-store" }),
+        fetch("/api/notes", { cache: "no-store" }),
+      ]);
+
+      setStreak(streakData);
+
+      if (versesRes.ok) {
+        const verses = (await versesRes.json()) as HomeVerse[];
+        setFavoriteVerses(Array.isArray(verses) ? verses.slice(0, 2) : []);
+      } else {
+        setFavoriteVerses([]);
+      }
+
+      if (notesRes.ok) {
+        const notes = (await notesRes.json()) as HomeNote[];
+        setRecentNotes(Array.isArray(notes) ? notes.slice(0, 2) : []);
+      } else {
+        setRecentNotes([]);
+      }
+    } catch (error) {
+      console.error("Không thể tải dữ liệu trang chủ", error);
+      setFavoriteVerses([]);
+      setRecentNotes([]);
+    }
+  }, [user?.id]);
+
+  useEffect(() => {
+    void loadHomeData();
+  }, [loadHomeData]);
+
+  const streakView = useMemo(() => normalizeStreak(streak), [streak]);
+  const progressPercent = Math.min(100, Math.round((streakView.totalReadDays / 365) * 100));
+  const circumference = 351.8;
+  const progressOffset = circumference - (progressPercent / 100) * circumference;
+  const weeklyStreakTiles = useMemo(() => {
+    const completedOffsets = new Set<number>();
+    const streakDays = Math.max(0, Math.floor(streakView.currentStreak));
+    const startOffset = streakView.todayReadCompleted ? 0 : 1;
+
+    for (let i = 0; i < streakDays; i += 1) {
+      const offset = startOffset + i;
+      if (offset <= 6) {
+        completedOffsets.add(offset);
+      }
+    }
+
+    return Array.from({ length: 7 }, (_, index) => {
+      const offset = 6 - index;
+      const date = new Date();
+      date.setDate(date.getDate() - offset);
+      const dayLabel = WEEK_LABELS[date.getDay()] || "N/A";
+
+      return {
+        key: `${date.toISOString().slice(0, 10)}-${offset}`,
+        label: offset === 0 ? "Nay" : dayLabel,
+        isToday: offset === 0,
+        isCompleted: completedOffsets.has(offset),
+      };
+    });
+  }, [streakView.currentStreak, streakView.todayReadCompleted]);
+
+  const onShareVerseOfDay = async () => {
+    if (!user) {
+      toast.error("Vui lòng đăng nhập để chia sẻ câu gốc");
+      return;
+    }
+
+    const content = [
+      "## Câu gốc trong ngày",
+      "",
+      `> "${verseOfDay.text}"`,
+      "",
+      `- ${verseOfDay.reference}`,
+    ].join("\n");
+
+    try {
+      const response = await fetch("/api/posts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          content,
+          communityId: null,
+        }),
+      });
+
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data?.error || "Không thể đăng bài vào cộng đồng");
+      }
+
+      toast.success("Đã chia sẻ câu gốc vào cộng đồng");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Không thể chia sẻ lúc này");
+    }
   };
+
+  const onSaveVerseOfDay = async () => {
+    if (!user) {
+      toast.error("Vui lòng đăng nhập để lưu câu gốc");
+      return;
+    }
+
+    try {
+      const response = await fetch("/api/verse-collections", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          bookId: verseOfDay.bookId,
+          chapter: verseOfDay.chapter,
+          verse: verseOfDay.verse,
+          text: verseOfDay.text,
+          collectionName: "Yêu thích",
+        }),
+      });
+
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data?.error || "Không thể lưu câu gốc");
+      }
+
+      toast.success("Đã lưu câu gốc vào bộ sưu tập");
+      await loadHomeData();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Không thể lưu câu gốc");
+    }
+  };
+
   return (
     <div className="min-h-screen pb-24 lg:pb-12">
-      {/* ── Hero / Verse of the Day ── */}
-      <section className="px-4 md:px-8 max-w-7xl mx-auto pt-8 mb-12">
-        <div className="relative overflow-hidden rounded-xl bg-surface min-h-[320px] flex items-center shadow-sm" >
-          <div className="absolute inset-0 z-0 bg-surface-container" style={{ backgroundImage: "url('https://i.postimg.cc/hj1TCnnR/pngtree-grass-plant-earth-leaves-picture-image-2383232.png')", backgroundSize: "cover", backgroundPosition: "center", backgroundRepeat: "no-repeat" }}>
-            <div className="absolute inset-0 bg-gradient-to-r from-surface via-surface/40 to-transparent z-10"></div>
+      <section className="mx-auto mb-12 max-w-7xl px-4 pt-8 md:px-8">
+        <div className="relative min-h-[320px] items-center overflow-hidden rounded-xl bg-surface shadow-sm">
+          <div
+            className="absolute inset-0 z-0 bg-surface-container"
+            style={{
+              backgroundImage: "url('https://i.postimg.cc/hj1TCnnR/pngtree-grass-plant-earth-leaves-picture-image-2383232.png')",
+              backgroundSize: "cover",
+              backgroundPosition: "center",
+              backgroundRepeat: "no-repeat",
+            }}
+          >
+            <div className="absolute inset-0 z-10 bg-gradient-to-r from-surface via-surface/40 to-transparent" />
           </div>
-          <div className="relative z-10 p-8 md:p-16 max-w-2xl">
-            <span className="text-secondary font-bold tracking-widest uppercase text-xs mb-4 block">Câu Gốc Trong Ngày</span>
-            <h2 className="text-3xl md:text-4xl font-headline font-bold text-primary mb-6 leading-tight italic">
-              "Chúa là Đấng chăn giữ tôi, tôi sẽ chẳng thiếu thốn gì."
-            </h2>
-            <p className="text-on-surface/70 font-medium mb-8 font-body">— Thi-thiên 23:1</p>
+          <div className="relative z-10 max-w-2xl p-8 md:p-16">
+            <span className="mb-4 block text-xs font-bold uppercase tracking-widest text-secondary">Câu Gốc Trong Ngày</span>
+            <h2 className="mb-6 text-3xl font-bold italic leading-tight text-primary md:text-4xl">{verseOfDay.text}</h2>
+            <p className="mb-8 font-medium text-on-surface/70">- {verseOfDay.reference}</p>
             <div className="flex gap-4">
-              <button className="bg-primary hover:bg-primary/90 text-[#fff] px-6 py-3 rounded-xl font-semibold flex items-center gap-2 transition-all active:scale-95 shadow-sm">
+              <button
+                type="button"
+                onClick={onShareVerseOfDay}
+                className="flex items-center gap-2 rounded-xl bg-primary px-6 py-3 font-semibold text-white shadow-sm transition-all active:scale-95 hover:bg-primary/90"
+              >
                 <Share size={18} /> Chia sẻ
               </button>
-              <button className="text-primary border border-primary/20 hover:bg-primary/5 px-6 py-3 rounded-xl font-semibold transition-all active:scale-95">
+              <button
+                type="button"
+                onClick={onSaveVerseOfDay}
+                className="rounded-xl border border-primary/20 px-6 py-3 font-semibold text-primary transition-all active:scale-95 hover:bg-primary/5"
+              >
                 Lưu lại
               </button>
             </div>
@@ -49,145 +289,219 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="px-4 md:px-8 max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-12 gap-8">
-        {/* Lõi Cột Trái (8 cols trên Desktop) */}
-        <div className="md:col-span-8 space-y-8">
-
-          {/* Hành Trình Hàng Ngày (Streak / Calendar Progress) */}
-          <div className="bg-surface-container-low p-8 rounded-xl shadow-sm">
-            <div className="flex justify-between items-end mb-8">
+      <section className="mx-auto grid max-w-7xl grid-cols-1 gap-8 px-4 md:grid-cols-12 md:px-8">
+        <div className="space-y-8 md:col-span-8">
+          <div className="rounded-xl bg-surface-container-low p-8 shadow-sm">
+            <div className="mb-8 flex items-end justify-between">
               <div>
-                <h3 className="text-2xl font-headline font-bold text-primary mb-1">Hành trình hàng ngày</h3>
-                <p className="text-sm text-on-surface/60 font-medium">
-                  {streak ? `Bạn đã duy trì thói quen ${streak.currentStreak} ngày liên tiếp!` : "Đăng nhập để theo dõi hành trình đọc Kinh Thánh"}
+                <h3 className="mb-1 text-2xl font-bold text-primary">Hành trình hàng ngày</h3>
+                <p className="text-sm font-medium text-on-surface/60">
+                  {user
+                    ? `Bạn đã duy trì thói quen ${streakView.currentStreak} ngày liên tiếp!`
+                    : "Đăng nhập để theo dõi hành trình đọc Kinh Thánh"}
                 </p>
               </div>
               <div className="text-right">
-                <span className="text-4xl font-headline text-secondary font-bold">{streak?.currentStreak || 0}</span>
-                <p className="text-[10px] uppercase tracking-widest text-secondary font-bold">Ngày</p>
+                <span className="text-4xl font-bold text-secondary">{streakView.currentStreak}</span>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-secondary">Ngày</p>
               </div>
             </div>
 
             <div className="flex justify-between gap-2 overflow-x-auto pb-2">
-              {['T2', 'T3', 'T4'].map(day => (
-                <div key={day} className="flex-1 min-w-[40px] aspect-square bg-surface-container-highest rounded-lg flex flex-col items-center justify-center border border-secondary/10">
-                  <span className="text-[10px] text-on-surface/40 mb-1 font-bold">{day}</span>
-                  <CheckCircle size={16} className="text-secondary" fill="currentColor" stroke="white" />
-                </div>
-              ))}
-              <div className="flex-1 min-w-[40px] aspect-square bg-secondary-container rounded-lg flex flex-col items-center justify-center shadow-sm">
-                <span className="text-[10px] text-on-secondary-container font-bold mb-1">Nay</span>
-                <Clock size={16} className="text-secondary" />
-              </div>
-              {['T6', 'T7', 'CN'].map(day => (
-                <div key={day} className="flex-1 min-w-[40px] aspect-square bg-surface rounded-lg flex flex-col items-center justify-center border border-outline-variant/15 opacity-50">
-                  <span className="text-[10px] text-on-surface/40 mb-1 font-bold">{day}</span>
+              {weeklyStreakTiles.map((tile) => (
+                <div
+                  key={tile.key}
+                  className={`flex aspect-square min-w-[40px] flex-1 flex-col items-center justify-center rounded-lg border ${
+                    tile.isCompleted
+                      ? "border-secondary/10 bg-surface-container-highest"
+                      : tile.isToday
+                      ? "border-secondary/30 bg-secondary-container shadow-sm"
+                      : "border-outline-variant/15 bg-surface opacity-50"
+                  }`}
+                >
+                  <span
+                    className={`mb-1 text-[10px] font-bold ${
+                      tile.isToday ? "text-on-secondary-container" : "text-on-surface/40"
+                    }`}
+                  >
+                    {tile.label}
+                  </span>
+                  {tile.isCompleted ? (
+                    <CheckCircle size={16} className="text-secondary" fill="currentColor" stroke="white" />
+                  ) : tile.isToday ? (
+                    <Clock size={16} className="text-secondary" />
+                  ) : null}
                 </div>
               ))}
             </div>
           </div>
 
-          {/* Continue Reading Card */}
-          <div className="bg-primary text-on-primary p-8 rounded-xl flex flex-col md:flex-row justify-between items-center gap-6 relative overflow-hidden shadow-sm">
-            <div className="absolute top-0 right-0 p-4 opacity-10">
+          <div className="relative flex flex-col items-center justify-between gap-6 overflow-hidden rounded-xl bg-primary p-8 text-on-primary shadow-sm md:flex-row">
+            <div className="absolute right-0 top-0 p-4 opacity-10">
               <Book size={120} strokeWidth={1} />
             </div>
             <div className="z-10 text-center md:text-left">
-              <h3 className="text-xl font-headline font-bold mb-2">Tiếp tục đọc</h3>
-              <p className="text-on-primary text-sm font-medium">Lần cuối tại: <span className="text-secondary-fixed-dim">Sáng thế ký 12:4</span></p>
+              <h3 className="mb-2 text-xl font-bold">Tiếp tục đọc</h3>
+              <p className="text-sm font-medium text-on-primary">Mở trình đọc để tiếp tục hành trình của bạn.</p>
             </div>
-            <Link href="/bible" className="z-10 bg-surface text-primary px-8 py-4 rounded-xl font-bold flex items-center gap-3 transition-all hover:text-surface hover:bg-secondary/90 active:scale-95 shadow-lg shadow-black/20">
-              Mở ngay <ArrowRight size={20} />
+            <Link
+              href="/bible"
+              className="z-10 flex items-center gap-3 rounded-xl bg-surface px-8 py-4 font-bold text-primary shadow-lg shadow-black/20 transition-all hover:bg-secondary/90 hover:text-surface active:scale-95"
+            >
+              Mở ngày <ArrowRight size={20} />
             </Link>
           </div>
 
-          {/* Bento Quick Access */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-            <Link href="/bible" className="bg-surface-container-high p-6 rounded-xl text-center group transition-all hover:bg-surface-container-highest flex flex-col items-center shadow-sm">
-              <Book className="text-primary mb-3 group-hover:scale-110 transition-transform" size={28} />
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+            <Link href="/bible" className="group flex flex-col items-center rounded-xl bg-surface-container-high p-6 text-center shadow-sm transition-all hover:bg-surface-container-highest">
+              <Book className="mb-3 text-primary transition-transform group-hover:scale-110" size={28} />
               <span className="text-xs font-bold uppercase tracking-widest text-on-surface/80">Kinh Thánh</span>
             </Link>
-            <Link href="/hymns" className="bg-surface-container-high p-6 rounded-xl text-center group transition-all hover:bg-surface-container-highest flex flex-col items-center shadow-sm">
-              <Music className="text-primary mb-3 group-hover:scale-110 transition-transform" size={28} />
-              <span className="text-xs font-bold uppercase tracking-widest text-on-surface/80">Thánh Ca</span>
+            <Link href="/hymns" className="group flex flex-col items-center rounded-xl bg-surface-container-high p-6 text-center shadow-sm transition-all hover:bg-surface-container-highest">
+              <Music className="mb-3 text-primary transition-transform group-hover:scale-110" size={28} />
+              <span className="text-xs font-bold uppercase tracking-widest text-on-surface/80">Thánh ca</span>
             </Link>
-            <Link href="/notes" className="bg-surface-container-high p-6 rounded-xl text-center group transition-all hover:bg-surface-container-highest flex flex-col items-center shadow-sm">
-              <PenTool className="text-primary mb-3 group-hover:scale-110 transition-transform" size={28} />
+            <Link href="/notes" className="group flex flex-col items-center rounded-xl bg-surface-container-high p-6 text-center shadow-sm transition-all hover:bg-surface-container-highest">
+              <PenTool className="mb-3 text-primary transition-transform group-hover:scale-110" size={28} />
               <span className="text-xs font-bold uppercase tracking-widest text-on-surface/80">Ghi Chú</span>
             </Link>
-            <Link href="/community" className="bg-surface-container-high p-6 rounded-xl text-center group transition-all hover:bg-surface-container-highest flex flex-col items-center shadow-sm">
-              <MessageCircle className="text-primary mb-3 group-hover:scale-110 transition-transform" size={28} />
+            <Link href="/community" className="group flex flex-col items-center rounded-xl bg-surface-container-high p-6 text-center shadow-sm transition-all hover:bg-surface-container-highest">
+              <MessageCircle className="mb-3 text-primary transition-transform group-hover:scale-110" size={28} />
               <span className="text-xs font-bold uppercase tracking-widest text-on-surface/80">Cộng Đồng</span>
             </Link>
           </div>
 
-          {/* Lời Chúa Yêu Thích (Kế thừa từ Mock profile_journey) */}
           <div className="space-y-6 pt-4">
-            <div className="flex justify-between items-center">
-              <h3 className="font-headline text-2xl font-bold text-primary">Lời Chúa Yêu Thích</h3>
-              <button className="text-secondary text-xs font-bold hover:underline">View All</button>
+            <div className="flex items-center justify-between">
+              <h3 className="text-2xl font-bold text-primary">Lời Chúa Yêu Thích</h3>
+              <Link href="/verse-collections" className="text-xs font-bold text-secondary hover:underline">
+                Xem tất cả
+              </Link>
             </div>
-            <div className="grid sm:grid-cols-2 gap-4">
-              <div className="bg-surface-container-lowest p-6 rounded-xl border-l-4 border-secondary shadow-sm">
-                <p className="font-headline italic text-lg text-primary leading-relaxed">"Phước cho những kẻ nhu mì, vì sẽ hưởng được đất."</p>
-                <div className="mt-4 flex justify-between items-center">
-                  <span className="text-xs font-bold text-on-surface-variant uppercase tracking-wider">Ma-thi-ơ 5:5</span>
-                  <Bookmark className="text-secondary" size={16} fill="currentColor" />
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              {(favoriteVerses.length > 0
+                ? favoriteVerses
+                : [
+                    {
+                      id: "fallback-1",
+                      text: "Phước cho những kẻ nhu mì, vì sẽ hưởng được đất.",
+                      book_id: "mat",
+                      chapter: 5,
+                      verse: 5,
+                    },
+                    {
+                      id: "fallback-2",
+                      text: "Đức Giê-hô-va là Đấng chân thật giữ tôi; tôi sẽ không thiếu thốn gì.",
+                      book_id: "thi",
+                      chapter: 23,
+                      verse: 1,
+                    },
+                  ]
+              ).map((verse) => (
+                <div key={verse.id} className="rounded-xl border-l-4 border-secondary bg-surface-container-lowest p-6 shadow-sm">
+                  <p className="text-lg italic leading-relaxed text-primary">{truncate(verse.text, 140)}</p>
+                  <div className="mt-4 flex items-center justify-between">
+                    <span className="text-xs font-bold uppercase tracking-wider text-on-surface-variant">
+                      {formatRef(verse.book_id, verse.chapter, verse.verse)}
+                    </span>
+                    <Bookmark className="text-secondary" size={16} fill="currentColor" />
+                  </div>
                 </div>
-              </div>
-              <div className="bg-surface-container-lowest p-6 rounded-xl border-l-4 border-secondary shadow-sm">
-                <p className="font-headline italic text-lg text-primary leading-relaxed">"Đức Giê-hô-va là Đấng chăn giữ tôi; tôi sẽ chẳng thiếu thốn gì."</p>
-                <div className="mt-4 flex justify-between items-center">
-                  <span className="text-xs font-bold text-on-surface-variant uppercase tracking-wider">Thi Thiên 23:1</span>
-                  <Bookmark className="text-secondary" size={16} fill="currentColor" />
-                </div>
-              </div>
+              ))}
             </div>
           </div>
-
         </div>
 
-        {/* Cột Phải (4 cols trên Desktop) */}
-        <div className="md:col-span-4 space-y-8">
-
-          {/* SVG Progress Circle Widget (Tiến độ đọc Kinh Thánh) */}
-          <div className="bg-surface-container-lowest p-8 rounded-xl shadow-sm border-l-4 border-secondary flex flex-col items-center relative overflow-hidden">
-            <h4 className="font-headline font-bold text-lg text-primary mb-6 w-full text-left">Tiến độ đọc Kinh Thánh</h4>
-            <div className="relative w-32 h-32 mb-6">
-              <svg className="w-full h-full transform -rotate-90">
-                <circle className="text-surface-container-high" cx="64" cy="64" fill="transparent" r="56" stroke="currentColor" strokeWidth="8"></circle>
-                {/* DashOffset toán học: 2 * PI * R = 2 * 3.14 * 56 = 351.8. 45% of 351.8 = 158.3. 351.8 - 158.3 = 193.5 */}
-                <circle className="text-secondary" cx="64" cy="64" fill="transparent" r="56" stroke="currentColor" strokeDasharray="351.8" strokeDashoffset="193.5" strokeWidth="8" strokeLinecap="round"></circle>
+        <div className="space-y-8 md:col-span-4">
+          <div className="relative flex flex-col items-center overflow-hidden rounded-xl border-l-4 border-secondary bg-surface-container-lowest p-8 shadow-sm">
+            <h4 className="mb-6 w-full text-left text-lg font-bold text-primary">Tiến độ đọc Kinh Thánh</h4>
+            <div className="relative mb-6 h-32 w-32">
+              <svg className="h-full w-full -rotate-90 transform">
+                <circle className="text-surface-container-high" cx="64" cy="64" fill="transparent" r="56" stroke="currentColor" strokeWidth="8" />
+                <circle
+                  className="text-secondary"
+                  cx="64"
+                  cy="64"
+                  fill="transparent"
+                  r="56"
+                  stroke="currentColor"
+                  strokeDasharray={circumference}
+                  strokeDashoffset={progressOffset}
+                  strokeWidth="8"
+                  strokeLinecap="round"
+                />
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="text-2xl font-bold text-primary">45%</span>
-                <span className="text-[10px] text-on-surface/40 uppercase font-bold tracking-widest mt-1">Hoàn tất</span>
+                <span className="text-2xl font-bold text-primary">{progressPercent}%</span>
+                <span className="mt-1 text-[10px] font-bold uppercase tracking-widest text-on-surface/40">Hoan tat</span>
               </div>
             </div>
-            <p className="text-center text-sm text-on-surface/60 font-medium italic mb-6">"Kế hoạch: Đọc trọn Kinh Thánh trong 1 năm"</p>
-            <button className="w-full text-xs font-bold text-secondary uppercase tracking-widest hover:opacity-70 transition-opacity">Xem chi tiết kế hoạch</button>
+            <p className="mb-6 text-center text-sm font-medium italic text-on-surface/60">Đang phát triển tiến độ cá nhân, nơi bạn có thể theo dõi sự tiến bộ của mình trong việc đọc Kinh Thánh.</p>
+            <Link href="/profile" className="w-full text-center text-xs font-bold uppercase tracking-widest text-secondary transition-opacity hover:opacity-70">
+              Đang phát triển
+            </Link>
           </div>
 
-          {/* Ghi chú mới nhất */}
-          <div className="bg-surface-container-low p-6 rounded-xl shadow-sm">
-            <h4 className="font-headline font-bold text-lg text-primary mb-6 flex items-center justify-between">
-              Ghi chú mới nhất
-              <button className="text-secondary hover:text-secondary/80 transition-colors bg-surface-container w-8 h-8 flex items-center justify-center rounded-full">
+          <div className="rounded-xl bg-surface-container-low p-6 shadow-sm">
+            <h4 className="mb-6 flex items-center justify-between text-lg font-bold text-primary">
+              Ghi chu moi nhat
+              <Link href="/notes" className="flex h-8 w-8 items-center justify-center rounded-full bg-surface-container text-secondary transition-colors hover:text-secondary/80">
                 <Plus size={18} />
-              </button>
+              </Link>
             </h4>
             <div className="space-y-4">
-              <div className="p-4 bg-surface rounded-lg group cursor-pointer hover:bg-surface-container transition-colors shadow-sm border border-outline-variant/10">
-                <p className="text-sm font-bold text-primary mb-1 group-hover:text-secondary transition-colors">Suy ngẫm về Tình Yêu</p>
-                <p className="text-xs text-on-surface/50 line-clamp-2">Đoạn kinh thánh Giăng 3:16 nhắc nhở tôi về sự hy sinh vô điều kiện...</p>
-              </div>
-              <div className="p-4 bg-surface rounded-lg group cursor-pointer hover:bg-surface-container transition-colors shadow-sm border border-outline-variant/10">
-                <p className="text-sm font-bold text-primary mb-1 group-hover:text-secondary transition-colors">Lời hứa bình an</p>
-                <p className="text-xs text-on-surface/50 line-clamp-2">Khi cảm thấy lo âu, Phi-líp 4:6-7 là điểm tựa vững chắc...</p>
-              </div>
+              {(recentNotes.length > 0
+                ? recentNotes
+                : [
+                    {
+                      id: "note-fallback-1",
+                      title: "Suy ngam ve Tinh Yeu",
+                      content: "Doan Kinh Thanh Giang 3:16 nhac nho toi ve su hy sinh vo dieu kien...",
+                      book_id: "gio",
+                      chapter: 3,
+                      verse: 16,
+                      updated_at: new Date().toISOString(),
+                    },
+                    {
+                      id: "note-fallback-2",
+                      title: "Loi hua binh an",
+                      content: "Khi cam thay lo au, Phi-lip 4:6-7 la diem tua vung chac...",
+                      book_id: "phi",
+                      chapter: 4,
+                      verse: 6,
+                      updated_at: new Date().toISOString(),
+                    },
+                  ]
+              ).map((note) => (
+                <Link
+                  key={note.id}
+                  href="/notes"
+                  className="block rounded-lg border border-outline-variant/10 bg-surface p-4 shadow-sm transition-colors hover:bg-surface-container"
+                >
+                  <p className="mb-1 text-sm font-bold text-primary transition-colors hover:text-secondary">{note.title || formatRef(note.book_id, note.chapter, note.verse)}</p>
+                  <p className="line-clamp-2 text-xs text-on-surface/50">{truncate(note.content, 120)}</p>
+                </Link>
+              ))}
             </div>
           </div>
 
+          <div className="rounded-xl bg-surface-container-low p-6 shadow-sm">
+            <h4 className="mb-3 flex items-center gap-2 text-lg font-bold text-primary">
+              <Calendar size={18} /> Hoat dong nhanh
+            </h4>
+            <div className="space-y-2 text-sm">
+              <Link href="/community" className="block rounded-lg bg-surface px-4 py-2 hover:bg-surface-container">
+                Vao Cong dong
+              </Link>
+              <Link href="/hymns" className="block rounded-lg bg-surface px-4 py-2 hover:bg-surface-container">
+                Mo Thu vien Thanh ca
+              </Link>
+              <Link href="/profile" className="block rounded-lg bg-surface px-4 py-2 hover:bg-surface-container">
+                Xem trang ca nhan
+              </Link>
+            </div>
+          </div>
         </div>
       </section>
     </div>

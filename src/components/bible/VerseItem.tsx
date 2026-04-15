@@ -7,7 +7,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { Heart, ListChecks, Share2, Check, Bookmark } from "lucide-react";
+import { Heart, ListChecks, Share2, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface VerseItemProps {
@@ -20,6 +20,7 @@ interface VerseItemProps {
   isHighlighted: boolean;
   isSelected: boolean;
   isSelectionMode: boolean;
+  enableTapToSelect?: boolean;
   onToggleSelection: (verseNumber: number) => void;
   onSave: (verseNumber: number, text: string) => Promise<{ success: boolean; error?: string }>;
   onQuote: (verseNumber: number, text: string) => void;
@@ -27,11 +28,10 @@ interface VerseItemProps {
 
 export const VerseItem: React.FC<VerseItemProps> = ({
   verse,
-  bookId,
-  chapter,
   isHighlighted,
   isSelected,
   isSelectionMode,
+  enableTapToSelect = false,
   onToggleSelection,
   onSave,
   onQuote,
@@ -62,6 +62,7 @@ export const VerseItem: React.FC<VerseItemProps> = ({
     e.stopPropagation();
     onQuote(verse.verse, verse.text);
   };
+  const canTapSelect = isSelectionMode || enableTapToSelect;
 
   return (
     <TooltipProvider delayDuration={200}>
@@ -69,12 +70,12 @@ export const VerseItem: React.FC<VerseItemProps> = ({
         <TooltipTrigger asChild>
           <span
             id={`v-${verse.verse}`}
-            onClick={isSelectionMode ? handleToggleSelect : undefined}
+            onClick={canTapSelect ? handleToggleSelect : undefined}
             className={cn(
               "relative inline transition-all duration-300 rounded-sm px-0.5 cursor-default group",
               isHighlighted && "bg-secondary/30 shadow-[0_0_10px_rgba(var(--color-secondary-rgb),0.2)]",
               isSelected && "bg-secondary/40 ring-1 ring-secondary/50",
-              isSelectionMode && "hover:bg-primary/10 cursor-pointer"
+              canTapSelect && "hover:bg-primary/10 cursor-pointer"
             )}
           >
             <sup className={cn(
@@ -97,7 +98,7 @@ export const VerseItem: React.FC<VerseItemProps> = ({
           </span>
         </TooltipTrigger>
         
-        {!isSelectionMode && (
+        {!isSelectionMode && !enableTapToSelect && (
           <TooltipContent 
             side="top" 
             className="flex items-center gap-1 p-1 bg-surface-container-high border-outline-variant/30 shadow-xl animate-in zoom-in-95"

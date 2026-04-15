@@ -1,19 +1,26 @@
-'use client';
+﻿'use client';
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { BookOpen, Users, Music, User, Home, Bookmark, LogIn } from 'lucide-react';
+import { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useSession } from '@/components/AuthProvider';
 
-const navItems = [
-  { name: 'Dashboard', href: '/', icon: Home },
+type NavItem = {
+  name: string;
+  href: string;
+  icon: LucideIcon;
+};
+
+const navItems: NavItem[] = [
+  { name: 'Trang chủ', href: '/', icon: Home },
   { name: 'Kinh Thánh', href: '/bible', icon: BookOpen },
   { name: 'Thánh ca', href: '/hymns', icon: Music },
   { name: 'Cộng đồng', href: '/community', icon: Users },
 ];
 
-const authNavItems = [
+const authNavItems: NavItem[] = [
   { name: 'Ghi chú', href: '/notes', icon: Bookmark },
   { name: 'Hồ sơ', href: '/profile', icon: User },
 ];
@@ -22,16 +29,14 @@ export function Sidebar() {
   const pathname = usePathname();
   const { user } = useSession();
 
-  const renderNavItem = (item: any) => {
+  const renderNavItem = (item: NavItem) => {
     const isActive = pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href));
     return (
       <Link key={item.name} href={item.href} className="block">
         <div
           className={cn(
             'flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors group',
-            isActive
-              ? 'bg-secondary text-on-secondary'
-              : 'text-on-surface hover:bg-surface-container-high'
+            isActive ? 'bg-secondary text-on-secondary' : 'text-on-surface hover:bg-surface-container-high'
           )}
         >
           <item.icon
@@ -51,7 +56,7 @@ export function Sidebar() {
     <nav className="w-64 bg-surface hidden md:flex flex-col border-r border-outline-variant/30 h-screen sticky top-0">
       <div className="p-6">
         <h1 className="text-2xl font-bold font-headline text-primary tracking-tight">Trung Tín</h1>
-        <p className="text-xs text-on-surface-variant font-body mb-2">The Digital Sanctuary</p>
+        <p className="text-xs text-on-surface-variant font-body mb-2">Kết nối cộng đồng Cơ Đốc</p>
 
         {user?.email && (
           <div className="mt-4 p-3 bg-primary/5 border border-primary/10 rounded-xl">
@@ -63,17 +68,13 @@ export function Sidebar() {
 
       <div className="flex-1 px-4 py-2 space-y-6 overflow-y-auto">
         <div className="space-y-1">
-          <p className="px-2 text-[10px] font-bold text-on-surface-variant uppercase tracking-widest mb-2 opacity-50">
-            Khám phá
-          </p>
+          <p className="px-2 text-[10px] font-bold text-on-surface-variant uppercase tracking-widest mb-2 opacity-50">Khám phá</p>
           {navItems.map(renderNavItem)}
         </div>
 
         {user ? (
           <div className="space-y-1">
-            <p className="px-2 text-[10px] font-bold text-on-surface-variant uppercase tracking-widest mb-2 opacity-50">
-              Cá nhân
-            </p>
+            <p className="px-2 text-[10px] font-bold text-on-surface-variant uppercase tracking-widest mb-2 opacity-50">Cá nhân</p>
             {authNavItems.map(renderNavItem)}
           </div>
         ) : (
@@ -92,12 +93,13 @@ export function Sidebar() {
       <div className="p-4 border-t border-outline-variant/30">
         <div className="bg-surface-container p-4 rounded-xl border border-outline-variant/20">
           <h3 className="font-headline font-bold text-on-surface text-sm mb-1">Đóng góp</h3>
-          <p className="text-xs text-on-surface-variant mb-3">
-            Hỗ trợ dự án Trung Tín để phát triển thêm tính năng.
-          </p>
-          <button className="w-full py-2 bg-primary text-primary-foreground rounded-lg text-sm font-bold hover:bg-primary/90 transition-colors shadow-sm">
+          <p className="text-xs text-on-surface-variant mb-3">Hỗ trợ dự án Trung Tín để phát triển thêm tính năng.</p>
+          <Link
+            href="/donate"
+            className="block w-full py-2 bg-primary text-primary-foreground rounded-lg text-sm font-bold hover:bg-primary/90 transition-colors shadow-sm text-center"
+          >
             Tìm hiểu
-          </button>
+          </Link>
         </div>
       </div>
     </nav>

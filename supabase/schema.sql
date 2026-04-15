@@ -206,10 +206,49 @@ CREATE INDEX idx_sermons_user_id ON sermons(user_id);
 -- COMMUNITY
 -- ============================================
 
+-- Communities
+CREATE TABLE IF NOT EXISTS communities (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  name TEXT NOT NULL,
+  description TEXT,
+  image_url TEXT,
+  icon TEXT DEFAULT 'groups',
+  cover_image_url TEXT,
+  creator_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  is_public BOOLEAN DEFAULT true,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+  updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+ALTER TABLE communities
+  ADD COLUMN IF NOT EXISTS icon TEXT DEFAULT 'groups';
+
+ALTER TABLE communities
+  ADD COLUMN IF NOT EXISTS image_url TEXT;
+
+ALTER TABLE communities
+  ADD COLUMN IF NOT EXISTS cover_image_url TEXT;
+
+CREATE INDEX idx_communities_creator_id ON communities(creator_id);
+
+-- Community members
+CREATE TABLE IF NOT EXISTS community_members (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  community_id UUID NOT NULL REFERENCES communities(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  role TEXT DEFAULT 'member' CHECK (role IN ('owner', 'admin', 'member')),
+  joined_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+  UNIQUE(community_id, user_id)
+);
+
+CREATE INDEX idx_community_members_community_id ON community_members(community_id);
+CREATE INDEX idx_community_members_user_id ON community_members(user_id);
+
 -- Posts (community posts)
 CREATE TABLE IF NOT EXISTS posts (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  community_id UUID REFERENCES communities(id) ON DELETE SET NULL,
   content TEXT NOT NULL,
   image_url TEXT,
   likes INT DEFAULT 0,
@@ -218,6 +257,45 @@ CREATE TABLE IF NOT EXISTS posts (
 );
 
 CREATE INDEX idx_posts_user_id ON posts(user_id);
+CREATE INDEX idx_posts_community_id ON posts(community_id);
+
+-- Post likes
+CREATE TABLE IF NOT EXISTS post_likes (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  post_id UUID NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+  UNIQUE(post_id, user_id)
+);
+
+CREATE INDEX idx_post_likes_post_id ON post_likes(post_id);
+CREATE INDEX idx_post_likes_user_id ON post_likes(user_id);
+
+-- Post comments
+CREATE TABLE IF NOT EXISTS post_comments (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  post_id UUID NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  content TEXT NOT NULL,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+  updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+CREATE INDEX idx_post_comments_post_id ON post_comments(post_id);
+CREATE INDEX idx_post_comments_user_id ON post_comments(user_id);
+
+-- Post shares to personal profile/journal
+CREATE TABLE IF NOT EXISTS post_shares (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  post_id UUID NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  message TEXT,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+  UNIQUE(post_id, user_id)
+);
+
+CREATE INDEX idx_post_shares_post_id ON post_shares(post_id);
+CREATE INDEX idx_post_shares_user_id ON post_shares(user_id);
 
 -- ============================================
 -- HYMNS
@@ -260,6 +338,11 @@ ALTER TABLE verse_collections ENABLE ROW LEVEL SECURITY;
 ALTER TABLE streak ENABLE ROW LEVEL SECURITY;
 ALTER TABLE sermons ENABLE ROW LEVEL SECURITY;
 ALTER TABLE posts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE communities ENABLE ROW LEVEL SECURITY;
+ALTER TABLE community_members ENABLE ROW LEVEL SECURITY;
+ALTER TABLE post_likes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE post_comments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE post_shares ENABLE ROW LEVEL SECURITY;
 ALTER TABLE hymns ENABLE ROW LEVEL SECURITY;
 ALTER TABLE setlists ENABLE ROW LEVEL SECURITY;
 
@@ -330,6 +413,53 @@ CREATE POLICY "Authenticated users can view posts" ON posts
   FOR SELECT TO authenticated USING (true);
 
 CREATE POLICY "Users can manage own posts" ON posts
+  FOR ALL TO authenticated USING (user_id = auth.uid());
+
+-- Communities: everyone can read public communities
+CREATE POLICY "Users can read public communities" ON communities
+  FOR SELECT TO authenticated USING (is_public = true OR creator_id = auth.uid());
+
+CREATE POLICY "Users can create communities" ON communities
+  FOR INSERT TO authenticated WITH CHECK (creator_id = auth.uid());
+
+CREATE POLICY "Owners can update communities" ON communities
+  FOR UPDATE TO authenticated USING (creator_id = auth.uid());
+
+-- Community memberships
+CREATE POLICY "Users can view memberships" ON community_members
+  FOR SELECT TO authenticated USING (true);
+
+CREATE POLICY "Users can join communities" ON community_members
+  FOR INSERT TO authenticated WITH CHECK (user_id = auth.uid());
+
+CREATE POLICY "Users can leave own memberships" ON community_members
+  FOR DELETE TO authenticated USING (user_id = auth.uid());
+
+-- Post likes
+CREATE POLICY "Users can view post likes" ON post_likes
+  FOR SELECT TO authenticated USING (true);
+
+CREATE POLICY "Users can manage own post likes" ON post_likes
+  FOR ALL TO authenticated USING (user_id = auth.uid());
+
+-- Post comments
+CREATE POLICY "Users can view post comments" ON post_comments
+  FOR SELECT TO authenticated USING (true);
+
+CREATE POLICY "Users can create post comments" ON post_comments
+  FOR INSERT TO authenticated WITH CHECK (user_id = auth.uid());
+
+CREATE POLICY "Users can update own post comments" ON post_comments
+  FOR UPDATE TO authenticated USING (user_id = auth.uid());
+
+CREATE POLICY "Users can delete own post comments" ON post_comments
+  FOR DELETE TO authenticated USING (user_id = auth.uid());
+
+-- Post shares
+CREATE POLICY "Users can view post shares" ON post_shares
+  FOR SELECT TO authenticated USING (true);
+
+CREATE POLICY "Users can manage own post shares" ON post_shares
   FOR ALL TO authenticated USING (user_id = auth.uid());
 
 -- Hymns: anyone can read

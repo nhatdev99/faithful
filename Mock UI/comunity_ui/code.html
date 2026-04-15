@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+
+<html class="light" lang="vi"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Cộng Đồng Thanh Tráng - Sanctuary</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif:wght@400;700&amp;family=Manrope:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            "colors": {
+                    "surface-dim": "#dbdcc3",
+                    "surface-bright": "#fbfbe2",
+                    "surface-container-lowest": "#ffffff",
+                    "on-tertiary": "#ffffff",
+                    "outline": "#767684",
+                    "inverse-surface": "#303221",
+                    "on-error-container": "#93000a",
+                    "surface-variant": "#e4e4cc",
+                    "surface": "#fbfbe2",
+                    "error": "#ba1a1a",
+                    "primary-fixed-dim": "#bfc2ff",
+                    "inverse-on-surface": "#f2f2d9",
+                    "on-secondary-fixed-variant": "#5d4201",
+                    "on-primary-fixed": "#00006e",
+                    "on-tertiary-fixed-variant": "#28501e",
+                    "secondary-fixed-dim": "#e9c176",
+                    "on-primary-fixed-variant": "#3239a3",
+                    "background": "#fbfbe2",
+                    "tertiary-fixed": "#c0f0ad",
+                    "primary-fixed": "#e0e0ff",
+                    "on-secondary-fixed": "#261900",
+                    "on-secondary-container": "#785a1a",
+                    "surface-container": "#efefd7",
+                    "on-tertiary-fixed": "#022100",
+                    "inverse-primary": "#bfc2ff",
+                    "primary-container": "#000080",
+                    "outline-variant": "#c6c5d5",
+                    "on-surface": "#1b1d0e",
+                    "tertiary-fixed-dim": "#a4d393",
+                    "secondary-container": "#fed488",
+                    "on-primary-container": "#777eea",
+                    "on-primary": "#ffffff",
+                    "surface-container-high": "#eaead1",
+                    "surface-tint": "#4b53bc",
+                    "secondary": "#775a19",
+                    "tertiary-container": "#022800",
+                    "on-error": "#ffffff",
+                    "on-surface-variant": "#464653",
+                    "tertiary": "#000e00",
+                    "secondary-fixed": "#ffdea5",
+                    "on-tertiary-container": "#68945a",
+                    "surface-container-highest": "#e4e4cc",
+                    "surface-container-low": "#f5f5dc",
+                    "primary": "#00003c",
+                    "on-background": "#1b1d0e",
+                    "error-container": "#ffdad6",
+                    "on-secondary": "#ffffff"
+            },
+            "borderRadius": {
+                    "DEFAULT": "0.125rem",
+                    "lg": "0.25rem",
+                    "xl": "0.5rem",
+                    "full": "0.75rem"
+            },
+            "fontFamily": {
+                    "notoSerif": ["Noto Serif", "serif"],
+                    "manrope": ["Manrope", "sans-serif"]
+            }
+          }
+        }
+      }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 24;
+        }
+        body { font-family: 'Manrope', sans-serif; background-color: #fbfbe2; }
+        .hero-gradient {
+            background: linear-gradient(to bottom, rgba(0,0,60,0.4), rgba(0,0,60,0.8));
+        }
+    </style>
+</head>
+<body class="text-on-surface">
+<!-- TopNavBar -->
+<header class="bg-[#fbfbe2]/80 dark:bg-stone-950/80 backdrop-blur-xl font-notoSerif tracking-wide docked full-width top-0 sticky z-50 no-border bg-[#f5f5dc]/50 flat no shadows">
+<div class="flex justify-between items-center w-full px-8 py-4 max-w-7xl mx-auto">
+<div class="text-2xl font-notoSerif font-bold text-[#00003c] dark:text-[#fbfbe2]">Sanctuary</div>
+<nav class="hidden md:flex items-center space-x-8">
+<a class="text-[#1b1d0e]/60 dark:text-[#fbfbe2]/60 hover:text-[#775a19] transition-colors duration-300" href="#">Scripture</a>
+<a class="text-[#1b1d0e]/60 dark:text-[#fbfbe2]/60 hover:text-[#775a19] transition-colors duration-300" href="#">Hymns</a>
+<a class="text-[#1b1d0e]/60 dark:text-[#fbfbe2]/60 hover:text-[#775a19] transition-colors duration-300" href="#">Reflections</a>
+<a class="text-[#1b1d0e]/60 dark:text-[#fbfbe2]/60 hover:text-[#775a19] transition-colors duration-300" href="#">Prayer</a>
+</nav>
+<div class="flex items-center space-x-4">
+<span class="material-symbols-outlined text-primary cursor-pointer">search</span>
+<span class="material-symbols-outlined text-primary cursor-pointer" data-icon="account_circle">account_circle</span>
+</div>
+</div>
+</header>
+<main class="min-h-screen pb-24">
+<!-- Community Hero Section -->
+<section class="relative h-[460px] w-full overflow-hidden">
+<img alt="Cộng Đồng Thanh Tráng Background" class="absolute inset-0 w-full h-full object-cover" data-alt="atmospheric pine forest in misty morning light with soft rays of sun breaking through deep green canopy" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCOhdZi71KSxbHNQMu6YDlsh9WnNIgK4sUrFWbVJ6DXGeZ3GzbpknhNnUISRH9HOLXhBJkqe91I9FcM0ItonFF3oT-tswwZhWw1E7yaSvqfkWqQ4Is0AXUSFkjFwHKjcxQM6YXPDgxF0c5N5FUVcIsT6d8DlZ03IdbrMGRhQyLj82bhMP0qBVtRwJms6IwAbi0XjV3jtyUeTMbsgETrXtSfG3X_hLMIFTl0w17uI_VTeK5-cpkk_yzmUwOK4SivPzU9Cr3-EcArSV38"/>
+<div class="absolute inset-0 hero-gradient flex items-end px-8 pb-12">
+<div class="max-w-7xl mx-auto w-full flex flex-col md:flex-row md:items-end justify-between gap-6">
+<div class="space-y-2">
+<h1 class="text-4xl md:text-6xl font-notoSerif font-bold text-surface-container-lowest tracking-tight">Cộng Đồng Thanh Tráng</h1>
+<p class="text-surface-variant font-manrope text-lg max-w-xl italic">Nơi những người trẻ cùng nhau học hỏi và chia sẻ Lời Chúa</p>
+</div>
+<div class="flex items-center gap-6 text-surface-container-lowest">
+<div class="text-center">
+<span class="block text-2xl font-bold font-notoSerif">842</span>
+<span class="text-xs uppercase tracking-widest opacity-80">Thành viên</span>
+</div>
+<button class="bg-secondary text-on-primary px-8 py-3 rounded-full font-semibold hover:bg-opacity-90 transition-all flex items-center gap-2">
+<span class="material-symbols-outlined text-sm">person_add</span>
+                            Tham Gia
+                        </button>
+</div>
+</div>
+</div>
+</section>
+<!-- Main Content Area: Editorial Layout -->
+<div class="max-w-7xl mx-auto px-8 py-16 grid grid-cols-1 lg:grid-cols-12 gap-12">
+<!-- Left Column: Feed -->
+<div class="lg:col-span-8 space-y-12">
+<div class="flex items-baseline justify-between mb-8 border-b border-outline-variant/15 pb-4">
+<h2 class="text-3xl font-notoSerif text-primary">Dòng thời gian</h2>
+<span class="text-sm font-manrope uppercase tracking-widest text-secondary font-bold">Mới nhất</span>
+</div>
+<!-- Post 1: Image Post -->
+<article class="bg-surface-container-lowest rounded-xl overflow-hidden shadow-[0px_12px_32px_rgba(27,29,14,0.05)] border border-outline-variant/10">
+<div class="p-8 space-y-6">
+<div class="flex items-center gap-4">
+<img alt="Avatar" class="w-12 h-12 rounded-full object-cover" data-alt="portrait of a young smiling man in soft daylight against a neutral background" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBvtt3_M3U4Bs7HYLah0qdKqt9XskQlgrnUEiuaamtDQkjUFbmxyCQsgbE2LnC3AA0o9yCmIroqQTjoGabE07nUZq09JMuKLOaTKy6pHu7o5cuJNXcUuhdPS81MR7emFyPoEqkBYuvwl3kGISufpODwJHvqRnBiFR252dMcsM9TmFV-SL5YtGHmm14JY7DByD6BAh2x7Qllo4ndubbQDknwl83JJ2ZIngKPvRbMjxhYbLiBcFHxsYRpsUi01tXvxcp5KN04e1dmn6p5"/>
+<div>
+<h4 class="font-bold text-primary">Minh Quân</h4>
+<span class="text-xs text-on-surface-variant/70 uppercase tracking-tighter">2 giờ trước • Suy ngẫm</span>
+</div>
+</div>
+<p class="text-lg leading-relaxed text-on-surface/90 font-manrope">
+                            Sáng nay mình đọc được phân đoạn trong Thi Thiên 23. Thật bình an khi biết rằng Chúa luôn là Đấng chăn giữ cuộc đời mình, dù trong những lúc thăng trầm nhất của tuổi trẻ.
+                        </p>
+<img alt="Church Interior" class="w-full h-80 object-cover rounded-lg" data-alt="ancient gothic church interior with shafts of golden light streaming through stained glass windows onto wooden pews" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDRqRj_qo27s2MYlsSyA0djpLbnCWnrBUCPLxZwbvTNEejTsSdpsjKqKAlRYVju4obauwLn0w7xVpGAP33MpimuZ8HZVBhXtL5ilUYdI9obj0ybDN6yBMPy0clruBGJgsvb1WmwLzhtoZIN-PBrVLEdev0hJLxJhI4H4SPmbiTCHKf2N2fo3-qn79oWMXCzBkqXJwfVpVcWQs81Kwn5AZ2V9yIMhsXsJaAZIbqffb8b-s_QPuUuN8sJ1-DI-STv7JjI-DLAokruec2v"/>
+<div class="flex items-center gap-6 pt-4 border-t border-outline-variant/10">
+<button class="flex items-center gap-2 text-on-surface-variant hover:text-secondary transition-colors">
+<span class="material-symbols-outlined">favorite</span>
+<span class="text-sm">24</span>
+</button>
+<button class="flex items-center gap-2 text-on-surface-variant hover:text-secondary transition-colors">
+<span class="material-symbols-outlined">chat_bubble</span>
+<span class="text-sm">8</span>
+</button>
+</div>
+</div>
+</article>
+<!-- Post 2: Text Focus -->
+<article class="bg-surface-container-low p-10 rounded-xl relative overflow-hidden">
+<div class="absolute left-0 top-0 bottom-0 w-1 bg-secondary"></div>
+<div class="flex items-center gap-4 mb-6">
+<img alt="Avatar" class="w-10 h-10 rounded-full object-cover" data-alt="portrait of a young woman with a kind expression in natural outdoor lighting" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDpPYOOjwwHOFHidiQI1hhQIu6wzqU8aHsYFefV9_3RDKWM-3MsDGpyGCk8yup55yqh0sWTbdjJPOp_lpV2pzGb29oUnRaTiITB6lsDsB_N0mBHke81zhr9FpamF4mpN84JZx-OZbfrfntA-aIwCYThqyaPGm2OhpnpSHGxFmKLrLjYMmjgOh3kR2oy-2kjWS2b8BALecO7cXBNy5mVbRllyhAkzbEKcItHZ-bdYYlgRjLT7J0usLUaF24THIbXq_W14-QIl6GDKdcb"/>
+<div>
+<h4 class="font-bold text-primary">Thuỳ Dương</h4>
+<span class="text-xs text-on-surface-variant/70 uppercase tracking-tighter">Hôm qua • Thông báo</span>
+</div>
+</div>
+<h3 class="text-2xl font-notoSerif text-primary mb-4 italic">"Hết lòng tin cậy Đức Giê-hô-va, chớ nương cậy nơi sự thông sáng của con." — Châm Ngôn 3:5</h3>
+<p class="text-on-surface-variant leading-relaxed">
+                        Nhắc nhở nhẹ nhàng cho cả nhà mình trong tuần lễ làm việc và học tập mới. Hãy để Ngài dẫn dắt mọi bước đường nhé!
+                    </p>
+</article>
+</div>
+<!-- Right Column: Sidebar -->
+<div class="lg:col-span-4 space-y-12">
+<!-- Upcoming Events Section -->
+<div class="space-y-6">
+<h3 class="text-xl font-notoSerif text-primary flex items-center gap-2">
+<span class="material-symbols-outlined text-secondary">calendar_month</span>
+                        Sự kiện sắp tới
+                    </h3>
+<div class="space-y-4">
+<div class="bg-surface-container-lowest p-6 rounded-xl border-l-4 border-secondary shadow-sm">
+<span class="text-xs font-bold text-secondary uppercase tracking-widest">Thứ 6 tuần này</span>
+<h4 class="font-bold text-primary mt-1">Học Kinh Thánh Tối Thứ 6</h4>
+<p class="text-sm text-on-surface-variant mt-2">19:30 - Phòng nhóm Lớn</p>
+</div>
+<div class="bg-surface-container-lowest p-6 rounded-xl border-l-4 border-primary/20 shadow-sm">
+<span class="text-xs font-bold text-on-surface-variant uppercase tracking-widest">Chúa Nhật</span>
+<h4 class="font-bold text-primary mt-1">Thông công sau giờ thờ phượng</h4>
+<p class="text-sm text-on-surface-variant mt-2">11:00 - Sân sau</p>
+</div>
+</div>
+</div>
+<!-- Featured Members Bento Grid -->
+<div class="space-y-6">
+<h3 class="text-xl font-notoSerif text-primary">Ban điều hành</h3>
+<div class="grid grid-cols-2 gap-4">
+<div class="group relative aspect-square overflow-hidden rounded-xl bg-surface-container-high">
+<img alt="Leader" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" data-alt="portrait of a man with a beard and professional look" src="https://lh3.googleusercontent.com/aida-public/AB6AXuD2xayr3_2wrrb9KzIDV6A_Adfb_XWaTW3jRpY2IwvVOnRvWL-QNEOuMv4N4P3hZ5gB5o8AN8-bATGv3zEczsLEYwQreXXcKsigQdeOUZJBCfxx0TQsMJeDySjgkDSS_DwNFG6_Ube5Nai_HeCtk2WnaMXtI0fyQd6qhUWMpY66L8WLanrPWaeb4ORFZ7dAEY7pqetYGhzIoCBuisb_vHflDnKmsoHdJpX3u9YVdA4EbVuvHfn22azy9CzCcUjStQla_KIhQaPJO6_H"/>
+<div class="absolute inset-0 bg-gradient-to-t from-primary/80 to-transparent flex items-end p-3">
+<span class="text-white text-xs font-bold">Anh Khoa</span>
+</div>
+</div>
+<div class="group relative aspect-square overflow-hidden rounded-xl bg-surface-container-high">
+<img alt="Leader" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" data-alt="young professional woman in a serene office setting" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCU9sApRzHlEnDrSKzHxGWZNZGnET77yiK5EvMU2zDprhZrTx-f8SZ-qMTgL2jefT4Sg4Y6nKRgj50iM-zlGa12i9xs6tqiyBkYkDpOzpkYB1ZATFiowVlO6z1QS7IlUS23_QbgNuWXUU6J4hVq3j155uHvZcKykOHfHTp3t1w5H7gL9hBjc9_3gMbn7R6jw0eI1N7RPq7u99bToKfX5k_mCh1UjoYeGlur8lLS6W3YSrwrNnDjuNvEouSI3aqov2lRXJPhVHP9g8hS"/>
+<div class="absolute inset-0 bg-gradient-to-t from-primary/80 to-transparent flex items-end p-3">
+<span class="text-white text-xs font-bold">Chị Lan</span>
+</div>
+</div>
+<div class="group relative aspect-square overflow-hidden rounded-xl bg-surface-container-high">
+<img alt="Leader" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" data-alt="young man with short dark hair and a warm smile" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDibR9mLTcFMsTpH6koV-uKtblBrakmTuiHBG32EKd5ndulyz5xkal6EreNvOFTTIjhuYIKwhXrvlTYC-1Z0ocNd9p7aimvQ4BNyVWTq7nZssRtQngvcagze6M4YDAeEgAh4guT_FejrvrVjueuHkwvAZ7wJoE36X7POOdnra9aUa84QwQSRWN9IXQpZsFr-G_7wMz9E1gabY7lwrod1hweQyA_7yWqnKbhX0XiK8SyEJMoWwWlRyNfIYU028Xy4On3rBPgpSy4U0Sc"/>
+<div class="absolute inset-0 bg-gradient-to-t from-primary/80 to-transparent flex items-end p-3">
+<span class="text-white text-xs font-bold">Minh Huy</span>
+</div>
+</div>
+<div class="flex items-center justify-center border-2 border-dashed border-outline-variant/30 rounded-xl hover:bg-surface-variant transition-colors cursor-pointer">
+<span class="text-secondary font-bold text-sm">+5 khác</span>
+</div>
+</div>
+</div>
+<!-- Scripture Focus Card -->
+<div class="bg-surface-container-lowest p-8 relative rounded-xl shadow-lg">
+<div class="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-16 bg-secondary"></div>
+<span class="text-[10px] uppercase tracking-[0.3em] text-on-surface-variant/60 block mb-4">Câu gốc tháng này</span>
+<p class="font-notoSerif text-xl text-primary leading-relaxed italic">
+                        "Lòng các ngươi chớ hề bối rối; hãy tin Đức Chúa Trời, cũng hãy tin Ta nữa."
+                    </p>
+<p class="text-right mt-4 font-manrope font-bold text-secondary">— Giăng 14:1</p>
+</div>
+</div>
+</div>
+</main>
+<!-- BottomNavBar -->
+<nav class="fixed bottom-0 left-0 w-full z-50 flex justify-around items-center px-4 pt-3 pb-safe bg-[#fbfbe2] dark:bg-stone-900 shadow-[0px_-12px_32px_rgba(27,29,14,0.05)] border-t border-[#c6c5d5]/15 md:hidden">
+<div class="flex flex-col items-center justify-center text-[#1b1d0e]/50 dark:text-[#fbfbe2]/40 font-manrope text-[11px] uppercase tracking-widest hover:bg-[#f5f5dc] dark:hover:bg-stone-800 p-2 rounded-xl transition-all">
+<span class="material-symbols-outlined" data-icon="home">home</span>
+<span>Home</span>
+</div>
+<div class="flex flex-col items-center justify-center text-[#775a19] dark:text-[#e9c176] font-bold font-manrope text-[11px] uppercase tracking-widest hover:bg-[#f5f5dc] dark:hover:bg-stone-800 p-2 rounded-xl transition-all">
+<span class="material-symbols-outlined" data-icon="group">group</span>
+<span>Community</span>
+</div>
+<div class="flex flex-col items-center justify-center text-[#1b1d0e]/50 dark:text-[#fbfbe2]/40 font-manrope text-[11px] uppercase tracking-widest hover:bg-[#f5f5dc] dark:hover:bg-stone-800 p-2 rounded-xl transition-all">
+<span class="material-symbols-outlined" data-icon="auto_awesome">auto_awesome</span>
+<span>Prayers</span>
+</div>
+<div class="flex flex-col items-center justify-center text-[#1b1d0e]/50 dark:text-[#fbfbe2]/40 font-manrope text-[11px] uppercase tracking-widest hover:bg-[#f5f5dc] dark:hover:bg-stone-800 p-2 rounded-xl transition-all">
+<span class="material-symbols-outlined" data-icon="person">person</span>
+<span>Profile</span>
+</div>
+</nav>
+</body></html>

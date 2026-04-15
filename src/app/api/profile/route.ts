@@ -103,6 +103,24 @@ export async function GET() {
       .select("*", { count: "exact", head: true })
       .eq("user_id", userId);
 
+    const { data: memberships } = await db
+      .from("community_members")
+      .select("community_id")
+      .eq("user_id", userId);
+
+    const communityIds = [...new Set((memberships || []).map((m) => m.community_id))];
+    const { data: communities } = communityIds.length
+      ? await db
+          .from("communities")
+          .select("id, name, description, image_url")
+          .in("id", communityIds)
+      : { data: [] as Array<{ id: string; name: string; description: string | null; image_url: string | null }> };
+
+    const { count: sharedPostsCount } = await db
+      .from("post_shares")
+      .select("*", { count: "exact", head: true })
+      .eq("user_id", userId);
+
     const data = {
       user: {
         id: userData.id,
@@ -131,7 +149,14 @@ export async function GET() {
       totalSavedCount: totalSavedCount ?? 0,
       notesCount: notesCount ?? 0,
       highlightsCount: highlightsCount ?? 0,
-      groups: [],
+      sharedPostsCount: sharedPostsCount ?? 0,
+      groups:
+        communities?.map((group) => ({
+          id: group.id,
+          name: group.name,
+          description: group.description,
+          imageUrl: group.image_url,
+        })) ?? [],
     };
 
     return NextResponse.json({ success: true, data });

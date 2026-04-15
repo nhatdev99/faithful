@@ -27,12 +27,12 @@ export const metadata: Metadata = {
   creator: "Vo Thanh Nhat",
   publisher: "Trung Tín",
   icons: {
-    icon: "/favicon.ico",
+    icon: "/faithful.png",
   },
   openGraph: {
     type: "website",
     locale: "vi_VN",
-    url: "https://faithful-vn.vercel.app",
+    url: "https://faithful.roncodes.site",
     siteName: "Trung Tín",
     title: "Trung Tín - Thờ phượng và Học Kinh Thánh",
     description:

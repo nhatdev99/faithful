@@ -8,12 +8,18 @@ import { Toaster } from "sonner";
 
 export const metadata: Metadata = {
   title: {
-    template: "%s | Trung Tín",
-    default: "Trung Tín - Thờ phượng và Học Kinh Thánh",
+    template: "%s | Trung Tín | Faithful",
+    default: "Trung Tín | Faithful - Thờ phượng và Học Kinh Thánh",
   },
   description:
     "Ứng dụng đọc Kinh Thánh, ca hát Thánh Ca, ghi chú bài giảng và kết nối cộng đồng tín hữu Cơ Đốc Giáo tại Việt Nam.",
   keywords: [
+    "Faithful",
+    "Faithful App",
+    "Faithful App - Trung Tín",
+    "Faithful App - Thờ phượng và Học Kinh Thánh",
+    "Faithful App - Ứng dụng đọc Kinh Thánh",
+    "Faithful App - Ứng dụng đọc Kinh Thánh và học lời Chúa",
     "Kinh Thánh",
     "Trung Tín",
     "Thánh Ca",
@@ -23,9 +29,9 @@ export const metadata: Metadata = {
     "Học Kinh Thánh",
     "Faithful App",
   ],
-  authors: [{ name: "Vo Thanh Nhat" }],
-  creator: "Vo Thanh Nhat",
-  publisher: "Trung Tín",
+  authors: [{ name: "Roncodes" }],
+  creator: "Roncodes",
+  publisher: "Roncodes",
   icons: {
     icon: "/icon.png",
   },
@@ -33,14 +39,14 @@ export const metadata: Metadata = {
     type: "website",
     locale: "vi_VN",
     url: "https://faithful.roncodes.site",
-    siteName: "Trung Tín",
-    title: "Trung Tín - Thờ phượng và Học Kinh Thánh",
+    siteName: "Trung Tín | Faithful",
+    title: "Trung Tín | Faithful - Thờ phượng và Học Kinh Thánh",
     description:
-      "Nền tảng kỹ thuật số dành cho cộng đồng Cơ Đốc: Đọc Kinh Thánh, ghi chú và kết nối.",
+      "Ứng dụng đọc Kinh Thánh và học lời CHúa.",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Trung Tín - Thờ phượng và Học Kinh Thánh",
+    title: "Trung Tín | Faithful - Thờ phượng và Học Kinh Thánh",
     description:
       "Ứng dụng đọc Kinh Thánh và cộng đồng Cơ Đốc giáo.",
   },
@@ -71,12 +77,19 @@ export default function RootLayout({
             <TopHeader />
             <main className="flex-1 overflow-y-auto pb-16 md:pb-0">
               {children}
+
+              <footer className="border-t border-outline-variant/20 text-center">
+                <p className="mt-2 text-xs font-bold uppercase tracking-[0.3em] text-on-surface-variant">Trung Tín | Faithful - 2026 © All rights reserved.</p>
+              </footer>
             </main>
+
           </div>
           <BottomNav />
           <Toaster position="top-center" richColors />
         </Providers>
+
       </body>
+
     </html>
   );
 }

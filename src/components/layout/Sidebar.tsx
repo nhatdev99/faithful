@@ -2,10 +2,12 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BookOpen, Users, Music, User, Home, Bookmark, LogIn } from 'lucide-react';
+import { BookOpen, Users, Music, User, Home, Bookmark, LogIn, LayoutDashboard } from 'lucide-react';
 import { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useSession } from '@/components/AuthProvider';
+import { useEffect, useState } from 'react';
+import supabase from '@/lib/supabase';
 
 type NavItem = {
   name: string;
@@ -25,9 +27,24 @@ const authNavItems: NavItem[] = [
   { name: 'Hồ sơ', href: '/profile', icon: User },
 ];
 
+const adminNavItems: NavItem[] = [
+  { name: 'Quản trị', href: '/admin', icon: LayoutDashboard },
+];
+
 export function Sidebar() {
   const pathname = usePathname();
   const { user } = useSession();
+  const [isAdmin, setIsAdmin] = useState(false);
+
+  useEffect(() => {
+    const checkAdmin = async () => {
+      const { data } = await supabase.auth.getUser();
+      if (data.user?.role === "admin") {
+        setIsAdmin(true);
+      }
+    };
+    checkAdmin();
+  }, [user]);
 
   const renderNavItem = (item: NavItem) => {
     const isActive = pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href));
@@ -86,6 +103,13 @@ export function Sidebar() {
               <LogIn size={20} />
               <span className="font-bold text-sm">Đăng nhập ngay</span>
             </Link>
+          </div>
+        )}
+
+        {isAdmin && (
+          <div className="space-y-1">
+            <p className="px-2 text-[10px] font-bold text-on-surface-variant uppercase tracking-widest mb-2 opacity-50">Quản trị</p>
+            {adminNavItems.map(renderNavItem)}
           </div>
         )}
       </div>

@@ -175,3 +175,16 @@ export async function getCurrentUser() {
     return null;
   }
 }
+
+/**
+ * Ràng buộc quyền Admin. Nếu không phải Admin sẽ redirect về trang chủ.
+ */
+export async function requireAdmin() {
+  const user = await getCurrentUser();
+  
+  if (!user || user.role !== "admin") {
+    redirect("/");
+  }
+  
+  return user;
+}

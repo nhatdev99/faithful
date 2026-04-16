@@ -59,13 +59,13 @@ export default function NotesPage() {
 
   const createNote = async () => {
     if (!user?.id) {
-      toast.error("Please sign in first");
+      toast.error("Vui lòng đăng nhập");
       return;
     }
 
     const markdown = content.trim();
     if (!markdown) {
-      toast.error("Content is required");
+      toast.error("Nội dung không được để trống");
       return;
     }
 
@@ -85,15 +85,15 @@ export default function NotesPage() {
 
       const data = await response.json();
       if (!response.ok) {
-        throw new Error(data?.error || "Cannot create note");
+        throw new Error(data?.error || "Không thể tạo ghi chú");
       }
 
-      toast.success("Note created");
+      toast.success("Tạo ghi chú thành công");
       setTitle("");
       setContent("");
       await loadNotes();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Cannot create note");
+      toast.error(error instanceof Error ? error.message : "Không thể tạo ghi chú");
     } finally {
       setSubmitting(false);
     }
@@ -115,7 +115,7 @@ export default function NotesPage() {
 
   const saveNote = async (noteId: string) => {
     if (!user?.id) {
-      toast.error("Please sign in first");
+      toast.error("Vui lòng đăng nhập");
       return;
     }
 
@@ -124,7 +124,7 @@ export default function NotesPage() {
 
     const markdown = draft.content.trim();
     if (!markdown) {
-      toast.error("Content is required");
+      toast.error("Nội dung không được để trống");
       return;
     }
 
@@ -144,14 +144,14 @@ export default function NotesPage() {
 
       const data = await response.json();
       if (!response.ok) {
-        throw new Error(data?.error || "Cannot update note");
+        throw new Error(data?.error || "Không thể cập nhật ghi chú");
       }
 
-      toast.success("Note updated");
+      toast.success("Cập nhật ghi chú thành công");
       setEditingNoteId(null);
       await loadNotes();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Cannot update note");
+      toast.error(error instanceof Error ? error.message : "Không thể cập nhật ghi chú");
     } finally {
       setWorkingNoteId(null);
     }
@@ -159,11 +159,11 @@ export default function NotesPage() {
 
   const deleteNote = async (noteId: string) => {
     if (!user?.id) {
-      toast.error("Please sign in first");
+      toast.error("Vui lòng đăng nhập");
       return;
     }
 
-    const confirmed = window.confirm("Delete this note?");
+    const confirmed = window.confirm("Xóa ghi chú này?");
     if (!confirmed) return;
 
     try {
@@ -171,26 +171,26 @@ export default function NotesPage() {
       const response = await fetch(`/api/notes/${noteId}`, { method: "DELETE" });
       const data = await response.json();
       if (!response.ok) {
-        throw new Error(data?.error || "Cannot delete note");
+        throw new Error(data?.error || "Không thể xóa ghi chú");
       }
 
-      toast.success("Note deleted");
+      toast.success("Xóa ghi chú thành công");
       setEditingNoteId((prev) => (prev === noteId ? null : prev));
       await loadNotes();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Cannot delete note");
+      toast.error(error instanceof Error ? error.message : "Không thể xóa ghi chú");
     } finally {
       setWorkingNoteId(null);
     }
   };
 
   if (!user) {
-    return <div className="p-4">Please sign in to view notes.</div>;
+    return <div className="p-4">Vui lòng đăng nhập để xem ghi chú.</div>;
   }
 
   return (
     <div className="container mx-auto space-y-6 p-4">
-      <h1 className="text-2xl font-bold">Notes</h1>
+      <h1 className="text-2xl font-bold">Ghi chú Lời Chúa</h1>
 
       <div className="space-y-3 rounded-xl border border-outline-variant/20 bg-surface-container-lowest p-4">
         <div className="grid grid-cols-1 gap-2 md:grid-cols-4">
@@ -329,7 +329,7 @@ export default function NotesPage() {
                           [note.id]: { ...prev[note.id], content: next },
                         }))
                       }
-                      placeholder="Write note..."
+                      placeholder="Viết ghi chú..."
                       minHeightClassName="min-h-[160px]"
                     />
 
@@ -340,7 +340,7 @@ export default function NotesPage() {
                         onClick={() => setEditingNoteId(null)}
                         disabled={workingNoteId === note.id}
                       >
-                        Cancel
+                        Hủy
                       </button>
                       <button
                         type="button"
@@ -348,7 +348,7 @@ export default function NotesPage() {
                         onClick={() => saveNote(note.id)}
                         disabled={workingNoteId === note.id}
                       >
-                        {workingNoteId === note.id ? "Saving..." : "Save"}
+                        {workingNoteId === note.id ? "Đang lưu..." : "Lưu"}
                       </button>
                     </div>
                   </div>
@@ -363,7 +363,7 @@ export default function NotesPage() {
               </div>
             );
           })}
-          {notes.length === 0 && <div>No notes yet.</div>}
+          {notes.length === 0 && <div>Chưa có ghi chú nào.</div>}
         </div>
       )}
     </div>

@@ -1,3 +1,4 @@
+export const dynamic = "force-dynamic";
 import { AdminStats } from "@/components/admin/AdminStats";
 import { requireAdmin } from "@/actions/auth";
 

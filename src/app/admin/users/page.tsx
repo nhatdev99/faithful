@@ -1,3 +1,4 @@
+export const dynamic = "force-dynamic";
 import { UserTable } from "@/components/admin/UserTable";
 import { requireAdmin } from "@/actions/auth";
 

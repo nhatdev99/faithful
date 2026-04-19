@@ -1,3 +1,4 @@
+export const dynamic = "force-dynamic";
 import { PostList } from "@/components/admin/PostList";
 import { requireAdmin } from "@/actions/auth";
 

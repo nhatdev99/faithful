@@ -1,0 +1,23 @@
+{
+  "repoId": "f67b513e-1659-48fb-b935-a8dbe91cfaeb",
+  "repoName": "faithful",
+  "server": "https://api.grapuco.com",
+  "language": "typescript",
+  "framework": "nextjs",
+  "features": {
+    "embeddings": true,
+    "dataFlowAnalysis": true
+  },
+  "ignore": [
+    "node_modules",
+    "dist",
+    ".next",
+    ".git",
+    ".grapuco",
+    "__pycache__",
+    "vendor",
+    "target",
+    "build"
+  ],
+  "lastPush": "2026-04-19T14:10:42.636Z"
+}

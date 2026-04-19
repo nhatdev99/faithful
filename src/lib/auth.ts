@@ -15,12 +15,12 @@ export async function createClient() {
         set(name: string, value: string, options: CookieOptions) {
           try {
             cookieStore.set(name, value, options);
-          } catch (error) {}
+          } catch (error) { }
         },
         remove(name: string, options: CookieOptions) {
           try {
             cookieStore.set(name, "", options);
-          } catch (error) {}
+          } catch (error) { }
         },
       },
     }
@@ -30,22 +30,22 @@ export async function createClient() {
 export async function getSession() {
   const supabase = await createClient();
   const { data: { session }, error } = await supabase.auth.getSession();
-  
+
   if (error) {
     console.error("Session error:", error);
     return null;
   }
-  
+
   return session;
 }
 
 export async function getCurrentUser() {
   const session = await getSession();
-  
+
   if (!session?.user) {
     return null;
   }
-  
+
   return {
     id: session.user.id,
     email: session.user.email,
@@ -56,32 +56,32 @@ export async function getCurrentUser() {
 
 export async function requireAuth() {
   const user = await getCurrentUser();
-  
+
   if (!user) {
     throw new Error("Unauthorized");
   }
-  
+
   return user;
 }
 
 export async function signInWithEmail(email: string, password: string) {
   const supabase = await createClient();
-  
+
   const { data, error } = await supabase.auth.signInWithPassword({
     email,
     password,
   });
-  
+
   if (error) {
     return { error: error.message };
   }
-  
+
   return { session: data.session };
 }
 
 export async function signUpWithEmail(email: string, password: string, name: string) {
   const supabase = await createClient();
-  
+
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
@@ -91,28 +91,28 @@ export async function signUpWithEmail(email: string, password: string, name: str
       },
     },
   });
-  
+
   if (error) {
     return { error: error.message };
   }
-  
+
   return { user: data.user, session: data.session };
 }
 
 export async function signInWithGoogle() {
   const supabase = await createClient();
-  
+
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: "google",
     options: {
       redirectTo: `${process.env.AUTH_URL}/auth/callback`,
     },
   });
-  
+
   if (error) {
     return { error: error.message };
   }
-  
+
   return { url: data.url };
 }
 

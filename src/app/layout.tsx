@@ -78,7 +78,7 @@ export default function RootLayout({
             <main className="flex-1 overflow-y-auto pb-16 md:pb-0">
               {children}
 
-              <footer className="border-t border-outline-variant/20 text-center">
+              <footer className="border-t border-outline-variant/20 text-center pb-16 md:pb-0">
                 <p className="mt-2 text-xs font-bold uppercase tracking-[0.3em] text-on-surface-variant">Trung Tín | Faithful - 2026 © All rights reserved.</p>
               </footer>
             </main>

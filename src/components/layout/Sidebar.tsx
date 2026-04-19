@@ -1,8 +1,8 @@
-﻿'use client';
+'use client';
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BookOpen, Users, Music, User, Home, Bookmark, LogIn, LayoutDashboard } from 'lucide-react';
+import { BookOpen, Users, Music, User, Home, Bookmark, LogIn, LayoutDashboard, ScrollText } from 'lucide-react';
 import { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useSession } from '@/components/AuthProvider';
@@ -19,6 +19,7 @@ const navItems: NavItem[] = [
   { name: 'Trang chủ', href: '/', icon: Home },
   { name: 'Kinh Thánh', href: '/bible', icon: BookOpen },
   { name: 'Thánh ca', href: '/hymns', icon: Music },
+  { name: 'Bài giảng', href: '/sermons', icon: ScrollText },
   { name: 'Cộng đồng', href: '/community', icon: Users },
 ];
 

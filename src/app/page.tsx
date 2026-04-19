@@ -311,18 +311,16 @@ export default function Home() {
               {weeklyStreakTiles.map((tile) => (
                 <div
                   key={tile.key}
-                  className={`flex aspect-square min-w-[40px] flex-1 flex-col items-center justify-center rounded-lg border ${
-                    tile.isCompleted
-                      ? "border-secondary/10 bg-surface-container-highest"
-                      : tile.isToday
+                  className={`flex aspect-square min-w-[40px] flex-1 flex-col items-center justify-center rounded-lg border ${tile.isCompleted
+                    ? "border-secondary/10 bg-surface-container-highest"
+                    : tile.isToday
                       ? "border-secondary/30 bg-secondary-container shadow-sm"
                       : "border-outline-variant/15 bg-surface opacity-50"
-                  }`}
+                    }`}
                 >
                   <span
-                    className={`mb-1 text-[10px] font-bold ${
-                      tile.isToday ? "text-on-secondary-container" : "text-on-surface/40"
-                    }`}
+                    className={`mb-1 text-[10px] font-bold ${tile.isToday ? "text-on-secondary-container" : "text-on-surface/40"
+                      }`}
                   >
                     {tile.label}
                   </span>
@@ -383,21 +381,21 @@ export default function Home() {
               {(favoriteVerses.length > 0
                 ? favoriteVerses
                 : [
-                    {
-                      id: "fallback-1",
-                      text: "Phước cho những kẻ nhu mì, vì sẽ hưởng được đất.",
-                      book_id: "mat",
-                      chapter: 5,
-                      verse: 5,
-                    },
-                    {
-                      id: "fallback-2",
-                      text: "Đức Giê-hô-va là Đấng chân thật giữ tôi; tôi sẽ không thiếu thốn gì.",
-                      book_id: "thi",
-                      chapter: 23,
-                      verse: 1,
-                    },
-                  ]
+                  {
+                    id: "fallback-1",
+                    text: "Phước cho những kẻ nhu mì, vì sẽ hưởng được đất.",
+                    book_id: "mat",
+                    chapter: 5,
+                    verse: 5,
+                  },
+                  {
+                    id: "fallback-2",
+                    text: "Đức Giê-hô-va là Đấng chân thật giữ tôi; tôi sẽ không thiếu thốn gì.",
+                    book_id: "thi",
+                    chapter: 23,
+                    verse: 1,
+                  },
+                ]
               ).map((verse) => (
                 <div key={verse.id} className="rounded-xl border-l-4 border-secondary bg-surface-container-lowest p-6 shadow-sm">
                   <p className="text-lg italic leading-relaxed text-primary">{truncate(verse.text, 140)}</p>
@@ -451,29 +449,10 @@ export default function Home() {
               </Link>
             </h4>
             <div className="space-y-4">
-              {(recentNotes.length > 0
-                ? recentNotes
-                : [
-                    {
-                      id: "note-fallback-1",
-                      title: "Suy ngam ve Tinh Yeu",
-                      content: "Doan Kinh Thanh Giang 3:16 nhac nho toi ve su hy sinh vo dieu kien...",
-                      book_id: "gio",
-                      chapter: 3,
-                      verse: 16,
-                      updated_at: new Date().toISOString(),
-                    },
-                    {
-                      id: "note-fallback-2",
-                      title: "Loi hua binh an",
-                      content: "Khi cam thay lo au, Phi-lip 4:6-7 la diem tua vung chac...",
-                      book_id: "phi",
-                      chapter: 4,
-                      verse: 6,
-                      updated_at: new Date().toISOString(),
-                    },
-                  ]
-              ).map((note) => (
+              {recentNotes.length === 0 && (
+                <p className="text-center text-sm text-on-surface/50">Bạn chưa có ghi chú nào.</p>
+              )}
+              {recentNotes.map((note) => (
                 <Link
                   key={note.id}
                   href="/notes"
@@ -488,17 +467,20 @@ export default function Home() {
 
           <div className="rounded-xl bg-surface-container-low p-6 shadow-sm">
             <h4 className="mb-3 flex items-center gap-2 text-lg font-bold text-primary">
-              <Calendar size={18} /> Hoat dong nhanh
+              <Calendar size={18} /> Hành động nhanh
             </h4>
             <div className="space-y-2 text-sm">
               <Link href="/community" className="block rounded-lg bg-surface px-4 py-2 hover:bg-surface-container">
-                Vao Cong dong
+                Vào cộng đồng
+              </Link>
+              <Link href="/sermons" className="block rounded-lg bg-surface px-4 py-2 hover:bg-surface-container">
+                Xem bài giảng
               </Link>
               <Link href="/hymns" className="block rounded-lg bg-surface px-4 py-2 hover:bg-surface-container">
-                Mo Thu vien Thanh ca
+                Mở thư viện Thánh ca
               </Link>
               <Link href="/profile" className="block rounded-lg bg-surface px-4 py-2 hover:bg-surface-container">
-                Xem trang ca nhan
+                Xem trang cá nhân
               </Link>
             </div>
           </div>

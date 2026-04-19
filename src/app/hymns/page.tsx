@@ -1,106 +1,76 @@
 "use client";
 
 import Link from 'next/link';
-import { Search, Music, ListMusic, Plus, Play } from 'lucide-react';
+import { Music, Sparkles, Library } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { getHymns } from '@/services/hymn-service';
 import { HymnSong } from '@/types/hymn';
 
 export default function HymnsLibraryPage() {
-  const [hymns, setHymns] = useState<HymnSong[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const data = getHymns();
-    setHymns(data);
-    setLoading(false);
-  }, []);
-
-  if (loading) {
-    return <div className="min-h-screen flex items-center justify-center">Loading...</div>;
-  }
-
   return (
-    <div className="min-h-screen pb-24 lg:pb-12 bg-background">
-      <header className="px-4 md:px-8 py-8 lg:py-12 max-w-7xl mx-auto">
-        <div className="space-y-1">
-          <h2 className="text-3xl lg:text-4xl font-headline font-bold text-primary tracking-tight">Thánh Ca</h2>
-          <p className="text-secondary font-medium tracking-wide uppercase text-[10px]">Worship Library</p>
+    <div className="min-h-screen pb-24 lg:pb-12 bg-background select-none">
+      <header className="px-4 md:px-8 py-12 lg:py-16 max-w-7xl mx-auto text-center">
+        <div className="inline-block px-3 py-1 bg-[#a8812f]/10 rounded-full mb-4">
+          <p className="text-[#a8812f] font-bold tracking-widest uppercase text-[10px]">Thư viện Thánh Ca</p>
         </div>
+        <h2 className="text-4xl lg:text-5xl font-serif font-bold text-primary tracking-tight mb-4">Thánh Ca</h2>
+        <div className="h-1 w-24 bg-gradient-to-r from-transparent via-[#a8812f]/40 to-transparent mx-auto"></div>
       </header>
 
-      <section className="px-4 md:px-8 max-w-7xl mx-auto flex flex-col md:flex-row gap-8">
-
-        {/* Main Library */}
-        {/* <div className="flex-1 space-y-6">
-          <div className="flex justify-between items-center bg-surface-container-low p-2 rounded-xl sticky top-0 z-10">
-            <div className="flex gap-2">
-              <button className="px-4 py-2 bg-surface-container-lowest text-primary shadow-sm rounded-lg font-bold text-sm">Tất cả</button>
-              <button className="px-4 py-2 text-on-surface-variant hover:text-primary transition-colors rounded-lg font-bold text-sm">Thánh ca mới</button>
-              <button className="px-4 py-2 text-on-surface-variant hover:text-primary transition-colors rounded-lg font-bold text-sm hidden sm:block">Theo chủ đề</button>
-            </div>
+      <section className="px-4 md:px-8 mt-4 max-w-4xl mx-auto h-[50vh] flex items-center justify-center">
+        <div className="relative w-full">
+          {/* Decorative Elements */}
+          <div className="absolute -top-12 -left-12 opacity-10 blur-xl pointer-events-none">
+            <Music size={120} className="text-secondary" />
+          </div>
+          <div className="absolute -bottom-12 -right-12 opacity-10 blur-xl pointer-events-none">
+            <Library size={120} className="text-primary" />
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {hymns.map((hymn) => (
-              <Link key={hymn.id} href={`/hymns/${hymn.id}`}>
-                <div className="bg-surface-container-lowest p-4 rounded-xl border border-outline-variant/30 hover:border-secondary transition-colors group cursor-pointer flex gap-4 items-center">
-                  <div className="w-12 h-12 rounded-lg bg-surface-variant flex items-center justify-center text-primary font-bold">
-                    {hymn.number || hymn.id}
-                  </div>
-                  <div className="flex-1">
-                    <h4 className="font-bold text-primary group-hover:text-secondary transition-colors">{hymn.title}</h4>
-                    <p className="text-xs text-on-surface-variant line-clamp-1">{hymn.lyrics[0]}</p>
-                  </div>
-                  <button className="text-outline-variant group-hover:text-primary transition-colors"><Play size={20} fill="currentColor" /></button>
+          <div className="bg-[#fbfbe2]/60 backdrop-blur-md border border-[#a8812f]/20 rounded-[2rem] p-10 md:p-16 shadow-xl relative overflow-hidden text-center">
+            <div className="flex justify-center mb-8">
+              <div className="relative">
+                <div className="w-20 h-20 bg-primary/5 rounded-full flex items-center justify-center text-primary group">
+                  <Music className="w-10 h-10 animate-pulse" />
                 </div>
-              </Link>
-            ))}
-          </div>
-        </div> */}
-
-        {/* Setlists / Playlists Sidebar */}
-        {/* <div className="w-full md:w-80 space-y-6">
-          <div className="bg-surface-container-high p-6 rounded-2xl">
-            <div className="flex justify-between items-center mb-6">
-              <div className="flex items-center gap-2">
-                <ListMusic className="text-secondary" size={20} />
-                <h3 className="font-headline font-bold text-lg text-primary">Setlists Của Tôi</h3>
-              </div>
-              <button className="p-1 text-primary hover:bg-surface-container rounded-md"><Plus size={18} /></button>
-            </div>
-            
-            <div className="space-y-3">
-              <div className="bg-surface-container-lowest p-3 rounded-lg border-l-4 border-secondary flex justify-between items-center group cursor-pointer">
-                <div>
-                  <h4 className="font-bold text-sm text-primary group-hover:text-secondary transition-colors">Lễ Chúa Nhật 24/11</h4>
-                  <p className="text-[10px] text-on-surface-variant">4 bài hát</p>
-                </div>
-                <div className="w-8 h-8 rounded-full bg-surface-variant flex items-center justify-center text-primary group-hover:bg-secondary group-hover:text-white transition-colors">
-                  <Play size={14} fill="currentColor" />
-                </div>
-              </div>
-              
-              <div className="bg-surface-container-lowest p-3 rounded-lg border-l-4 border-outline-variant flex justify-between items-center group cursor-pointer">
-                <div>
-                  <h4 className="font-bold text-sm text-primary group-hover:text-secondary transition-colors">Nhóm Thanh Niên T6</h4>
-                  <p className="text-[10px] text-on-surface-variant">3 bài hát</p>
-                </div>
-                <div className="w-8 h-8 rounded-full bg-surface-variant flex items-center justify-center text-primary group-hover:bg-secondary group-hover:text-white transition-colors">
-                  <Play size={14} fill="currentColor" />
+                <div className="absolute -top-1 -right-1 text-secondary">
+                  <Sparkles size={24} />
                 </div>
               </div>
             </div>
-          </div>
-        </div> */}
 
-        {/* Đang phát triển */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className='w-full flex items-center justify-center'>
-            <p className='text-on-surface-variant'>Đang phát triển</p>
+            <h3 className="text-2xl md:text-3xl font-serif font-bold text-primary mb-4 leading-tight">
+              Giai Điệu Thờ Phượng <br /> Đang Được Chẩn Bị
+            </h3>
+
+            <p className="text-on-surface/70 leading-relaxed mb-10 max-w-md mx-auto">
+              Chúng tôi đang tỉ mỉ xây dựng thư viện Thánh Ca với hơn 500 bài hát truyền thống và đương đại,
+              kèm theo hợp âm và nội dung suy ngẫm cho mỗi bài hát.
+            </p>
+
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+              {[
+                { label: 'Hợp âm', icon: 'Chord' },
+                { label: 'Bản nhạc', icon: 'Sheet' },
+                { label: 'Lời bài hát', icon: 'Lyrics' },
+                { label: 'Lịch sử', icon: 'History' }
+              ].map((item) => (
+                <div key={item.label} className="bg-white/40 p-3 rounded-xl border border-[#a8812f]/5 flex flex-col items-center">
+                  <div className="w-2 h-2 rounded-full bg-secondary/40 mb-2"></div>
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-primary/60">{item.label}</span>
+                </div>
+              ))}
+            </div>
+
+            <Link
+              href="/"
+              className="inline-flex items-center gap-2 bg-primary text-white px-8 py-3 rounded-full font-bold text-sm shadow-lg shadow-primary/20 hover:bg-primary/90 transition-all active:scale-95"
+            >
+              Quay lại Trang chủ
+            </Link>
           </div>
         </div>
-      </section >
-    </div >
+      </section>
+    </div>
   );
 }

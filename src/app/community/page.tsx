@@ -78,6 +78,11 @@ export default function CommunityHubPage() {
   const [newPostImageUrl, setNewPostImageUrl] = useState("");
   const [newPostCommunityId, setNewPostCommunityId] = useState("");
 
+  // States cho cửa sổ chia sẻ (Sharing Window)
+  const [sharingPostId, setSharingPostId] = useState<string | null>(null);
+  const [shareMessage, setShareMessage] = useState("");
+  const [isShareMinimized, setIsShareMinimized] = useState(false);
+
   const joinedCommunities = useMemo(
     () => communities.filter((community) => community.joinedByMe),
     [communities]
@@ -269,22 +274,31 @@ export default function CommunityHubPage() {
     }
   };
 
-  const sharePost = async (postId: string) => {
+  const handleShareClick = (postId: string) => {
     if (!user) {
-      toast.error("Please sign in first");
+      toast.error("Vui lòng đăng nhập để chia sẻ");
       return;
     }
+    setSharingPostId(postId);
+    setShareMessage("");
+    setIsShareMinimized(false);
+  };
+
+  const submitSharedPost = async () => {
+    if (!sharingPostId || workingPostId) return;
 
     try {
-      setWorkingPostId(postId);
-      const response = await fetch(`/api/posts/${postId}/share`, {
+      setWorkingPostId(sharingPostId);
+      const response = await fetch(`/api/posts/${sharingPostId}/share`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: "Đã chia sẻ từ Cộng đồng" }),
+        body: JSON.stringify({ message: shareMessage.trim() || "Đã chia sẻ từ Cộng đồng" }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data?.error || "Không thể chia sẻ bài viết này");
+      
       toast.success("Đã chia sẻ lên hồ sơ của bạn");
+      setSharingPostId(null);
       await loadFeed();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Không thể chia sẻ bài viết này");
@@ -582,7 +596,7 @@ export default function CommunityHubPage() {
                     <MessageSquare size={18} />
                     <span className="text-xs font-bold">{post.commentsCount}</span>
                   </button>
-                  <button type="button" onClick={() => sharePost(post.id)} disabled={workingPostId === post.id} className="ml-auto hover:text-secondary">
+                  <button type="button" onClick={() => handleShareClick(post.id)} disabled={workingPostId === post.id} className="ml-auto hover:text-secondary">
                     <Share2 size={18} />
                   </button>
                 </div>
@@ -721,6 +735,23 @@ export default function CommunityHubPage() {
           </div>
         </aside>
       </div>
+
+      {/* Floating Share Window */}
+      {sharingPostId && (
+        <MarkdownComposer
+          isFloating
+          headerTitle="Chia sẻ bài viết"
+          value={shareMessage}
+          onChange={setShareMessage}
+          onSubmit={submitSharedPost}
+          onClose={() => setSharingPostId(null)}
+          isMinimized={isShareMinimized}
+          onMinimizeToggle={() => setIsShareMinimized(!isShareMinimized)}
+          submitLabel="Chia sẻ ngay"
+          placeholder="Viết thêm suy nghĩ của bạn về bài viết này..."
+          disabled={!!workingPostId}
+        />
+      )}
     </div>
   );
 }

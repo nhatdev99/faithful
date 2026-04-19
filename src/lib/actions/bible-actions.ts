@@ -37,7 +37,7 @@ export const saveVerseToCollection = async ({
       })
       .select()
       .single();
-    
+
     if (error) {
       console.error("[SAVE_VERSE] Supabase error:", error);
       return { success: false, error: error.message || "Không thể lưu câu Kinh Thánh" };

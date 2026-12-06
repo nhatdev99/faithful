@@ -5,12 +5,13 @@ import {
   AlignLeft,
   CalendarClock,
   Check,
+  Crop,
   Download,
   ImagePlus,
   Share2,
   Tag,
 } from "lucide-react-native";
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ScrollView,
   StyleSheet,
@@ -19,6 +20,10 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import {
+  PhotoCropModal,
+  PhotoCropResult,
+} from "../components/share/PhotoCropModal";
 import { VerseShareCard } from "../components/share/VerseShareCard";
 import { AppButton } from "../components/ui/AppButton";
 import { AppPressable } from "../components/ui/AppPressable";
@@ -44,6 +49,14 @@ import {
   ShareTemplateId,
   ShareTextAlign,
 } from "../types";
+import { CropModeId } from "../utils/image-crop-math";
+import { formatBibleReference } from "../utils/reference-formatter";
+
+interface SelectedSourcePhoto {
+  uri: string;
+  width?: number;
+  height?: number;
+}
 
 export default function ShareVerseScreen() {
   const { theme, activeSeason } = useTheme();
@@ -63,7 +76,13 @@ export default function ShareVerseScreen() {
   const [templateId, setTemplateId] = useState<ShareTemplateId>(
     activeSeason !== "default" ? "seasonal" : "ivory"
   );
+  const [sourcePhoto, setSourcePhoto] = useState<SelectedSourcePhoto | null>(
+    null
+  );
   const [customPhotoUri, setCustomPhotoUri] = useState<string | null>(null);
+  const [cropModalOpen, setCropModalOpen] = useState(false);
+  const [cropInitialMode, setCropInitialMode] = useState<CropModeId>("1:1");
+  const [lastCropMode, setLastCropMode] = useState<CropModeId | null>(null);
   const [ratio, setRatio] = useState<ShareRatio>("1:1");
   const [fontScale, setFontScale] = useState<ShareFontScale>("medium");
   const [textAlign, setTextAlign] = useState<ShareTextAlign>("left");
@@ -73,6 +92,14 @@ export default function ShareVerseScreen() {
   const [busyAction, setBusyAction] = useState<"share" | "save" | null>(null);
 
   const cardRef = useRef<React.ComponentRef<typeof View>>(null);
+  const croppedTempUriRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    return () => {
+      cleanupTempImage(croppedTempUriRef.current);
+      croppedTempUriRef.current = null;
+    };
+  }, []);
 
   const ratioMeta = useMemo(
     () =>
@@ -107,6 +134,13 @@ export default function ShareVerseScreen() {
     );
   }
 
+  const previewVerseText = shareDraft.verses.map((v) => v.text).join(" ");
+  const previewReference = formatBibleReference(
+    shareDraft.bookId,
+    shareDraft.chapter,
+    shareDraft.verses.map((v) => v.verse)
+  );
+
   const handleSelectPhoto = async () => {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) {
@@ -114,16 +148,49 @@ export default function ShareVerseScreen() {
       return;
     }
 
+    // Không dùng allowsEditing của hệ thống (iOS ép cắt vuông 1:1) — mở module cắt ảnh riêng hỗ trợ mọi tỷ lệ
     const res = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ["images"],
-      allowsEditing: true,
-      quality: 0.9,
+      allowsEditing: false,
+      quality: 1,
     });
 
     if (!res.canceled && res.assets[0]?.uri) {
-      setCustomPhotoUri(res.assets[0].uri);
-      setTemplateId("photo");
+      const asset = res.assets[0];
+      setSourcePhoto({
+        uri: asset.uri,
+        width: asset.width,
+        height: asset.height,
+      });
+      setCropInitialMode(ratio);
+      setCropModalOpen(true);
     }
+  };
+
+  const handleOpenRecrop = (modeOverride?: CropModeId) => {
+    if (!sourcePhoto) {
+      void handleSelectPhoto();
+      return;
+    }
+    setCropInitialMode(modeOverride ?? ratio);
+    setCropModalOpen(true);
+  };
+
+  const handleConfirmCrop = (result: PhotoCropResult) => {
+    if (
+      croppedTempUriRef.current &&
+      croppedTempUriRef.current !== result.uri
+    ) {
+      cleanupTempImage(croppedTempUriRef.current);
+    }
+    croppedTempUriRef.current = result.uri;
+    setCustomPhotoUri(result.uri);
+    setLastCropMode(result.cropMode);
+    setTemplateId("photo");
+    if (result.syncedShareRatio) {
+      setRatio(result.syncedShareRatio);
+    }
+    setCropModalOpen(false);
   };
 
   const handleExport = async (mode: "share" | "save") => {
@@ -171,9 +238,9 @@ export default function ShareVerseScreen() {
               "Mỗi ảnh luôn tự động đi kèm câu gốc, địa chỉ Kinh Thánh tiếng Việt chuẩn và thời gian chia sẻ.",
           },
           {
-            label: "Mẫu nền",
+            label: "Mẫu nền & Cắt ảnh riêng",
             description:
-              "Chọn màu nền có sẵn (gồm mẫu riêng theo mùa lễ Tin Lành đang diễn ra) hoặc chọn ảnh trực tiếp từ thư viện điện thoại.",
+              "Chọn màu nền có sẵn (gồm mẫu theo mùa lễ Tin Lành) hoặc chọn ảnh từ thư viện rồi cắt bằng trình cắt riêng theo tỷ lệ 1:1, 4:5, 9:16, 3:4, 16:9 hoặc Tự do (kèm xoay, lật và xem trước khung chữ).",
           },
           {
             label: "Khung ảnh",
@@ -248,7 +315,11 @@ export default function ShareVerseScreen() {
                     key={tpl.id}
                     onPress={() => {
                       if (isPhoto) {
-                        void handleSelectPhoto();
+                        if (customPhotoUri && templateId !== "photo") {
+                          setTemplateId("photo");
+                        } else {
+                          void handleSelectPhoto();
+                        }
                       } else {
                         setTemplateId(tpl.id);
                       }
@@ -291,6 +362,73 @@ export default function ShareVerseScreen() {
                 );
               })}
             </ScrollView>
+
+            {/* Thanh cắt lại / đổi ảnh khi đang dùng nền Ảnh từ máy */}
+            {templateId === "photo" && sourcePhoto ? (
+              <View style={styles.photoToolsRow}>
+                <AppPressable
+                  onPress={() => handleOpenRecrop(ratio)}
+                  haptic="selection"
+                  accessibilityRole="button"
+                  accessibilityLabel="Mở trình cắt ảnh riêng để căn lại khung ảnh nền"
+                  style={[
+                    styles.photoToolBtn,
+                    {
+                      backgroundColor:
+                        lastCropMode && lastCropMode !== ratio
+                          ? theme.secondarySoft
+                          : theme.surfaceContainer,
+                      borderColor:
+                        lastCropMode && lastCropMode !== ratio
+                          ? theme.secondary
+                          : theme.borderSubtle,
+                    },
+                  ]}
+                >
+                  <Crop
+                    size={15}
+                    color={
+                      lastCropMode && lastCropMode !== ratio
+                        ? theme.secondary
+                        : theme.primary
+                    }
+                  />
+                  <Text
+                    numberOfLines={1}
+                    style={[
+                      styles.photoToolLabel,
+                      { color: theme.primary },
+                    ]}
+                  >
+                    {lastCropMode && lastCropMode !== ratio
+                      ? `Cắt lại theo ${ratio}`
+                      : "Cắt lại ảnh"}
+                  </Text>
+                </AppPressable>
+
+                <AppPressable
+                  onPress={() => void handleSelectPhoto()}
+                  haptic="selection"
+                  accessibilityRole="button"
+                  accessibilityLabel="Chọn ảnh khác từ thư viện"
+                  style={[
+                    styles.photoToolBtn,
+                    {
+                      backgroundColor: theme.surfaceContainer,
+                      borderColor: theme.borderSubtle,
+                    },
+                  ]}
+                >
+                  <ImagePlus size={15} color={theme.primary} />
+                  <Text
+                    numberOfLines={1}
+                    style={[styles.photoToolLabel, { color: theme.primary }]}
+                  >
+                    Đổi ảnh khác
+                  </Text>
+                </AppPressable>
+              </View>
+            ) : null}
           </View>
 
           {/* 2. Aspect Ratio */}
@@ -499,6 +637,19 @@ export default function ShareVerseScreen() {
           style={styles.shareBtn}
         />
       </View>
+
+      <PhotoCropModal
+        visible={cropModalOpen}
+        sourceUri={sourcePhoto?.uri ?? null}
+        sourceWidth={sourcePhoto?.width}
+        sourceHeight={sourcePhoto?.height}
+        initialMode={cropInitialMode}
+        previewVerseText={previewVerseText}
+        previewReference={previewReference}
+        onCancel={() => setCropModalOpen(false)}
+        onConfirm={handleConfirmCrop}
+        onError={(msg) => showToast(msg, "error")}
+      />
     </View>
   );
 }
@@ -506,6 +657,27 @@ export default function ShareVerseScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
+  },
+  photoToolsRow: {
+    flexDirection: "row",
+    gap: 8,
+    marginTop: 4,
+  },
+  photoToolBtn: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 9,
+    paddingHorizontal: 10,
+    minHeight: 38,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  photoToolLabel: {
+    fontFamily: FONT_FAMILY.sansSemiBold,
+    fontSize: 12,
   },
   emptyWrap: {
     flex: 1,

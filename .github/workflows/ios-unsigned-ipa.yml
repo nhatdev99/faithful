@@ -33,7 +33,7 @@ permissions:
 jobs:
   build-unsigned-ipa:
     name: Build Unsigned iOS IPA
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 45
 
     defaults:
@@ -57,12 +57,28 @@ jobs:
           cache: "npm"
           cache-dependency-path: mobile/package-lock.json
 
-      - name: Print macOS & Xcode environment
+      - name: Print & verify macOS / Xcode environment
+        id: env
         run: |
+          set -euo pipefail
           sw_vers
+          ls -d /Applications/Xcode*.app || true
           xcodebuild -version
+          xcrun swiftc --version
           pod --version
           node -v
+
+          XCODE_VER=$(xcodebuild -version | awk '/^Xcode / {print $2}')
+          echo "xcode_version=${XCODE_VER}" >> "$GITHUB_OUTPUT"
+
+          node -e '
+            const ver = process.argv[1] || "";
+            const [maj = 0, min = 0] = ver.split(".").map(Number);
+            if (Number.isNaN(maj) || maj < 26 || (maj === 26 && min < 4)) {
+              console.error(`::error::Expo SDK 58 yêu cầu Xcode >= 26.4, hiện tại là Xcode ${ver}.`);
+              process.exit(1);
+            }
+          ' "$XCODE_VER"
 
       - name: Install JavaScript dependencies
         run: npm ci --legacy-peer-deps
@@ -106,9 +122,10 @@ jobs:
           path: |
             mobile/ios/Pods
             ~/Library/Caches/CocoaPods
-          key: pods-macos15-${{ hashFiles('mobile/package-lock.json', 'mobile/app.json', 'mobile/ios/Podfile') }}
+          key: pods-macos26-xcode${{ steps.env.outputs.xcode_version }}-${{ hashFiles('mobile/package-lock.json', 'mobile/app.json', 'mobile/ios/Podfile') }}
           restore-keys: |
-            pods-macos15-
+            pods-macos26-xcode${{ steps.env.outputs.xcode_version }}-
+            pods-macos26-
 
       - name: Install CocoaPods dependencies
         working-directory: mobile/ios
@@ -128,6 +145,7 @@ jobs:
           SCHEME=$(basename "$WORKSPACE" .xcworkspace)
           BUILD_CONFIG="${{ steps.meta.outputs.build_config }}"
           ARCHIVE_PATH="$PWD/build/${SCHEME}.xcarchive"
+          LOG_FILE="$PWD/build/xcodebuild.log"
 
           echo "Workspace: $WORKSPACE"
           echo "Scheme: $SCHEME"
@@ -154,11 +172,33 @@ jobs:
             ONLY_ACTIVE_ARCH=NO
           )
 
+          set +e
           if command -v xcbeautify >/dev/null 2>&1; then
-            "${XCODE_CMD[@]}" | xcbeautify
+            "${XCODE_CMD[@]}" 2>&1 | tee "$LOG_FILE" | xcbeautify
+            BUILD_EXIT=${PIPESTATUS[0]}
           else
-            "${XCODE_CMD[@]}"
+            "${XCODE_CMD[@]}" 2>&1 | tee "$LOG_FILE"
+            BUILD_EXIT=${PIPESTATUS[0]}
           fi
+          set -e
+
+          if [ "$BUILD_EXIT" -ne 0 ]; then
+            echo "::group::Chi tiết lỗi từ xcodebuild.log"
+            grep -n -E "(error:|fatal error:|ARCHIVE FAILED|The following build commands failed)" "$LOG_FILE" | tail -n 80 || true
+            echo "--- 120 dòng cuối của xcodebuild.log ---"
+            tail -n 120 "$LOG_FILE" || true
+            echo "::endgroup::"
+            exit "$BUILD_EXIT"
+          fi
+
+      - name: Upload xcodebuild log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-log-b${{ github.run_number }}
+          path: mobile/build/xcodebuild.log
+          retention-days: 7
+          if-no-files-found: ignore
 
       - name: Package unsigned .ipa for sideloading
         id: package
@@ -259,6 +299,7 @@ jobs:
             echo "| **Tệp IPA** | \`${{ steps.meta.outputs.ipa_name }}\` |"
             echo "| **Phiên bản** | \`v${{ steps.meta.outputs.app_version }} (${{ steps.meta.outputs.build_num }})\` |"
             echo "| **Cấu hình** | \`${{ steps.meta.outputs.build_config }}\` |"
+            echo "| **Xcode / SDK** | \`Xcode ${{ steps.env.outputs.xcode_version }} (macos-26)\` |"
             echo "| **Bundle ID** | \`${{ steps.meta.outputs.bundle_id }}\` |"
             echo "| **Kích thước** | \`${{ steps.package.outputs.ipa_size }}\` |"
             echo "| **SHA-256** | \`${{ steps.package.outputs.ipa_sha256 }}\` |"

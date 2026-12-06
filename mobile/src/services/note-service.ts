@@ -32,6 +32,7 @@ export async function getNotes(limit?: number): Promise<Note[]> {
     ? await db.getAllAsync<NoteRow>(
         `SELECT id, book_id, chapter, verse, title, content, created_at, updated_at
          FROM notes
+         WHERE deleted_at IS NULL
          ORDER BY updated_at DESC
          LIMIT ?`,
         limit
@@ -39,6 +40,7 @@ export async function getNotes(limit?: number): Promise<Note[]> {
     : await db.getAllAsync<NoteRow>(
         `SELECT id, book_id, chapter, verse, title, content, created_at, updated_at
          FROM notes
+         WHERE deleted_at IS NULL
          ORDER BY updated_at DESC`
       );
   return rows.map(mapNote);
@@ -49,7 +51,7 @@ export async function getNoteById(id: string): Promise<Note | null> {
   const row = await db.getFirstAsync<NoteRow>(
     `SELECT id, book_id, chapter, verse, title, content, created_at, updated_at
      FROM notes
-     WHERE id = ?`,
+     WHERE id = ? AND deleted_at IS NULL`,
     id
   );
   return row ? mapNote(row) : null;
@@ -67,8 +69,8 @@ export async function createNote(input: {
   const nowIso = new Date().toISOString();
 
   await db.runAsync(
-    `INSERT INTO notes (id, book_id, chapter, verse, title, content, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO notes (id, book_id, chapter, verse, title, content, created_at, updated_at, deleted_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
     id,
     input.bookId,
     input.chapter,
@@ -107,7 +109,7 @@ export async function updateNote(
   await db.runAsync(
     `UPDATE notes
      SET book_id = ?, chapter = ?, verse = ?, title = ?, content = ?, updated_at = ?
-     WHERE id = ?`,
+     WHERE id = ? AND deleted_at IS NULL`,
     updates.bookId,
     updates.chapter,
     updates.verse,
@@ -122,13 +124,19 @@ export async function updateNote(
 
 export async function deleteNote(id: string): Promise<void> {
   const db = await getUserDb();
-  await db.runAsync("DELETE FROM notes WHERE id = ?", id);
+  const nowIso = new Date().toISOString();
+  await db.runAsync(
+    "UPDATE notes SET deleted_at = ?, updated_at = ? WHERE id = ?",
+    nowIso,
+    nowIso,
+    id
+  );
 }
 
 export async function getNotesCount(): Promise<number> {
   const db = await getUserDb();
   const row = await db.getFirstAsync<{ total: number }>(
-    "SELECT COUNT(*) AS total FROM notes"
+    "SELECT COUNT(*) AS total FROM notes WHERE deleted_at IS NULL"
   );
   return row?.total ?? 0;
 }

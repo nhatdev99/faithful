@@ -29,9 +29,86 @@ interface HistoryRow {
   chapter: number;
   read_date: string;
   timestamp: string;
+  updated_at?: string | null;
+  deleted_at?: string | null;
 }
 
-function mapStreak(row: StreakRow | null, todayKey: string, yesterdayKey: string): Streak {
+function parseDateKeyUTC(key: string): number {
+  const [y, m, d] = key.split("-").map(Number);
+  return Date.UTC(y || 1970, (m || 1) - 1, d || 1);
+}
+
+/**
+ * Tính toán Streak hoàn toàn quyết định (deterministic) từ tập ngày đã đọc (YYYY-MM-DD).
+ * Đảm bảo khi khôi phục hoặc đồng bộ nhiều thiết bị trong tương lai, chuỗi ngày không bao giờ sai lệch.
+ */
+export function computeStreakFromReadDates(
+  readDates: string[],
+  now: Date = new Date()
+): Streak {
+  const uniqueSorted = Array.from(
+    new Set(readDates.filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)))
+  ).sort();
+
+  if (uniqueSorted.length === 0) {
+    return {
+      currentStreak: 0,
+      longestStreak: 0,
+      totalReadDays: 0,
+      lastReadDate: null,
+      todayReadCompleted: false,
+    };
+  }
+
+  const todayKey = getLocalDateKey(now);
+  const yesterdayKey = getLocalDateKeyOffset(-1, now);
+  const DAY_MS = 86_400_000;
+
+  let longest = 1;
+  let running = 1;
+  for (let i = 1; i < uniqueSorted.length; i += 1) {
+    const diff =
+      parseDateKeyUTC(uniqueSorted[i]) - parseDateKeyUTC(uniqueSorted[i - 1]);
+    if (diff === DAY_MS) {
+      running += 1;
+      if (running > longest) longest = running;
+    } else {
+      running = 1;
+    }
+  }
+
+  const lastReadDate = uniqueSorted[uniqueSorted.length - 1];
+  const todayReadCompleted = lastReadDate === todayKey;
+  const isAlive = todayReadCompleted || lastReadDate === yesterdayKey;
+
+  let currentStreak = 0;
+  if (isAlive) {
+    currentStreak = 1;
+    for (let i = uniqueSorted.length - 1; i > 0; i -= 1) {
+      const diff =
+        parseDateKeyUTC(uniqueSorted[i]) - parseDateKeyUTC(uniqueSorted[i - 1]);
+      if (diff === DAY_MS) {
+        currentStreak += 1;
+      } else {
+        break;
+      }
+    }
+  }
+
+  return {
+    currentStreak,
+    longestStreak: longest,
+    totalReadDays: uniqueSorted.length,
+    lastReadDate,
+    todayReadCompleted,
+  };
+}
+
+function mapStreak(
+  row: StreakRow | null,
+  todayKey: string,
+  yesterdayKey: string
+): Streak {
   if (!row) {
     return {
       currentStreak: 0,
@@ -78,6 +155,49 @@ export async function getStreak(now: Date = new Date()): Promise<Streak> {
 }
 
 /**
+ * Tính lại và đồng bộ bảng `streak` từ toàn bộ `reading_history` hợp lệ (dùng sau khôi phục / sync).
+ */
+export async function recalculateStreakFromHistory(
+  now: Date = new Date(),
+  preservedLongest = 0
+): Promise<Streak> {
+  const db = await getUserDb();
+  const rows = await db.getAllAsync<{ read_date: string }>(
+    `SELECT DISTINCT read_date
+     FROM reading_history
+     WHERE deleted_at IS NULL
+     ORDER BY read_date ASC`
+  );
+
+  const computed = computeStreakFromReadDates(
+    rows.map((r) => r.read_date),
+    now
+  );
+  const finalStreak: Streak = {
+    ...computed,
+    longestStreak: Math.max(computed.longestStreak, preservedLongest),
+  };
+
+  await db.runAsync(
+    `INSERT INTO streak (id, current_streak, longest_streak, total_read_days, last_read_date, today_read_completed)
+     VALUES (1, ?, ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET
+       current_streak = excluded.current_streak,
+       longest_streak = excluded.longest_streak,
+       total_read_days = excluded.total_read_days,
+       last_read_date = excluded.last_read_date,
+       today_read_completed = excluded.today_read_completed`,
+    finalStreak.currentStreak,
+    finalStreak.longestStreak,
+    finalStreak.totalReadDays,
+    finalStreak.lastReadDate,
+    finalStreak.todayReadCompleted ? 1 : 0
+  );
+
+  return finalStreak;
+}
+
+/**
  * Ghi nhận một phiên đọc hợp lệ (đọc >= 30 giây hoặc chuyển chương) và trả về
  * thông tin chi tiết để kích hoạt modal chúc mừng & mở khóa Khí giới (tối đa 1 lần/ngày).
  */
@@ -95,24 +215,27 @@ export async function recordReadingSessionWithOutcome(
   // Ghi lịch sử đọc (tránh ghi trùng cùng sách & chương trong cùng ngày)
   const existingToday = await db.getFirstAsync<{ id: string }>(
     `SELECT id FROM reading_history
-     WHERE read_date = ? AND book_id = ? AND chapter = ?
+     WHERE deleted_at IS NULL AND read_date = ? AND book_id = ? AND chapter = ?
      LIMIT 1`,
     todayKey,
     bookId,
     chapter
   );
 
+  let didRecordNewChapter = false;
   if (!existingToday) {
     await db.runAsync(
-      `INSERT INTO reading_history (id, book_id, book_name, chapter, read_date, timestamp)
-       VALUES (?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO reading_history (id, book_id, book_name, chapter, read_date, timestamp, updated_at, deleted_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, NULL)`,
       generateLocalId("hist"),
       bookId,
       bookName,
       chapter,
       todayKey,
+      nowIso,
       nowIso
     );
+    didRecordNewChapter = true;
   }
 
   const row = await db.getFirstAsync<StreakRow>(
@@ -135,6 +258,7 @@ export async function recordReadingSessionWithOutcome(
     return {
       streak,
       didIncrementToday: true,
+      didRecordNewChapter,
       previousStreak: 0,
       isNewRecord: true,
       unlockedTier: getNewlyUnlockedArmorTier(0, 1),
@@ -144,7 +268,9 @@ export async function recordReadingSessionWithOutcome(
   // Hôm nay đã tính rồi → giữ nguyên chuỗi ngày, không bật lại modal chúc mừng
   if (row.last_read_date === todayKey) {
     if (row.today_read_completed !== 1) {
-      await db.runAsync("UPDATE streak SET today_read_completed = 1 WHERE id = 1");
+      await db.runAsync(
+        "UPDATE streak SET today_read_completed = 1 WHERE id = 1"
+      );
     }
     return {
       streak: {
@@ -155,6 +281,7 @@ export async function recordReadingSessionWithOutcome(
         todayReadCompleted: true,
       },
       didIncrementToday: false,
+      didRecordNewChapter,
       previousStreak: row.current_streak,
       isNewRecord: false,
       unlockedTier: null,
@@ -191,6 +318,7 @@ export async function recordReadingSessionWithOutcome(
       todayReadCompleted: true,
     },
     didIncrementToday: true,
+    didRecordNewChapter,
     previousStreak,
     isNewRecord,
     unlockedTier: getNewlyUnlockedArmorTier(previousStreak, nextStreak),
@@ -221,7 +349,7 @@ export async function getLast7DaysStats(
   const rows = await db.getAllAsync<{ read_date: string; count: number }>(
     `SELECT read_date, COUNT(*) AS count
      FROM reading_history
-     WHERE read_date >= ?
+     WHERE deleted_at IS NULL AND read_date >= ?
      GROUP BY read_date`,
     startKey
   );
@@ -260,21 +388,37 @@ export async function getUniqueChaptersReadCount(): Promise<number> {
   const db = await getUserDb();
   const row = await db.getFirstAsync<{ total: number }>(
     `SELECT COUNT(*) AS total FROM (
-       SELECT DISTINCT book_id, chapter FROM reading_history
+       SELECT DISTINCT book_id, chapter
+       FROM reading_history
+       WHERE deleted_at IS NULL
      )`
   );
   return row?.total ?? 0;
 }
 
-export async function getReadingHistory(limit = 50): Promise<ReadingHistoryEntry[]> {
+/**
+ * Lấy lịch sử đọc. Truyền `limit` để giới hạn, hoặc bỏ trống để lấy toàn bộ (dùng cho sao lưu/đồng bộ).
+ */
+export async function getReadingHistory(
+  limit?: number
+): Promise<ReadingHistoryEntry[]> {
   const db = await getUserDb();
-  const rows = await db.getAllAsync<HistoryRow>(
-    `SELECT id, book_id, book_name, chapter, read_date, timestamp
-     FROM reading_history
-     ORDER BY timestamp DESC
-     LIMIT ?`,
-    limit
-  );
+  const rows =
+    limit !== undefined
+      ? await db.getAllAsync<HistoryRow>(
+          `SELECT id, book_id, book_name, chapter, read_date, timestamp, updated_at
+           FROM reading_history
+           WHERE deleted_at IS NULL
+           ORDER BY timestamp DESC
+           LIMIT ?`,
+          limit
+        )
+      : await db.getAllAsync<HistoryRow>(
+          `SELECT id, book_id, book_name, chapter, read_date, timestamp, updated_at
+           FROM reading_history
+           WHERE deleted_at IS NULL
+           ORDER BY timestamp DESC`
+        );
 
   return rows.map((r) => ({
     id: r.id,
@@ -283,5 +427,6 @@ export async function getReadingHistory(limit = 50): Promise<ReadingHistoryEntry
     chapter: r.chapter,
     readDate: r.read_date,
     timestamp: r.timestamp,
+    updatedAt: r.updated_at ?? r.timestamp,
   }));
 }

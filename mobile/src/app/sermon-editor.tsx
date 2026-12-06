@@ -8,6 +8,7 @@ import {
   Platform,
   Pressable,
   ScrollView,
+  StyleSheet,
   Text,
   TextInput,
   View,
@@ -16,6 +17,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BookChapterModal } from "../components/bible/BookChapterModal";
 import { TextFormatToolbar } from "../components/study/TextFormatToolbar";
 import { AppButton } from "../components/ui/AppButton";
+import { AppPressable } from "../components/ui/AppPressable";
 import { FormattedText } from "../components/ui/FormattedText";
 import { ScreenHeader } from "../components/ui/ScreenHeader";
 import { useTheme } from "../components/ui/ThemeContext";
@@ -39,7 +41,7 @@ export default function SermonEditorScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ id?: string }>();
 
-  const bumpDataRevision = useBibleReaderStore((s) => s.bumpDataRevision);
+  const bumpDomain = useBibleReaderStore((s) => s.bumpDomain);
   const goTo = useBibleReaderStore((s) => s.goTo);
 
   const isEditing = Boolean(params.id);
@@ -52,7 +54,6 @@ export default function SermonEditorScreen() {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  // Popup xem nhanh nội dung câu Kinh Thánh khi chạm vào thẻ trích dẫn
   const [versePopup, setVersePopup] = useState<{
     ref: VerseReference;
     label: string;
@@ -72,7 +73,11 @@ export default function SermonEditorScreen() {
     })();
   }, [params.id]);
 
-  const handleAddVerseRef = (bookId: string, chapter: number, verse?: number) => {
+  const handleAddVerseRef = (
+    bookId: string,
+    chapter: number,
+    verse?: number
+  ) => {
     const v = verse ?? 1;
     setVerseRefs((prev) => {
       const exists = prev.some(
@@ -128,7 +133,7 @@ export default function SermonEditorScreen() {
         });
         showToast("Đã lưu bài giảng");
       }
-      bumpDataRevision();
+      bumpDomain("sermons");
       router.back();
     } finally {
       setSaving(false);
@@ -144,7 +149,7 @@ export default function SermonEditorScreen() {
         style: "destructive",
         onPress: async () => {
           await deleteSermon(params.id!);
-          bumpDataRevision();
+          bumpDomain("sermons");
           showToast("Đã xóa bài giảng", "info");
           router.back();
         },
@@ -155,10 +160,12 @@ export default function SermonEditorScreen() {
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === "ios" ? "padding" : undefined}
-      style={{ flex: 1, backgroundColor: theme.background }}
+      style={[styles.screen, { backgroundColor: theme.background }]}
     >
       <ScreenHeader
         title={isEditing ? "Sửa bài giảng" : "Bài giảng mới"}
+        presentation="modal"
+        showDivider
         onBack={() => router.back()}
         helpVariant="question"
         helpTitle="Soạn bài giảng"
@@ -176,41 +183,36 @@ export default function SermonEditorScreen() {
         ]}
         right={
           isEditing ? (
-            <Pressable
+            <AppPressable
               onPress={handleDelete}
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               accessibilityRole="button"
               accessibilityLabel="Xóa bài giảng"
-              style={{ padding: 6 }}
+              style={styles.deleteBtn}
             >
               <Trash2 size={19} color={theme.destructive} />
-            </Pressable>
+            </AppPressable>
           ) : null
         }
       />
 
       <ScrollView
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{
-          paddingHorizontal: 20,
-          paddingBottom: 28,
-          gap: 14,
-        }}
+        contentContainerStyle={styles.scrollContent}
       >
         <TextInput
           value={title}
           onChangeText={setTitle}
           placeholder="Tiêu đề bài giảng..."
           placeholderTextColor={theme.textSubtle}
-          style={{
-            backgroundColor: theme.card,
-            borderRadius: 14,
-            paddingHorizontal: 16,
-            paddingVertical: 14,
-            fontFamily: FONT_FAMILY.serifBold,
-            fontSize: 18,
-            color: theme.primary,
-          }}
+          style={[
+            styles.titleInput,
+            {
+              backgroundColor: theme.card,
+              borderColor: theme.borderSubtle,
+              color: theme.primary,
+            },
+          ]}
         />
 
         <TextInput
@@ -218,105 +220,79 @@ export default function SermonEditorScreen() {
           onChangeText={setDescription}
           placeholder="Tóm tắt ngắn (không bắt buộc)..."
           placeholderTextColor={theme.textSubtle}
-          style={{
-            backgroundColor: theme.card,
-            borderRadius: 14,
-            paddingHorizontal: 16,
-            paddingVertical: 12,
-            fontFamily: FONT_FAMILY.sansRegular,
-            fontSize: 14,
-            color: theme.text,
-          }}
+          style={[
+            styles.smallInput,
+            {
+              backgroundColor: theme.card,
+              borderColor: theme.borderSubtle,
+              color: theme.text,
+            },
+          ]}
         />
 
         {/* Attached Bible References */}
         <View
-          style={{
-            backgroundColor: theme.surfaceLow,
-            borderRadius: 16,
-            padding: 14,
-            gap: 10,
-          }}
+          style={[
+            styles.refsCard,
+            {
+              backgroundColor: theme.surfaceLow,
+              borderColor: theme.borderSubtle,
+            },
+          ]}
         >
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-            }}
-          >
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+          <View style={styles.refsHeader}>
+            <View style={styles.refsTitleRow}>
               <BookOpen size={16} color={theme.secondary} />
-              <Text
-                style={{
-                  fontFamily: FONT_FAMILY.sansSemiBold,
-                  fontSize: 13,
-                  color: theme.primary,
-                }}
-              >
+              <Text style={[styles.refsTitle, { color: theme.primary }]}>
                 Câu Kinh Thánh liên quan
               </Text>
             </View>
-            <Pressable
+            <AppPressable
               onPress={() => setPickerOpen(true)}
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 4,
-                backgroundColor: theme.card,
-                paddingHorizontal: 10,
-                paddingVertical: 6,
-                borderRadius: 10,
-              }}
+              haptic="selection"
+              style={[
+                styles.addRefBtn,
+                {
+                  backgroundColor: theme.card,
+                  borderColor: theme.borderSubtle,
+                },
+              ]}
             >
               <Plus size={14} color={theme.primary} />
-              <Text
-                style={{
-                  fontFamily: FONT_FAMILY.sansSemiBold,
-                  fontSize: 12,
-                  color: theme.primary,
-                }}
-              >
+              <Text style={[styles.addRefText, { color: theme.primary }]}>
                 Thêm câu
               </Text>
-            </Pressable>
+            </AppPressable>
           </View>
 
           {verseRefs.length > 0 ? (
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+            <View style={styles.refsWrap}>
               {verseRefs.map((ref, idx) => (
                 <View
                   key={`${ref.bookId}-${ref.chapter}-${ref.verse}-${idx}`}
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    backgroundColor: theme.card,
-                    borderRadius: 10,
-                    paddingLeft: 10,
-                    paddingRight: 6,
-                    paddingVertical: 6,
-                    gap: 6,
-                  }}
+                  style={[
+                    styles.refChip,
+                    {
+                      backgroundColor: theme.card,
+                      borderColor: theme.borderSubtle,
+                    },
+                  ]}
                 >
-                  <Pressable onPress={() => void handleInspectRef(ref)}>
+                  <AppPressable onPress={() => void handleInspectRef(ref)}>
                     <Text
-                      style={{
-                        fontFamily: FONT_FAMILY.sansBold,
-                        fontSize: 12,
-                        color: theme.secondary,
-                      }}
+                      style={[styles.refChipText, { color: theme.secondary }]}
                     >
                       {formatBibleReference(ref.bookId, ref.chapter, ref.verse)}
                     </Text>
-                  </Pressable>
-                  <Pressable
+                  </AppPressable>
+                  <AppPressable
                     onPress={() =>
                       setVerseRefs((prev) => prev.filter((_, i) => i !== idx))
                     }
                     hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                   >
                     <X size={13} color={theme.textSubtle} />
-                  </Pressable>
+                  </AppPressable>
                 </View>
               ))}
             </View>
@@ -328,15 +304,14 @@ export default function SermonEditorScreen() {
           onChangeText={setTagsInput}
           placeholder="Chủ đề (vd: Đức tin, Hy vọng)..."
           placeholderTextColor={theme.textSubtle}
-          style={{
-            backgroundColor: theme.card,
-            borderRadius: 14,
-            paddingHorizontal: 16,
-            paddingVertical: 12,
-            fontFamily: FONT_FAMILY.sansRegular,
-            fontSize: 14,
-            color: theme.text,
-          }}
+          style={[
+            styles.smallInput,
+            {
+              backgroundColor: theme.card,
+              borderColor: theme.borderSubtle,
+              color: theme.text,
+            },
+          ]}
         />
 
         <TextFormatToolbar
@@ -347,12 +322,13 @@ export default function SermonEditorScreen() {
 
         {previewMode ? (
           <View
-            style={{
-              backgroundColor: theme.card,
-              borderRadius: 16,
-              padding: 18,
-              minHeight: 240,
-            }}
+            style={[
+              styles.previewBox,
+              {
+                backgroundColor: theme.card,
+                borderColor: theme.borderSubtle,
+              },
+            ]}
           >
             <FormattedText content={content || "Chưa có nội dung."} />
           </View>
@@ -364,29 +340,27 @@ export default function SermonEditorScreen() {
             placeholderTextColor={theme.textSubtle}
             multiline
             textAlignVertical="top"
-            style={{
-              backgroundColor: theme.card,
-              borderRadius: 16,
-              padding: 16,
-              minHeight: 260,
-              fontFamily: FONT_FAMILY.sansRegular,
-              fontSize: 15,
-              lineHeight: 24,
-              color: theme.text,
-            }}
+            style={[
+              styles.contentInput,
+              {
+                backgroundColor: theme.card,
+                borderColor: theme.borderSubtle,
+                color: theme.text,
+              },
+            ]}
           />
         )}
       </ScrollView>
 
       <View
-        style={{
-          paddingHorizontal: 20,
-          paddingTop: 12,
-          paddingBottom: Math.max(insets.bottom, 16),
-          backgroundColor: theme.card,
-          borderTopWidth: 1,
-          borderTopColor: theme.borderSubtle,
-        }}
+        style={[
+          styles.bottomBar,
+          {
+            paddingBottom: Math.max(insets.bottom, 16),
+            backgroundColor: theme.card,
+            borderTopColor: theme.borderSubtle,
+          },
+        ]}
       >
         <AppButton
           label={isEditing ? "Lưu thay đổi" : "Lưu bài giảng"}
@@ -413,51 +387,25 @@ export default function SermonEditorScreen() {
       >
         <Pressable
           onPress={() => setVersePopup(null)}
-          style={{
-            flex: 1,
-            backgroundColor: theme.scrim,
-            justifyContent: "center",
-            alignItems: "center",
-            padding: 24,
-          }}
+          style={[styles.popupBackdrop, { backgroundColor: theme.scrim }]}
         >
           <Pressable
             onPress={(e) => e.stopPropagation()}
-            style={{
-              width: "100%",
-              maxWidth: 400,
-              backgroundColor: theme.card,
-              borderRadius: 20,
-              padding: 22,
-              gap: 14,
-            }}
+            style={[styles.popupCard, { backgroundColor: theme.card }]}
           >
-            <Text
-              style={{
-                fontFamily: FONT_FAMILY.sansBold,
-                fontSize: 13,
-                color: theme.secondary,
-              }}
-            >
+            <Text style={[styles.popupRef, { color: theme.secondary }]}>
               {versePopup?.label}
             </Text>
-            <Text
-              style={{
-                fontFamily: FONT_FAMILY.serifItalic,
-                fontSize: 18,
-                lineHeight: 29,
-                color: theme.primary,
-              }}
-            >
+            <Text style={[styles.popupVerse, { color: theme.primary }]}>
               “{versePopup?.text}”
             </Text>
-            <View style={{ flexDirection: "row", gap: 10, marginTop: 4 }}>
+            <View style={styles.popupActions}>
               <AppButton
                 label="Đóng"
                 variant="soft"
                 size="sm"
                 onPress={() => setVersePopup(null)}
-                style={{ flex: 1 }}
+                style={styles.flex1}
               />
               <AppButton
                 label="Mở chương"
@@ -469,7 +417,7 @@ export default function SermonEditorScreen() {
                   await goTo(target.bookId, target.chapter, target.verse);
                   router.navigate("/(tabs)/bible");
                 }}
-                style={{ flex: 1 }}
+                style={styles.flex1}
               />
             </View>
           </Pressable>
@@ -478,3 +426,136 @@ export default function SermonEditorScreen() {
     </KeyboardAvoidingView>
   );
 }
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+  },
+  deleteBtn: {
+    padding: 6,
+  },
+  scrollContent: {
+    paddingHorizontal: 20,
+    paddingTop: 14,
+    paddingBottom: 28,
+    gap: 14,
+  },
+  titleInput: {
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    fontFamily: FONT_FAMILY.serifBold,
+    fontSize: 18,
+  },
+  smallInput: {
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    fontFamily: FONT_FAMILY.sansRegular,
+    fontSize: 14,
+  },
+  refsCard: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 14,
+    gap: 10,
+  },
+  refsHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  refsTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  refsTitle: {
+    fontFamily: FONT_FAMILY.sansSemiBold,
+    fontSize: 13,
+  },
+  addRefBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  addRefText: {
+    fontFamily: FONT_FAMILY.sansSemiBold,
+    fontSize: 12,
+  },
+  refsWrap: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  refChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderRadius: 10,
+    borderWidth: 1,
+    paddingLeft: 10,
+    paddingRight: 6,
+    paddingVertical: 6,
+    gap: 6,
+  },
+  refChipText: {
+    fontFamily: FONT_FAMILY.sansBold,
+    fontSize: 12,
+  },
+  previewBox: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 18,
+    minHeight: 240,
+  },
+  contentInput: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 16,
+    minHeight: 260,
+    fontFamily: FONT_FAMILY.sansRegular,
+    fontSize: 15,
+    lineHeight: 24,
+  },
+  bottomBar: {
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    borderTopWidth: 1,
+  },
+  popupBackdrop: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 24,
+  },
+  popupCard: {
+    width: "100%",
+    maxWidth: 400,
+    borderRadius: 20,
+    padding: 22,
+    gap: 14,
+  },
+  popupRef: {
+    fontFamily: FONT_FAMILY.sansBold,
+    fontSize: 13,
+  },
+  popupVerse: {
+    fontFamily: FONT_FAMILY.serifItalic,
+    fontSize: 18,
+    lineHeight: 29,
+  },
+  popupActions: {
+    flexDirection: "row",
+    gap: 10,
+    marginTop: 4,
+  },
+  flex1: {
+    flex: 1,
+  },
+});

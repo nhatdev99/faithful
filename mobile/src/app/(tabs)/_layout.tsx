@@ -22,9 +22,9 @@ export default function TabsLayout() {
           backgroundColor: theme.card,
           borderTopColor: theme.borderSubtle,
           borderTopWidth: 1,
-          height: 60 + bottomPadding,
-          paddingTop: 8,
-          paddingBottom: bottomPadding,
+          height: 66 + bottomPadding,
+          paddingTop: 6,
+          paddingBottom: Math.max(bottomPadding, 10),
           elevation: 8,
           shadowColor: "#1b1d0e",
           shadowOpacity: 0.06,
@@ -35,6 +35,7 @@ export default function TabsLayout() {
           fontFamily: FONT_FAMILY.sansSemiBold,
           fontSize: 11,
           marginTop: 2,
+          marginBottom: 2,
         },
       }}
     >

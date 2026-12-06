@@ -1,4 +1,10 @@
-import { ShareFontScale, ShareRatio, ShareTemplateId } from "../types";
+import {
+  SeasonalThemeId,
+  ShareFontScale,
+  ShareRatio,
+  ShareTemplateId,
+} from "../types";
+import { SEASONAL_THEMES } from "./seasonal-themes";
 
 export interface ShareTemplate {
   id: ShareTemplateId;
@@ -81,6 +87,18 @@ export const SHARE_TEMPLATES: ShareTemplate[] = [
   },
 ];
 
+/**
+ * Trả về danh sách mẫu nền chia sẻ ảnh; nếu đang trong kỳ lễ Tin Lành sẽ tự đặt thêm
+ * mẫu nền độc quyền của kỳ lễ ở vị trí đầu tiên.
+ */
+export function getShareTemplatesForSeason(
+  seasonId: SeasonalThemeId
+): ShareTemplate[] {
+  const seasonalTpl = SEASONAL_THEMES[seasonId]?.shareTemplate;
+  if (!seasonalTpl) return SHARE_TEMPLATES;
+  return [seasonalTpl, ...SHARE_TEMPLATES];
+}
+
 export const SHARE_RATIO_OPTIONS: {
   id: ShareRatio;
   label: string;
@@ -94,37 +112,38 @@ export const SHARE_RATIO_OPTIONS: {
 ];
 
 /**
- * Tính cỡ chữ tự động theo độ dài văn bản tiếng Việt + tỷ lệ khung + tùy chọn của người dùng.
- * Đảm bảo dấu tiếng Việt không chồng chéo (lineHeight tối thiểu 1.55x).
+ * Tính cỡ chữ tự động theo độ dài văn bản tiếng Việt + tỷ lệ khung + chiều rộng thực tế của thẻ xem trước.
+ * Đảm bảo tỷ lệ 9:16 (bề ngang hẹp hơn ~40% so với 1:1) co chữ cân đối, không bị tràn hay cắt chữ,
+ * đồng thời giữ dấu tiếng Việt rõ nét (lineHeight tối thiểu 1.52x).
  */
 export function computeShareTypography(
   totalChars: number,
   ratio: ShareRatio,
-  scale: ShareFontScale
+  scale: ShareFontScale,
+  cardWidth = 320
 ): { fontSize: number; lineHeight: number } {
   let baseSize: number;
   if (totalChars <= 70) {
-    baseSize = 24;
+    baseSize = 23;
   } else if (totalChars <= 140) {
-    baseSize = 20;
+    baseSize = 19.5;
   } else if (totalChars <= 240) {
-    baseSize = 17.5;
+    baseSize = 17;
   } else if (totalChars <= 380) {
-    baseSize = 15.5;
+    baseSize = 15;
   } else {
     baseSize = 13.5;
   }
 
-  // Khung cao (4:5, 9:16) cho phép chữ thoáng hơn một chút
-  if (ratio === "9:16") {
-    baseSize += 1.5;
-  } else if (ratio === "4:5") {
-    baseSize += 0.5;
-  }
+  // Co theo tỷ lệ chiều rộng thực tế của thẻ (chuẩn tham chiếu 320px) để 9:16 không bị quá khổ
+  const widthFactor = Math.max(0.66, Math.min(1.06, cardWidth / 320));
+  const ratioBoost = ratio === "4:5" ? 1.02 : ratio === "9:16" ? 1.04 : 1;
 
-  const scaleDelta = scale === "small" ? -2 : scale === "large" ? 2.5 : 0;
-  const fontSize = Math.max(12, Math.min(28, Math.round((baseSize + scaleDelta) * 2) / 2));
-  const lineHeight = Math.ceil(fontSize * 1.58);
+  const scaleDelta = scale === "small" ? -1.8 : scale === "large" ? 2.0 : 0;
+  const rawSize = baseSize * widthFactor * ratioBoost + scaleDelta;
+
+  const fontSize = Math.max(11, Math.min(26, Math.round(rawSize * 2) / 2));
+  const lineHeight = Math.ceil(fontSize * 1.54);
 
   return { fontSize, lineHeight };
 }

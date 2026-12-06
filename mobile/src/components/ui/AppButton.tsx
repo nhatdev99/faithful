@@ -1,9 +1,16 @@
 import React from "react";
-import { ActivityIndicator, Pressable, Text, ViewStyle } from "react-native";
-import { FONT_FAMILY } from "../../constants/theme";
+import {
+  ActivityIndicator,
+  StyleProp,
+  StyleSheet,
+  Text,
+  ViewStyle,
+} from "react-native";
+import { FONT_FAMILY, TOUCH_TARGET } from "../../constants/theme";
+import { AppPressable } from "./AppPressable";
 import { useTheme } from "./ThemeContext";
 
-interface AppButtonProps {
+export interface AppButtonProps {
   label: string;
   onPress: () => void;
   variant?: "primary" | "secondary" | "soft" | "ghost" | "danger";
@@ -11,7 +18,7 @@ interface AppButtonProps {
   icon?: React.ReactNode;
   disabled?: boolean;
   loading?: boolean;
-  style?: ViewStyle;
+  style?: StyleProp<ViewStyle>;
   accessibilityLabel?: string;
 }
 
@@ -45,25 +52,28 @@ export function AppButton({
     danger: theme.destructive,
   };
 
+  const borderColor =
+    variant === "soft"
+      ? theme.borderSubtle
+      : variant === "danger"
+        ? theme.destructive
+        : "transparent";
+
   return (
-    <Pressable
+    <AppPressable
       onPress={onPress}
       disabled={isDisabled}
+      haptic="light"
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled: isDisabled }}
-      style={({ pressed }) => [
+      style={[
+        styles.base,
+        size === "sm" ? styles.sm : styles.md,
         {
-          minHeight: size === "sm" ? 44 : 48,
-          paddingHorizontal: size === "sm" ? 16 : 20,
-          paddingVertical: size === "sm" ? 10 : 12,
-          borderRadius: 12,
           backgroundColor: bgByVariant[variant],
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "center",
-          gap: 8,
-          opacity: isDisabled ? 0.5 : pressed ? 0.82 : 1,
+          borderWidth: variant === "soft" ? 1 : 0,
+          borderColor,
         },
         style,
       ]}
@@ -75,14 +85,45 @@ export function AppButton({
       )}
       <Text
         numberOfLines={1}
-        style={{
-          fontFamily: FONT_FAMILY.sansSemiBold,
-          fontSize: size === "sm" ? 13 : 15,
-          color: textByVariant[variant],
-        }}
+        maxFontSizeMultiplier={1.2}
+        style={[
+          styles.label,
+          size === "sm" ? styles.labelSm : styles.labelMd,
+          { color: textByVariant[variant] },
+        ]}
       >
         {label}
       </Text>
-    </Pressable>
+    </AppPressable>
   );
 }
+
+const styles = StyleSheet.create({
+  base: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 14,
+    gap: 8,
+  },
+  sm: {
+    minHeight: TOUCH_TARGET.min,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
+  md: {
+    minHeight: TOUCH_TARGET.comfortable,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+  },
+  label: {
+    fontFamily: FONT_FAMILY.sansSemiBold,
+    flexShrink: 1,
+  },
+  labelSm: {
+    fontSize: 13,
+  },
+  labelMd: {
+    fontSize: 15,
+  },
+});

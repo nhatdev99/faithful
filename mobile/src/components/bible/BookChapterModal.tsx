@@ -1,11 +1,13 @@
+import { FlashList } from "@shopify/flash-list";
 import { ArrowLeft, Check, ChevronRight, X } from "lucide-react-native";
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
-  FlatList,
   Modal,
   Pressable,
   ScrollView,
+  StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -16,6 +18,7 @@ import {
 import { FONT_FAMILY } from "../../constants/theme";
 import { getVerseCountInChapter } from "../../services/bible-service";
 import { BookMeta } from "../../types";
+import { AppPressable } from "../ui/AppPressable";
 import { useTheme } from "../ui/ThemeContext";
 
 interface BookChapterModalProps {
@@ -31,6 +34,19 @@ interface BookChapterModalProps {
 
 type Step = "book" | "chapter" | "verse";
 
+const GRID_COLUMNS = 5;
+const GRID_GAP = 10;
+const GRID_PADDING = 18;
+
+/**
+ * Tính chính xác cạnh ô vuông cho lưới 5 cột theo chiều rộng màn hình thực tế,
+ * đảm bảo không bao giờ bị rớt sang 4 cột lệch phải trên màn 375px.
+ */
+export function computeGridTileSize(screenWidth: number): number {
+  const usable = Math.max(240, screenWidth - GRID_PADDING * 2);
+  return Math.floor((usable - GRID_GAP * (GRID_COLUMNS - 1)) / GRID_COLUMNS);
+}
+
 export function BookChapterModal({
   visible,
   onClose,
@@ -42,6 +58,7 @@ export function BookChapterModal({
 }: BookChapterModalProps) {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
+  const { width: screenWidth } = useWindowDimensions();
 
   const currentMeta = getBookMeta(currentBookId);
   const [testament, setTestament] = useState<"old" | "new">(
@@ -52,6 +69,8 @@ export function BookChapterModal({
   const [pickedChapter, setPickedChapter] = useState<number>(currentChapter);
   const [verseCount, setVerseCount] = useState<number>(30);
 
+  const tileSize = useMemo(() => computeGridTileSize(screenWidth), [screenWidth]);
+
   const handleModalShow = () => {
     const meta = getBookMeta(currentBookId);
     setTestament(meta?.testament ?? "old");
@@ -60,7 +79,7 @@ export function BookChapterModal({
     setStep("book");
   };
 
-  const books = getBooksByTestament(testament);
+  const books = useMemo(() => getBooksByTestament(testament), [testament]);
   const pickedBook = getBookMeta(pickedBookId);
 
   const handlePickBook = (book: BookMeta) => {
@@ -109,114 +128,73 @@ export function BookChapterModal({
       onShow={handleModalShow}
       onRequestClose={onClose}
     >
-      <View
-        style={{
-          flex: 1,
-          backgroundColor: theme.scrim,
-          justifyContent: "flex-end",
-        }}
-      >
-        <Pressable style={{ flex: 1 }} onPress={onClose} />
+      <View style={[styles.backdrop, { backgroundColor: theme.scrim }]}>
+        <Pressable style={styles.dismissArea} onPress={onClose} />
         <View
-          style={{
-            height: "82%",
-            backgroundColor: theme.card,
-            borderTopLeftRadius: 24,
-            borderTopRightRadius: 24,
-            paddingBottom: insets.bottom + 12,
-            overflow: "hidden",
-          }}
+          style={[
+            styles.sheet,
+            {
+              backgroundColor: theme.card,
+              paddingBottom: insets.bottom + 12,
+            },
+          ]}
         >
           {/* Handle bar */}
-          <View style={{ alignItems: "center", paddingTop: 10, paddingBottom: 4 }}>
-            <View
-              style={{
-                width: 40,
-                height: 4,
-                borderRadius: 2,
-                backgroundColor: theme.border,
-              }}
-            />
+          <View style={styles.handleRow}>
+            <View style={[styles.handle, { backgroundColor: theme.border }]} />
           </View>
 
           {/* Header */}
           <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-              paddingHorizontal: 18,
-              paddingVertical: 12,
-              borderBottomWidth: 1,
-              borderBottomColor: theme.borderSubtle,
-            }}
+            style={[
+              styles.header,
+              { borderBottomColor: theme.borderSubtle },
+            ]}
           >
             {step !== "book" ? (
-              <Pressable
+              <AppPressable
                 onPress={handleBack}
                 hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                 accessibilityRole="button"
                 accessibilityLabel="Quay lại"
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 4,
-                  minWidth: 64,
-                }}
+                style={styles.backBtn}
               >
                 <ArrowLeft size={18} color={theme.primary} />
-                <Text
-                  style={{
-                    fontFamily: FONT_FAMILY.sansSemiBold,
-                    fontSize: 13,
-                    color: theme.primary,
-                  }}
-                >
+                <Text style={[styles.backLabel, { color: theme.primary }]}>
                   Trở lại
                 </Text>
-              </Pressable>
+              </AppPressable>
             ) : (
-              <View style={{ minWidth: 64 }} />
+              <View style={styles.sideSlot} />
             )}
 
             <Text
               numberOfLines={1}
-              style={{
-                fontFamily: FONT_FAMILY.serifBold,
-                fontSize: 18,
-                color: theme.primary,
-                flex: 1,
-                textAlign: "center",
-              }}
+              style={[styles.headerTitle, { color: theme.primary }]}
             >
               {headerTitle}
             </Text>
 
-            <Pressable
+            <AppPressable
               onPress={onClose}
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               accessibilityRole="button"
               accessibilityLabel="Đóng"
-              style={{
-                minWidth: 64,
-                alignItems: "flex-end",
-              }}
+              style={styles.closeBtn}
             >
               <X size={20} color={theme.textMuted} />
-            </Pressable>
+            </AppPressable>
           </View>
 
           {step === "book" ? (
             <>
               {/* Testament switcher */}
-              <View style={{ paddingHorizontal: 18, paddingTop: 14, paddingBottom: 8 }}>
+              <View style={styles.switcherWrap}>
                 <View
-                  style={{
-                    flexDirection: "row",
-                    backgroundColor: theme.surfaceContainer,
-                    borderRadius: 12,
-                    padding: 4,
-                  }}
+                  style={[
+                    styles.switcherTrack,
+                    { backgroundColor: theme.surfaceContainer },
+                  ]}
                 >
                   {(
                     [
@@ -226,98 +204,96 @@ export function BookChapterModal({
                   ).map((tab) => {
                     const active = testament === tab.id;
                     return (
-                      <Pressable
+                      <AppPressable
                         key={tab.id}
                         onPress={() => setTestament(tab.id)}
-                        style={{
-                          flex: 1,
-                          paddingVertical: 10,
-                          borderRadius: 9,
-                          alignItems: "center",
-                          backgroundColor: active ? theme.card : "transparent",
-                        }}
+                        haptic="selection"
+                        style={[
+                          styles.switcherBtn,
+                          {
+                            backgroundColor: active ? theme.card : "transparent",
+                          },
+                        ]}
                       >
                         <Text
-                          style={{
-                            fontFamily: active
-                              ? FONT_FAMILY.sansBold
-                              : FONT_FAMILY.sansMedium,
-                            fontSize: 14,
-                            color: active ? theme.primary : theme.textMuted,
-                          }}
+                          style={[
+                            styles.switcherText,
+                            {
+                              fontFamily: active
+                                ? FONT_FAMILY.sansBold
+                                : FONT_FAMILY.sansMedium,
+                              color: active ? theme.primary : theme.textMuted,
+                            },
+                          ]}
                         >
                           {tab.label}
                         </Text>
-                      </Pressable>
+                      </AppPressable>
                     );
                   })}
                 </View>
               </View>
 
-              <FlatList
-                data={books}
-                keyExtractor={(item) => item.bookId}
-                contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: 24 }}
-                renderItem={({ item }) => {
-                  const isCurrent = item.bookId === currentBookId;
-                  return (
-                    <Pressable
-                      onPress={() => handlePickBook(item)}
-                      style={({ pressed }) => ({
-                        flexDirection: "row",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        paddingVertical: 14,
-                        paddingHorizontal: 14,
-                        borderRadius: 12,
-                        marginVertical: 2,
-                        backgroundColor: isCurrent
-                          ? theme.secondarySoft
-                          : pressed
-                            ? theme.surfaceLow
-                            : "transparent",
-                      })}
-                    >
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-                        <Text
-                          style={{
-                            fontFamily: isCurrent
-                              ? FONT_FAMILY.sansBold
-                              : FONT_FAMILY.sansSemiBold,
-                            fontSize: 16,
-                            color: isCurrent ? theme.primary : theme.text,
-                          }}
-                        >
-                          {item.bookName}
-                        </Text>
-                        {isCurrent ? <Check size={16} color={theme.secondary} /> : null}
-                      </View>
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-                        <Text
-                          style={{
-                            fontFamily: FONT_FAMILY.sansMedium,
-                            fontSize: 13,
-                            color: theme.textSubtle,
-                          }}
-                        >
-                          {item.totalChapters} chương
-                        </Text>
-                        <ChevronRight size={16} color={theme.textSubtle} />
-                      </View>
-                    </Pressable>
-                  );
-                }}
-              />
+              <View style={styles.listContainer}>
+                <FlashList
+                  data={books}
+                  keyExtractor={(item) => item.bookId}
+                  extraData={currentBookId}
+                  contentContainerStyle={styles.listContent}
+                  renderItem={({ item }) => {
+                    const isCurrent = item.bookId === currentBookId;
+                    return (
+                      <AppPressable
+                        onPress={() => handlePickBook(item)}
+                        haptic="selection"
+                        style={[
+                          styles.bookRow,
+                          {
+                            backgroundColor: isCurrent
+                              ? theme.secondarySoft
+                              : "transparent",
+                            borderBottomColor: theme.borderSubtle,
+                          },
+                        ]}
+                      >
+                        <View style={styles.bookRowLeft}>
+                          <Text
+                            numberOfLines={1}
+                            style={[
+                              styles.bookName,
+                              {
+                                fontFamily: isCurrent
+                                  ? FONT_FAMILY.sansBold
+                                  : FONT_FAMILY.sansSemiBold,
+                                color: isCurrent ? theme.primary : theme.text,
+                              },
+                            ]}
+                          >
+                            {item.bookName}
+                          </Text>
+                          {isCurrent ? (
+                            <Check size={16} color={theme.secondary} />
+                          ) : null}
+                        </View>
+                        <View style={styles.bookRowRight}>
+                          <Text
+                            style={[
+                              styles.chapterCount,
+                              { color: theme.textSubtle },
+                            ]}
+                          >
+                            {item.totalChapters} chương
+                          </Text>
+                          <ChevronRight size={16} color={theme.textSubtle} />
+                        </View>
+                      </AppPressable>
+                    );
+                  }}
+                />
+              </View>
             </>
           ) : step === "chapter" ? (
-            <ScrollView
-              contentContainerStyle={{
-                padding: 18,
-                flexDirection: "row",
-                flexWrap: "wrap",
-                gap: 10,
-              }}
-            >
+            <ScrollView contentContainerStyle={styles.gridContent}>
               {Array.from(
                 { length: pickedBook?.totalChapters ?? 1 },
                 (_, idx) => idx + 1
@@ -325,80 +301,69 @@ export function BookChapterModal({
                 const isCurrent =
                   pickedBookId === currentBookId && ch === currentChapter;
                 return (
-                  <Pressable
+                  <AppPressable
                     key={ch}
-                    onPress={() => handlePickChapter(ch)}
-                    style={({ pressed }) => ({
-                      width: "18%",
-                      minWidth: 54,
-                      aspectRatio: 1,
-                      borderRadius: 12,
-                      alignItems: "center",
-                      justifyContent: "center",
-                      backgroundColor: isCurrent
-                        ? theme.secondary
-                        : pressed
-                          ? theme.surfaceHigh
+                    onPress={() => void handlePickChapter(ch)}
+                    haptic="selection"
+                    style={[
+                      styles.gridTile,
+                      {
+                        width: tileSize,
+                        height: tileSize,
+                        backgroundColor: isCurrent
+                          ? theme.secondary
                           : theme.surfaceContainer,
-                    })}
+                      },
+                    ]}
                   >
                     <Text
-                      style={{
-                        fontFamily: FONT_FAMILY.sansBold,
-                        fontSize: 16,
-                        color: isCurrent ? theme.onSecondary : theme.text,
-                      }}
+                      style={[
+                        styles.gridTileText,
+                        { color: isCurrent ? theme.onSecondary : theme.text },
+                      ]}
                     >
                       {ch}
                     </Text>
-                  </Pressable>
+                  </AppPressable>
                 );
               })}
             </ScrollView>
           ) : (
-            <ScrollView
-              contentContainerStyle={{
-                padding: 18,
-                flexDirection: "row",
-                flexWrap: "wrap",
-                gap: 10,
-              }}
-            >
-              {Array.from({ length: verseCount }, (_, idx) => idx + 1).map((v) => {
-                const isCurrent =
-                  pickedBookId === currentBookId &&
-                  pickedChapter === currentChapter &&
-                  v === currentVerse;
-                return (
-                  <Pressable
-                    key={v}
-                    onPress={() => handlePickVerse(v)}
-                    style={({ pressed }) => ({
-                      width: "18%",
-                      minWidth: 54,
-                      aspectRatio: 1,
-                      borderRadius: 12,
-                      alignItems: "center",
-                      justifyContent: "center",
-                      backgroundColor: isCurrent
-                        ? theme.secondary
-                        : pressed
-                          ? theme.surfaceHigh
-                          : theme.surfaceContainer,
-                    })}
-                  >
-                    <Text
-                      style={{
-                        fontFamily: FONT_FAMILY.sansBold,
-                        fontSize: 16,
-                        color: isCurrent ? theme.onSecondary : theme.text,
-                      }}
+            <ScrollView contentContainerStyle={styles.gridContent}>
+              {Array.from({ length: verseCount }, (_, idx) => idx + 1).map(
+                (v) => {
+                  const isCurrent =
+                    pickedBookId === currentBookId &&
+                    pickedChapter === currentChapter &&
+                    v === currentVerse;
+                  return (
+                    <AppPressable
+                      key={v}
+                      onPress={() => handlePickVerse(v)}
+                      haptic="selection"
+                      style={[
+                        styles.gridTile,
+                        {
+                          width: tileSize,
+                          height: tileSize,
+                          backgroundColor: isCurrent
+                            ? theme.secondary
+                            : theme.surfaceContainer,
+                        },
+                      ]}
                     >
-                      {v}
-                    </Text>
-                  </Pressable>
-                );
-              })}
+                      <Text
+                        style={[
+                          styles.gridTileText,
+                          { color: isCurrent ? theme.onSecondary : theme.text },
+                        ]}
+                      >
+                        {v}
+                      </Text>
+                    </AppPressable>
+                  );
+                }
+              )}
             </ScrollView>
           )}
         </View>
@@ -406,3 +371,132 @@ export function BookChapterModal({
     </Modal>
   );
 }
+
+const styles = StyleSheet.create({
+  backdrop: {
+    flex: 1,
+    justifyContent: "flex-end",
+  },
+  dismissArea: {
+    flex: 1,
+  },
+  sheet: {
+    height: "82%",
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    overflow: "hidden",
+  },
+  handleRow: {
+    alignItems: "center",
+    paddingTop: 10,
+    paddingBottom: 4,
+  },
+  handle: {
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+  },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 18,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+  },
+  sideSlot: {
+    minWidth: 64,
+  },
+  backBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    minWidth: 64,
+  },
+  backLabel: {
+    fontFamily: FONT_FAMILY.sansSemiBold,
+    fontSize: 13,
+  },
+  headerTitle: {
+    fontFamily: FONT_FAMILY.serifBold,
+    fontSize: 18,
+    flex: 1,
+    textAlign: "center",
+  },
+  closeBtn: {
+    minWidth: 64,
+    alignItems: "flex-end",
+    justifyContent: "center",
+  },
+  switcherWrap: {
+    paddingHorizontal: 18,
+    paddingTop: 14,
+    paddingBottom: 8,
+  },
+  switcherTrack: {
+    flexDirection: "row",
+    borderRadius: 12,
+    padding: 4,
+  },
+  switcherBtn: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 9,
+    alignItems: "center",
+  },
+  switcherText: {
+    fontSize: 14,
+  },
+  listContainer: {
+    flex: 1,
+  },
+  listContent: {
+    paddingHorizontal: 18,
+    paddingBottom: 24,
+  },
+  bookRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingVertical: 14,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    marginVertical: 2,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  bookRowLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    flex: 1,
+    paddingRight: 8,
+  },
+  bookName: {
+    fontSize: 16,
+    flexShrink: 1,
+  },
+  bookRowRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  chapterCount: {
+    fontFamily: FONT_FAMILY.sansMedium,
+    fontSize: 13,
+  },
+  gridContent: {
+    padding: GRID_PADDING,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: GRID_GAP,
+  },
+  gridTile: {
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  gridTileText: {
+    fontFamily: FONT_FAMILY.sansBold,
+    fontSize: 16,
+  },
+});

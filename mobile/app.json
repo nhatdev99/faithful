@@ -11,6 +11,7 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.faithful.trungtin",
       "infoPlist": {
+        "UIViewControllerBasedStatusBarAppearance": true,
         "NSPhotoLibraryUsageDescription": "Ứng dụng cần quyền truy cập thư viện ảnh để bạn chọn ảnh nền hoặc ảnh đại diện.",
         "NSPhotoLibraryAddUsageDescription": "Ứng dụng cần quyền lưu hình ảnh câu Kinh Thánh vào thư viện ảnh của bạn."
       }

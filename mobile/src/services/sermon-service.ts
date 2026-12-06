@@ -61,6 +61,7 @@ export async function getSermons(): Promise<Sermon[]> {
   const rows = await db.getAllAsync<SermonRow>(
     `SELECT id, title, description, content, verse_references_json, tags_json, created_at, updated_at
      FROM sermons
+     WHERE deleted_at IS NULL
      ORDER BY updated_at DESC`
   );
   return rows.map(mapSermon);
@@ -71,7 +72,7 @@ export async function getSermonById(id: string): Promise<Sermon | null> {
   const row = await db.getFirstAsync<SermonRow>(
     `SELECT id, title, description, content, verse_references_json, tags_json, created_at, updated_at
      FROM sermons
-     WHERE id = ?`,
+     WHERE id = ? AND deleted_at IS NULL`,
     id
   );
   return row ? mapSermon(row) : null;
@@ -91,8 +92,8 @@ export async function createSermon(input: {
   const tags = (input.tags ?? []).map((t) => t.trim()).filter(Boolean);
 
   await db.runAsync(
-    `INSERT INTO sermons (id, title, description, content, verse_references_json, tags_json, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO sermons (id, title, description, content, verse_references_json, tags_json, created_at, updated_at, deleted_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
     id,
     input.title.trim(),
     (input.description ?? "").trim(),
@@ -133,7 +134,7 @@ export async function updateSermon(
   await db.runAsync(
     `UPDATE sermons
      SET title = ?, description = ?, content = ?, verse_references_json = ?, tags_json = ?, updated_at = ?
-     WHERE id = ?`,
+     WHERE id = ? AND deleted_at IS NULL`,
     updates.title.trim(),
     (updates.description ?? "").trim(),
     updates.content.trim(),
@@ -148,5 +149,11 @@ export async function updateSermon(
 
 export async function deleteSermon(id: string): Promise<void> {
   const db = await getUserDb();
-  await db.runAsync("DELETE FROM sermons WHERE id = ?", id);
+  const nowIso = new Date().toISOString();
+  await db.runAsync(
+    "UPDATE sermons SET deleted_at = ?, updated_at = ? WHERE id = ?",
+    nowIso,
+    nowIso,
+    id
+  );
 }

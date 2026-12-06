@@ -12,8 +12,8 @@ import {
 } from "lucide-react-native";
 import React, { useMemo, useRef, useState } from "react";
 import {
-  Pressable,
   ScrollView,
+  StyleSheet,
   Text,
   useWindowDimensions,
   View,
@@ -21,12 +21,13 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { VerseShareCard } from "../components/share/VerseShareCard";
 import { AppButton } from "../components/ui/AppButton";
+import { AppPressable } from "../components/ui/AppPressable";
 import { ScreenHeader } from "../components/ui/ScreenHeader";
 import { useTheme } from "../components/ui/ThemeContext";
 import { useToast } from "../components/ui/ToastContext";
 import {
+  getShareTemplatesForSeason,
   SHARE_RATIO_OPTIONS,
-  SHARE_TEMPLATES,
 } from "../constants/share-templates";
 import { FONT_FAMILY } from "../constants/theme";
 import {
@@ -45,7 +46,7 @@ import {
 } from "../types";
 
 export default function ShareVerseScreen() {
-  const { theme } = useTheme();
+  const { theme, activeSeason } = useTheme();
   const { showToast } = useToast();
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -53,7 +54,15 @@ export default function ShareVerseScreen() {
 
   const shareDraft = useBibleReaderStore((s) => s.shareDraft);
 
-  const [templateId, setTemplateId] = useState<ShareTemplateId>("ivory");
+  const templates = useMemo(
+    () => getShareTemplatesForSeason(activeSeason),
+    [activeSeason]
+  );
+
+  // Nếu đang trong kỳ lễ Tin Lành, ưu tiên chọn mẫu mùa lễ ở vị trí đầu tiên
+  const [templateId, setTemplateId] = useState<ShareTemplateId>(
+    activeSeason !== "default" ? "seasonal" : "ivory"
+  );
   const [customPhotoUri, setCustomPhotoUri] = useState<string | null>(null);
   const [ratio, setRatio] = useState<ShareRatio>("1:1");
   const [fontScale, setFontScale] = useState<ShareFontScale>("medium");
@@ -71,35 +80,25 @@ export default function ShareVerseScreen() {
     [ratio]
   );
 
-  // Giữ khung xem trước vừa vặn gọn gàng trên mọi cỡ màn hình (kể cả tỷ lệ cao 9:16)
+  // Giữ khung xem trước vừa gọn trên mọi iPhone (kể cả tỷ lệ cao 9:16 không bị tràn/cắt đầu)
   const previewCardWidth = useMemo(() => {
-    const maxWidth = Math.min(screenWidth - 40, 360);
-    const maxHeight = Math.min(screenHeight * 0.44, 380);
+    const maxWidth = Math.min(screenWidth - 56, 336);
+    const maxHeight = Math.min(screenHeight * 0.38, 326);
     const widthFromHeight = Math.floor(maxHeight * ratioMeta.aspectRatio);
-    return Math.max(200, Math.min(maxWidth, widthFromHeight));
+    return Math.max(176, Math.min(maxWidth, widthFromHeight));
   }, [screenWidth, screenHeight, ratioMeta.aspectRatio]);
 
   if (!shareDraft || shareDraft.verses.length === 0) {
     return (
-      <View style={{ flex: 1, backgroundColor: theme.background }}>
-        <ScreenHeader title="Chia sẻ hình ảnh" onBack={() => router.back()} />
-        <View
-          style={{
-            flex: 1,
-            alignItems: "center",
-            justifyContent: "center",
-            padding: 24,
-            gap: 14,
-          }}
-        >
-          <Text
-            style={{
-              fontFamily: FONT_FAMILY.sansMedium,
-              fontSize: 15,
-              color: theme.textMuted,
-              textAlign: "center",
-            }}
-          >
+      <View style={[styles.screen, { backgroundColor: theme.background }]}>
+        <ScreenHeader
+          title="Chia sẻ hình ảnh"
+          presentation="modal"
+          showDivider
+          onBack={() => router.back()}
+        />
+        <View style={styles.emptyWrap}>
+          <Text style={[styles.emptyText, { color: theme.textMuted }]}>
             Chưa có câu Kinh Thánh được chọn để tạo ảnh.
           </Text>
           <AppButton label="Quay lại" onPress={() => router.back()} size="sm" />
@@ -157,9 +156,11 @@ export default function ShareVerseScreen() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.background }}>
+    <View style={[styles.screen, { backgroundColor: theme.background }]}>
       <ScreenHeader
         title="Chia sẻ hình ảnh"
+        presentation="modal"
+        showDivider
         onBack={() => router.back()}
         helpVariant="question"
         helpTitle="Tùy chỉnh hình ảnh"
@@ -172,7 +173,7 @@ export default function ShareVerseScreen() {
           {
             label: "Mẫu nền",
             description:
-              "Chọn 1 trong 5 màu nền có sẵn hoặc chọn ảnh trực tiếp từ thư viện điện thoại.",
+              "Chọn màu nền có sẵn (gồm mẫu riêng theo mùa lễ Tin Lành đang diễn ra) hoặc chọn ảnh trực tiếp từ thư viện điện thoại.",
           },
           {
             label: "Khung ảnh",
@@ -189,35 +190,24 @@ export default function ShareVerseScreen() {
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{
-          paddingHorizontal: 20,
-          paddingBottom: 24,
-          gap: 18,
-        }}
+        contentContainerStyle={styles.scrollContent}
       >
         {/* Live Preview Stage */}
         <View
-          style={{
-            alignItems: "center",
-            justifyContent: "center",
-            paddingVertical: 14,
-            backgroundColor: theme.surfaceLow,
-            borderRadius: 20,
-          }}
+          style={[
+            styles.previewStage,
+            {
+              backgroundColor: theme.surfaceLow,
+              borderColor: theme.borderSubtle,
+            },
+          ]}
         >
-          <View
-            style={{
-              shadowColor: "#1b1d0e",
-              shadowOpacity: 0.16,
-              shadowRadius: 20,
-              shadowOffset: { width: 0, height: 10 },
-              elevation: 8,
-            }}
-          >
+          <View style={styles.cardShadow}>
             <VerseShareCard
               ref={cardRef}
               payload={shareDraft}
               templateId={templateId}
+              seasonId={activeSeason}
               customPhotoUri={customPhotoUri}
               ratio={ratio}
               fontScale={fontScale}
@@ -230,36 +220,31 @@ export default function ShareVerseScreen() {
           </View>
         </View>
 
-        {/* Controls Panel (clean, compact, zero explanatory clutter) */}
+        {/* Controls Panel */}
         <View
-          style={{
-            backgroundColor: theme.card,
-            borderRadius: 20,
-            padding: 16,
-            gap: 16,
-          }}
+          style={[
+            styles.controlsCard,
+            {
+              backgroundColor: theme.card,
+              borderColor: theme.borderSubtle,
+            },
+          ]}
         >
           {/* 1. Templates */}
-          <View style={{ gap: 8 }}>
-            <Text
-              style={{
-                fontFamily: FONT_FAMILY.sansSemiBold,
-                fontSize: 13,
-                color: theme.textMuted,
-              }}
-            >
+          <View style={styles.sectionBlock}>
+            <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>
               Mẫu nền
             </Text>
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ gap: 10, paddingVertical: 2 }}
+              contentContainerStyle={styles.templateScroll}
             >
-              {SHARE_TEMPLATES.map((tpl) => {
+              {templates.map((tpl) => {
                 const active = templateId === tpl.id;
                 const isPhoto = tpl.id === "photo";
                 return (
-                  <Pressable
+                  <AppPressable
                     key={tpl.id}
                     onPress={() => {
                       if (isPhoto) {
@@ -268,21 +253,19 @@ export default function ShareVerseScreen() {
                         setTemplateId(tpl.id);
                       }
                     }}
+                    haptic="selection"
                     accessibilityRole="button"
                     accessibilityLabel={`Mẫu nền ${tpl.label}`}
-                    style={{ alignItems: "center", gap: 5 }}
+                    style={styles.templateItem}
                   >
                     <View
-                      style={{
-                        width: 46,
-                        height: 46,
-                        borderRadius: 14,
-                        backgroundColor: tpl.swatchColor,
-                        borderWidth: 2,
-                        borderColor: active ? theme.secondary : theme.border,
-                        alignItems: "center",
-                        justifyContent: "center",
-                      }}
+                      style={[
+                        styles.templateSwatch,
+                        {
+                          backgroundColor: tpl.swatchColor,
+                          borderColor: active ? theme.secondary : theme.border,
+                        },
+                      ]}
                     >
                       {isPhoto ? (
                         <ImagePlus size={18} color="#ffffff" />
@@ -291,83 +274,71 @@ export default function ShareVerseScreen() {
                       ) : null}
                     </View>
                     <Text
-                      style={{
-                        fontFamily: active
-                          ? FONT_FAMILY.sansBold
-                          : FONT_FAMILY.sansMedium,
-                        fontSize: 11,
-                        color: active ? theme.primary : theme.textSubtle,
-                      }}
+                      numberOfLines={1}
+                      style={[
+                        styles.templateLabel,
+                        {
+                          fontFamily: active
+                            ? FONT_FAMILY.sansBold
+                            : FONT_FAMILY.sansMedium,
+                          color: active ? theme.primary : theme.textSubtle,
+                        },
+                      ]}
                     >
                       {tpl.label}
                     </Text>
-                  </Pressable>
+                  </AppPressable>
                 );
               })}
             </ScrollView>
           </View>
 
           {/* 2. Aspect Ratio */}
-          <View style={{ gap: 8 }}>
-            <Text
-              style={{
-                fontFamily: FONT_FAMILY.sansSemiBold,
-                fontSize: 13,
-                color: theme.textMuted,
-              }}
-            >
+          <View style={styles.sectionBlock}>
+            <Text style={[styles.sectionLabel, { color: theme.textMuted }]}>
               Khung ảnh
             </Text>
-            <View style={{ flexDirection: "row", gap: 8 }}>
+            <View style={styles.rowGap8}>
               {SHARE_RATIO_OPTIONS.map((opt) => {
                 const active = ratio === opt.id;
                 return (
-                  <Pressable
+                  <AppPressable
                     key={opt.id}
                     onPress={() => setRatio(opt.id)}
-                    style={{
-                      flex: 1,
-                      paddingVertical: 10,
-                      borderRadius: 10,
-                      backgroundColor: active
-                        ? theme.primary
-                        : theme.surfaceContainer,
-                      alignItems: "center",
-                    }}
+                    haptic="selection"
+                    style={[
+                      styles.ratioBtn,
+                      {
+                        backgroundColor: active
+                          ? theme.primary
+                          : theme.surfaceContainer,
+                      },
+                    ]}
                   >
                     <Text
                       numberOfLines={1}
-                      style={{
-                        fontFamily: FONT_FAMILY.sansSemiBold,
-                        fontSize: 12,
-                        color: active ? theme.onPrimary : theme.text,
-                      }}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.85}
+                      style={[
+                        styles.ratioLabel,
+                        { color: active ? theme.onPrimary : theme.text },
+                      ]}
                     >
                       {opt.label}
                     </Text>
-                  </Pressable>
+                  </AppPressable>
                 );
               })}
             </View>
           </View>
 
           {/* 3. Font Size & Alignment */}
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 10,
-            }}
-          >
+          <View style={styles.fontAlignRow}>
             <View
-              style={{
-                flex: 1,
-                flexDirection: "row",
-                backgroundColor: theme.surfaceContainer,
-                borderRadius: 10,
-                padding: 3,
-              }}
+              style={[
+                styles.segmentedTrack,
+                { backgroundColor: theme.surfaceContainer },
+              ]}
             >
               {(
                 [
@@ -378,41 +349,40 @@ export default function ShareVerseScreen() {
               ).map((s) => {
                 const active = fontScale === s.id;
                 return (
-                  <Pressable
+                  <AppPressable
                     key={s.id}
                     onPress={() => setFontScale(s.id)}
-                    style={{
-                      flex: 1,
-                      paddingVertical: 8,
-                      borderRadius: 8,
-                      backgroundColor: active ? theme.card : "transparent",
-                      alignItems: "center",
-                    }}
+                    haptic="selection"
+                    style={[
+                      styles.segmentBtn,
+                      {
+                        backgroundColor: active ? theme.card : "transparent",
+                      },
+                    ]}
                   >
                     <Text
-                      style={{
-                        fontFamily: active
-                          ? FONT_FAMILY.sansBold
-                          : FONT_FAMILY.sansMedium,
-                        fontSize: 12,
-                        color: active ? theme.primary : theme.textMuted,
-                      }}
+                      style={[
+                        styles.segmentText,
+                        {
+                          fontFamily: active
+                            ? FONT_FAMILY.sansBold
+                            : FONT_FAMILY.sansMedium,
+                          color: active ? theme.primary : theme.textMuted,
+                        },
+                      ]}
                     >
                       {s.label}
                     </Text>
-                  </Pressable>
+                  </AppPressable>
                 );
               })}
             </View>
 
             <View
-              style={{
-                flexDirection: "row",
-                backgroundColor: theme.surfaceContainer,
-                borderRadius: 10,
-                padding: 3,
-                gap: 2,
-              }}
+              style={[
+                styles.alignTrack,
+                { backgroundColor: theme.surfaceContainer },
+              ]}
             >
               {(
                 [
@@ -423,78 +393,63 @@ export default function ShareVerseScreen() {
                 const Icon = a.icon;
                 const active = textAlign === a.id;
                 return (
-                  <Pressable
+                  <AppPressable
                     key={a.id}
                     onPress={() => setTextAlign(a.id)}
+                    haptic="selection"
                     accessibilityRole="button"
                     accessibilityLabel={a.label}
-                    style={{
-                      width: 38,
-                      height: 34,
-                      borderRadius: 8,
-                      backgroundColor: active ? theme.card : "transparent",
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
+                    style={[
+                      styles.alignBtn,
+                      {
+                        backgroundColor: active ? theme.card : "transparent",
+                      },
+                    ]}
                   >
                     <Icon
                       size={16}
                       color={active ? theme.primary : theme.textMuted}
                     />
-                  </Pressable>
+                  </AppPressable>
                 );
               })}
             </View>
           </View>
 
           {/* 4. Timestamp Format & Brand Toggle */}
-          <View style={{ flexDirection: "row", gap: 8 }}>
-            <Pressable
+          <View style={styles.rowGap8}>
+            <AppPressable
               onPress={() =>
                 setDateFormat((prev) =>
                   prev === "compact" ? "full" : "compact"
                 )
               }
-              style={{
-                flex: 1,
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: 6,
-                paddingVertical: 10,
-                paddingHorizontal: 10,
-                borderRadius: 10,
-                backgroundColor: theme.surfaceContainer,
-              }}
+              haptic="selection"
+              style={[
+                styles.toggleChip,
+                { backgroundColor: theme.surfaceContainer },
+              ]}
             >
               <CalendarClock size={15} color={theme.secondary} />
               <Text
                 numberOfLines={1}
-                style={{
-                  fontFamily: FONT_FAMILY.sansSemiBold,
-                  fontSize: 12,
-                  color: theme.primary,
-                }}
+                style={[styles.toggleLabel, { color: theme.primary }]}
               >
                 {dateFormat === "compact" ? "Ngày gọn" : "Có thứ"}
               </Text>
-            </Pressable>
+            </AppPressable>
 
-            <Pressable
+            <AppPressable
               onPress={() => setShowBrand((prev) => !prev)}
-              style={{
-                flex: 1,
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: 6,
-                paddingVertical: 10,
-                paddingHorizontal: 10,
-                borderRadius: 10,
-                backgroundColor: showBrand
-                  ? theme.secondarySoft
-                  : theme.surfaceContainer,
-              }}
+              haptic="selection"
+              style={[
+                styles.toggleChip,
+                {
+                  backgroundColor: showBrand
+                    ? theme.secondarySoft
+                    : theme.surfaceContainer,
+                },
+              ]}
             >
               <Tag
                 size={15}
@@ -502,31 +457,28 @@ export default function ShareVerseScreen() {
               />
               <Text
                 numberOfLines={1}
-                style={{
-                  fontFamily: FONT_FAMILY.sansSemiBold,
-                  fontSize: 12,
-                  color: showBrand ? theme.primary : theme.textMuted,
-                }}
+                style={[
+                  styles.toggleLabel,
+                  { color: showBrand ? theme.primary : theme.textMuted },
+                ]}
               >
                 Nhãn Trung Tín
               </Text>
-            </Pressable>
+            </AppPressable>
           </View>
         </View>
       </ScrollView>
 
       {/* Bottom Action Bar */}
       <View
-        style={{
-          paddingHorizontal: 20,
-          paddingTop: 12,
-          paddingBottom: Math.max(insets.bottom, 16),
-          backgroundColor: theme.card,
-          borderTopWidth: 1,
-          borderTopColor: theme.borderSubtle,
-          flexDirection: "row",
-          gap: 12,
-        }}
+        style={[
+          styles.bottomBar,
+          {
+            paddingBottom: Math.max(insets.bottom, 16),
+            backgroundColor: theme.card,
+            borderTopColor: theme.borderSubtle,
+          },
+        ]}
       >
         <AppButton
           label="Lưu ảnh"
@@ -535,7 +487,7 @@ export default function ShareVerseScreen() {
           loading={busyAction === "save"}
           disabled={busyAction !== null}
           onPress={() => void handleExport("save")}
-          style={{ flex: 1 }}
+          style={styles.saveBtn}
         />
         <AppButton
           label="Chia sẻ ngay"
@@ -544,9 +496,159 @@ export default function ShareVerseScreen() {
           loading={busyAction === "share"}
           disabled={busyAction !== null}
           onPress={() => void handleExport("share")}
-          style={{ flex: 1.3 }}
+          style={styles.shareBtn}
         />
       </View>
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+  },
+  emptyWrap: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 24,
+    gap: 14,
+  },
+  emptyText: {
+    fontFamily: FONT_FAMILY.sansMedium,
+    fontSize: 15,
+    textAlign: "center",
+  },
+  scrollContent: {
+    paddingHorizontal: 20,
+    paddingTop: 14,
+    paddingBottom: 24,
+    gap: 16,
+  },
+  previewStage: {
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 14,
+    paddingHorizontal: 12,
+    borderRadius: 20,
+    borderWidth: 1,
+  },
+  cardShadow: {
+    shadowColor: "#1b1d0e",
+    shadowOpacity: 0.16,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 8,
+  },
+  controlsCard: {
+    borderRadius: 20,
+    borderWidth: 1,
+    padding: 16,
+    gap: 16,
+  },
+  sectionBlock: {
+    gap: 8,
+  },
+  sectionLabel: {
+    fontFamily: FONT_FAMILY.sansSemiBold,
+    fontSize: 13,
+  },
+  templateScroll: {
+    gap: 10,
+    paddingVertical: 2,
+  },
+  templateItem: {
+    alignItems: "center",
+    gap: 5,
+    width: 70,
+  },
+  templateSwatch: {
+    width: 46,
+    height: 46,
+    borderRadius: 14,
+    borderWidth: 2,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  templateLabel: {
+    fontSize: 11,
+    textAlign: "center",
+  },
+  rowGap8: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  ratioBtn: {
+    flex: 1,
+    paddingVertical: 10,
+    paddingHorizontal: 6,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  ratioLabel: {
+    fontFamily: FONT_FAMILY.sansSemiBold,
+    fontSize: 12,
+  },
+  fontAlignRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+  },
+  segmentedTrack: {
+    flex: 1,
+    flexDirection: "row",
+    borderRadius: 10,
+    padding: 3,
+  },
+  segmentBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: 8,
+    alignItems: "center",
+  },
+  segmentText: {
+    fontSize: 12,
+  },
+  alignTrack: {
+    flexDirection: "row",
+    borderRadius: 10,
+    padding: 3,
+    gap: 2,
+  },
+  alignBtn: {
+    width: 38,
+    height: 34,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  toggleChip: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 10,
+    paddingHorizontal: 10,
+    borderRadius: 10,
+  },
+  toggleLabel: {
+    fontFamily: FONT_FAMILY.sansSemiBold,
+    fontSize: 12,
+  },
+  bottomBar: {
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    flexDirection: "row",
+    gap: 12,
+  },
+  saveBtn: {
+    flex: 1,
+  },
+  shareBtn: {
+    flex: 1.3,
+  },
+});

@@ -1,7 +1,9 @@
 import { HelpCircle, Info, X } from "lucide-react-native";
 import React, { useState } from "react";
-import { Modal, Pressable, ScrollView, Text, View } from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { FONT_FAMILY } from "../../constants/theme";
+import { AppButton } from "./AppButton";
+import { AppPressable } from "./AppPressable";
 import { useTheme } from "./ThemeContext";
 
 export interface HelpItem {
@@ -35,23 +37,15 @@ export function HelpIconButton({
 
   return (
     <>
-      <Pressable
+      <AppPressable
         onPress={() => setOpen(true)}
-        hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
         accessibilityRole="button"
         accessibilityLabel={accessibilityLabel ?? `Hướng dẫn ${title}`}
-        style={({ pressed }) => ({
-          width: 32,
-          height: 32,
-          borderRadius: 16,
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: pressed ? theme.surfaceHigh : "transparent",
-          opacity: pressed ? 0.8 : 1,
-        })}
+        style={styles.trigger}
       >
         <Icon size={size} color={theme.textSubtle} strokeWidth={1.9} />
-      </Pressable>
+      </AppPressable>
 
       <Modal
         visible={open}
@@ -61,106 +55,53 @@ export function HelpIconButton({
       >
         <Pressable
           onPress={() => setOpen(false)}
-          style={{
-            flex: 1,
-            backgroundColor: theme.scrim,
-            justifyContent: "center",
-            alignItems: "center",
-            padding: 24,
-          }}
+          style={[styles.backdrop, { backgroundColor: theme.scrim }]}
         >
           <Pressable
             onPress={(e) => e.stopPropagation()}
-            style={{
-              width: "100%",
-              maxWidth: 400,
-              backgroundColor: theme.card,
-              borderRadius: 20,
-              padding: 22,
-              shadowColor: "#1b1d0e",
-              shadowOpacity: 0.16,
-              shadowRadius: 24,
-              shadowOffset: { width: 0, height: 10 },
-              elevation: 10,
-            }}
+            style={[
+              styles.card,
+              {
+                backgroundColor: theme.card,
+                borderColor: theme.borderSubtle,
+              },
+            ]}
           >
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "space-between",
-                marginBottom: 14,
-              }}
-            >
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flex: 1 }}>
+            <View style={styles.header}>
+              <View style={styles.headerTitleRow}>
                 <Icon size={20} color={theme.secondary} strokeWidth={2} />
-                <Text
-                  style={{
-                    fontFamily: FONT_FAMILY.serifBold,
-                    fontSize: 18,
-                    color: theme.primary,
-                    flexShrink: 1,
-                  }}
-                >
+                <Text style={[styles.headerTitle, { color: theme.primary }]}>
                   {title}
                 </Text>
               </View>
-              <Pressable
+              <AppPressable
                 onPress={() => setOpen(false)}
                 hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                 accessibilityRole="button"
                 accessibilityLabel="Đóng hướng dẫn"
-                style={({ pressed }) => ({
-                  width: 32,
-                  height: 32,
-                  borderRadius: 16,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  backgroundColor: pressed ? theme.surfaceContainer : "transparent",
-                })}
+                style={styles.closeBtn}
               >
                 <X size={18} color={theme.textMuted} />
-              </Pressable>
+              </AppPressable>
             </View>
 
             <ScrollView
-              style={{ maxHeight: 340 }}
+              style={styles.scroll}
               showsVerticalScrollIndicator={false}
             >
-              <View style={{ gap: 12 }}>
+              <View style={styles.itemsList}>
                 {items.map((item, idx) => (
-                  <View
-                    key={idx}
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "flex-start",
-                      gap: 10,
-                    }}
-                  >
+                  <View key={idx} style={styles.itemRow}>
                     <View
-                      style={{
-                        width: 6,
-                        height: 6,
-                        borderRadius: 3,
-                        backgroundColor: theme.secondary,
-                        marginTop: 8,
-                      }}
+                      style={[
+                        styles.bullet,
+                        { backgroundColor: theme.secondary },
+                      ]}
                     />
-                    <Text
-                      style={{
-                        flex: 1,
-                        fontFamily: FONT_FAMILY.sansRegular,
-                        fontSize: 14,
-                        lineHeight: 22,
-                        color: theme.textMuted,
-                      }}
-                    >
+                    <Text style={[styles.itemText, { color: theme.textMuted }]}>
                       {item.label ? (
                         <Text
-                          style={{
-                            fontFamily: FONT_FAMILY.sansBold,
-                            color: theme.text,
-                          }}
+                          style={[styles.itemLabel, { color: theme.text }]}
                         >
                           {item.label}:{" "}
                         </Text>
@@ -172,31 +113,96 @@ export function HelpIconButton({
               </View>
             </ScrollView>
 
-            <Pressable
+            <AppButton
+              label="Đã hiểu"
               onPress={() => setOpen(false)}
-              accessibilityRole="button"
-              style={({ pressed }) => ({
-                marginTop: 20,
-                backgroundColor: theme.primary,
-                borderRadius: 12,
-                paddingVertical: 12,
-                alignItems: "center",
-                opacity: pressed ? 0.85 : 1,
-              })}
-            >
-              <Text
-                style={{
-                  fontFamily: FONT_FAMILY.sansSemiBold,
-                  fontSize: 14,
-                  color: theme.onPrimary,
-                }}
-              >
-                Đã hiểu
-              </Text>
-            </Pressable>
+              size="md"
+              style={styles.confirmBtn}
+            />
           </Pressable>
         </Pressable>
       </Modal>
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  trigger: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  backdrop: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 24,
+  },
+  card: {
+    width: "100%",
+    maxWidth: 400,
+    borderRadius: 20,
+    padding: 22,
+    borderWidth: 1,
+    shadowColor: "#1b1d0e",
+    shadowOpacity: 0.16,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 10,
+  },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 14,
+  },
+  headerTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    flex: 1,
+  },
+  headerTitle: {
+    fontFamily: FONT_FAMILY.serifBold,
+    fontSize: 18,
+    flexShrink: 1,
+  },
+  closeBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  scroll: {
+    maxHeight: 340,
+  },
+  itemsList: {
+    gap: 12,
+  },
+  itemRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 10,
+  },
+  bullet: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    marginTop: 8,
+  },
+  itemText: {
+    flex: 1,
+    fontFamily: FONT_FAMILY.sansRegular,
+    fontSize: 14,
+    lineHeight: 22,
+  },
+  itemLabel: {
+    fontFamily: FONT_FAMILY.sansBold,
+  },
+  confirmBtn: {
+    marginTop: 20,
+  },
+});

@@ -1,3 +1,4 @@
+import { FlashList } from "@shopify/flash-list";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import {
   Bookmark,
@@ -14,13 +15,13 @@ import {
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Alert,
-  FlatList,
-  Pressable,
   ScrollView,
+  StyleSheet,
   Text,
   TextInput,
   View,
 } from "react-native";
+import { AppPressable } from "../../components/ui/AppPressable";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { FormattedText } from "../../components/ui/FormattedText";
 import { ScreenHeader } from "../../components/ui/ScreenHeader";
@@ -68,8 +69,11 @@ export default function StudyScreen() {
 
   const goTo = useBibleReaderStore((s) => s.goTo);
   const setShareDraft = useBibleReaderStore((s) => s.setShareDraft);
-  const bumpDataRevision = useBibleReaderStore((s) => s.bumpDataRevision);
-  const dataRevision = useBibleReaderStore((s) => s.dataRevision);
+  const bumpDomain = useBibleReaderStore((s) => s.bumpDomain);
+  const versesRev = useBibleReaderStore((s) => s.revisions.verses);
+  const notesRev = useBibleReaderStore((s) => s.revisions.notes);
+  const sermonsRev = useBibleReaderStore((s) => s.revisions.sermons);
+  const highlightsRev = useBibleReaderStore((s) => s.revisions.highlights);
 
   const activeTab: StudyTab =
     params.tab === "verses" ||
@@ -84,8 +88,11 @@ export default function StudyScreen() {
   };
 
   const [searchText, setSearchText] = useState("");
-  const [selectedCollection, setSelectedCollection] = useState<string>("Tất cả");
-  const [selectedColor, setSelectedColor] = useState<HighlightColorId | "all">("all");
+  const [selectedCollection, setSelectedCollection] =
+    useState<string>("Tất cả");
+  const [selectedColor, setSelectedColor] = useState<HighlightColorId | "all">(
+    "all"
+  );
 
   const [verses, setVerses] = useState<VerseCollection[]>([]);
   const [notes, setNotes] = useState<Note[]>([]);
@@ -122,7 +129,7 @@ export default function StudyScreen() {
     return () => {
       active = false;
     };
-  }, [focusTick, dataRevision]);
+  }, [focusTick, versesRev, notesRev, sermonsRev, highlightsRev]);
 
   const collectionNames = useMemo(() => {
     const names = Array.from(new Set(verses.map((v) => v.collectionName)));
@@ -136,7 +143,10 @@ export default function StudyScreen() {
 
   const filteredVerses = useMemo(() => {
     return verses.filter((v) => {
-      if (selectedCollection !== "Tất cả" && v.collectionName !== selectedCollection) {
+      if (
+        selectedCollection !== "Tất cả" &&
+        v.collectionName !== selectedCollection
+      ) {
         return false;
       }
       if (!normalizedQuery) return true;
@@ -204,7 +214,7 @@ export default function StudyScreen() {
 
   const handleTogglePin = async (id: string) => {
     const pinned = await toggleVersePin(id);
-    bumpDataRevision();
+    bumpDomain("verses");
     showToast(pinned ? "Đã ghim lên đầu" : "Đã bỏ ghim", "info");
   };
 
@@ -234,7 +244,7 @@ export default function StudyScreen() {
   const showAddButton = activeTab === "notes" || activeTab === "sermons";
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.background }}>
+    <View style={[styles.screen, { backgroundColor: theme.background }]}>
       <ScreenHeader
         title="Học Lời Chúa"
         helpTitle="Kho học tập cá nhân"
@@ -262,104 +272,84 @@ export default function StudyScreen() {
         ]}
         right={
           showAddButton ? (
-            <Pressable
+            <AppPressable
               onPress={handleCreatePrimary}
+              haptic="light"
               accessibilityRole="button"
               accessibilityLabel={
-                activeTab === "sermons" ? "Tạo bài giảng mới" : "Tạo ghi chú mới"
+                activeTab === "sermons"
+                  ? "Tạo bài giảng mới"
+                  : "Tạo ghi chú mới"
               }
-              style={({ pressed }) => ({
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: 6,
-                backgroundColor: theme.primary,
-                paddingHorizontal: 16,
-                paddingVertical: 10,
-                minHeight: 44,
-                borderRadius: 12,
-                opacity: pressed ? 0.85 : 1,
-              })}
+              style={[styles.addBtn, { backgroundColor: theme.primary }]}
             >
               <Plus size={16} color={theme.onPrimary} />
-              <Text
-                style={{
-                  fontFamily: FONT_FAMILY.sansSemiBold,
-                  fontSize: 13,
-                  color: theme.onPrimary,
-                }}
-              >
+              <Text style={[styles.addBtnText, { color: theme.onPrimary }]}>
                 Thêm
               </Text>
-            </Pressable>
+            </AppPressable>
           ) : null
         }
       />
 
       {/* 4 Segmented Tabs */}
-      <View style={{ paddingHorizontal: 20, paddingBottom: 12 }}>
+      <View style={styles.tabsWrap}>
         <View
-          style={{
-            flexDirection: "row",
-            backgroundColor: theme.surfaceContainer,
-            borderRadius: 14,
-            padding: 4,
-            gap: 4,
-          }}
+          style={[
+            styles.tabsTrack,
+            { backgroundColor: theme.surfaceContainer },
+          ]}
         >
           {STUDY_TABS.map((tab) => {
             const active = activeTab === tab.id;
             return (
-              <Pressable
+              <AppPressable
                 key={tab.id}
                 onPress={() => {
                   setActiveTab(tab.id);
                   setSearchText("");
                 }}
+                haptic="selection"
                 accessibilityRole="tab"
                 accessibilityState={{ selected: active }}
-                style={{
-                  flex: 1,
-                  minHeight: 40,
-                  paddingVertical: 10,
-                  paddingHorizontal: 6,
-                  borderRadius: 10,
-                  backgroundColor: active ? theme.card : "transparent",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
+                style={[
+                  styles.tabBtn,
+                  { backgroundColor: active ? theme.card : "transparent" },
+                ]}
               >
                 <Text
                   numberOfLines={1}
-                  maxFontSizeMultiplier={1.15}
-                  style={{
-                    fontFamily: active
-                      ? FONT_FAMILY.sansBold
-                      : FONT_FAMILY.sansMedium,
-                    fontSize: 12,
-                    color: active ? theme.primary : theme.textMuted,
-                  }}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.85}
+                  maxFontSizeMultiplier={1.1}
+                  style={[
+                    styles.tabLabel,
+                    {
+                      fontFamily: active
+                        ? FONT_FAMILY.sansBold
+                        : FONT_FAMILY.sansMedium,
+                      color: active ? theme.primary : theme.textMuted,
+                    },
+                  ]}
                 >
                   {tab.label}
                 </Text>
-              </Pressable>
+              </AppPressable>
             );
           })}
         </View>
       </View>
 
       {/* Search bar */}
-      <View style={{ paddingHorizontal: 20, paddingBottom: 10 }}>
+      <View style={styles.searchWrap}>
         <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            backgroundColor: theme.card,
-            borderRadius: 12,
-            paddingHorizontal: 12,
-            minHeight: 44,
-            gap: 8,
-          }}
+          style={[
+            styles.searchBox,
+            {
+              backgroundColor: theme.card,
+              borderColor: theme.borderSubtle,
+            },
+          ]}
         >
           <Search size={17} color={theme.textSubtle} />
           <TextInput
@@ -367,58 +357,54 @@ export default function StudyScreen() {
             onChangeText={setSearchText}
             placeholder="Tìm trong mục này..."
             placeholderTextColor={theme.textSubtle}
-            style={{
-              flex: 1,
-              fontFamily: FONT_FAMILY.sansRegular,
-              fontSize: 14,
-              color: theme.text,
-              paddingVertical: 8,
-            }}
+            style={[styles.searchInput, { color: theme.text }]}
           />
           {searchText.length > 0 ? (
-            <Pressable
+            <AppPressable
               onPress={() => setSearchText("")}
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               accessibilityRole="button"
               accessibilityLabel="Xóa từ khóa"
             >
               <X size={16} color={theme.textSubtle} />
-            </Pressable>
+            </AppPressable>
           ) : null}
         </View>
       </View>
 
       {/* Sub-filters */}
       {activeTab === "verses" && collectionNames.length > 2 ? (
-        <View style={{ paddingBottom: 10 }}>
+        <View style={styles.filterWrap}>
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ paddingHorizontal: 20, gap: 8 }}
+            contentContainerStyle={styles.filterScroll}
           >
             {collectionNames.map((name) => {
               const active = selectedCollection === name;
               return (
-                <Pressable
+                <AppPressable
                   key={name}
                   onPress={() => setSelectedCollection(name)}
-                  style={{
-                    paddingHorizontal: 14,
-                    paddingVertical: 7,
-                    borderRadius: 999,
-                    backgroundColor: active ? theme.primary : theme.surfaceLow,
-                  }}
+                  haptic="selection"
+                  style={[
+                    styles.filterChip,
+                    {
+                      backgroundColor: active
+                        ? theme.primary
+                        : theme.surfaceLow,
+                    },
+                  ]}
                 >
                   <Text
-                    style={{
-                      fontFamily: FONT_FAMILY.sansSemiBold,
-                      fontSize: 12,
-                      color: active ? theme.onPrimary : theme.textMuted,
-                    }}
+                    style={[
+                      styles.filterChipText,
+                      { color: active ? theme.onPrimary : theme.textMuted },
+                    ]}
                   >
                     {name}
                   </Text>
-                </Pressable>
+                </AppPressable>
               );
             })}
           </ScrollView>
@@ -426,492 +412,617 @@ export default function StudyScreen() {
       ) : null}
 
       {activeTab === "highlights" ? (
-        <View style={{ paddingBottom: 10 }}>
+        <View style={styles.filterWrap}>
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ paddingHorizontal: 20, gap: 8, alignItems: "center" }}
+            contentContainerStyle={styles.filterScroll}
           >
-            <Pressable
+            <AppPressable
               onPress={() => setSelectedColor("all")}
-              style={{
-                paddingHorizontal: 14,
-                paddingVertical: 7,
-                borderRadius: 999,
-                backgroundColor:
-                  selectedColor === "all" ? theme.primary : theme.surfaceLow,
-              }}
+              haptic="selection"
+              style={[
+                styles.filterChip,
+                {
+                  backgroundColor:
+                    selectedColor === "all" ? theme.primary : theme.surfaceLow,
+                },
+              ]}
             >
               <Text
-                style={{
-                  fontFamily: FONT_FAMILY.sansSemiBold,
-                  fontSize: 12,
-                  color:
-                    selectedColor === "all" ? theme.onPrimary : theme.textMuted,
-                }}
+                style={[
+                  styles.filterChipText,
+                  {
+                    color:
+                      selectedColor === "all"
+                        ? theme.onPrimary
+                        : theme.textMuted,
+                  },
+                ]}
               >
                 Tất cả
               </Text>
-            </Pressable>
+            </AppPressable>
             {HIGHLIGHT_COLOR_LIST.map((cid) => {
               const active = selectedColor === cid;
               return (
-                <Pressable
+                <AppPressable
                   key={cid}
                   onPress={() => setSelectedColor(cid)}
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: 6,
-                    paddingHorizontal: 12,
-                    paddingVertical: 7,
-                    borderRadius: 999,
-                    backgroundColor: active ? theme.primary : theme.surfaceLow,
-                  }}
+                  haptic="selection"
+                  style={[
+                    styles.colorFilterChip,
+                    {
+                      backgroundColor: active
+                        ? theme.primary
+                        : theme.surfaceLow,
+                    },
+                  ]}
                 >
                   <View
-                    style={{
-                      width: 10,
-                      height: 10,
-                      borderRadius: 5,
-                      backgroundColor: theme.highlights[cid].swatch,
-                    }}
+                    style={[
+                      styles.colorDot,
+                      { backgroundColor: theme.highlights[cid].swatch },
+                    ]}
                   />
                   <Text
-                    style={{
-                      fontFamily: FONT_FAMILY.sansSemiBold,
-                      fontSize: 12,
-                      color: active ? theme.onPrimary : theme.textMuted,
-                    }}
+                    style={[
+                      styles.filterChipText,
+                      { color: active ? theme.onPrimary : theme.textMuted },
+                    ]}
                   >
                     {theme.highlights[cid].label}
                   </Text>
-                </Pressable>
+                </AppPressable>
               );
             })}
           </ScrollView>
         </View>
       ) : null}
 
-      {/* Content Lists */}
-      {activeTab === "verses" ? (
-        <FlatList
-          data={filteredVerses}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 32, gap: 12 }}
-          ListEmptyComponent={
-            <EmptyState
-              icon={<Bookmark size={24} color={theme.secondary} />}
-              title="Chưa có câu gốc nào được lưu."
-              actionLabel="Đọc Kinh Thánh"
-              onAction={() => router.navigate("/(tabs)/bible")}
-            />
-          }
-          renderItem={({ item }) => (
-            <Pressable
-              onPress={() =>
-                void handleOpenInBible(item.bookId, item.chapter, item.verse)
-              }
-              style={{
-                backgroundColor: theme.card,
-                borderRadius: 16,
-                padding: 18,
-                borderLeftWidth: 3,
-                borderLeftColor: item.pinned ? theme.secondary : theme.border,
-                gap: 12,
-              }}
-            >
-              <Text
-                style={{
-                  fontFamily: FONT_FAMILY.serifItalic,
-                  fontSize: 17,
-                  lineHeight: 27,
-                  color: theme.primary,
-                }}
+      {/* Content Lists (FlashList v2 — 120fps) */}
+      <View style={styles.listFlex}>
+        {activeTab === "verses" ? (
+          <FlashList
+            data={filteredVerses}
+            keyExtractor={(item) => item.id}
+            extraData={theme}
+            contentContainerStyle={styles.listContent}
+            ItemSeparatorComponent={() => <View style={styles.separator} />}
+            ListEmptyComponent={
+              <EmptyState
+                icon={<Bookmark size={24} color={theme.secondary} />}
+                title="Chưa có câu gốc nào được lưu."
+                actionLabel="Đọc Kinh Thánh"
+                onAction={() => router.navigate("/(tabs)/bible")}
+              />
+            }
+            renderItem={({ item }) => (
+              <AppPressable
+                pressedScale={0.985}
+                onPress={() =>
+                  void handleOpenInBible(item.bookId, item.chapter, item.verse)
+                }
+                style={[
+                  styles.verseCard,
+                  {
+                    backgroundColor: theme.card,
+                    borderColor: theme.borderSubtle,
+                    borderLeftColor: item.pinned
+                      ? theme.secondary
+                      : theme.border,
+                  },
+                ]}
               >
-                “{item.text}”
-              </Text>
+                <Text style={[styles.verseQuote, { color: theme.primary }]}>
+                  “{item.text}”
+                </Text>
 
-              <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                }}
-              >
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                  <Text
-                    style={{
-                      fontFamily: FONT_FAMILY.sansBold,
-                      fontSize: 12,
-                      color: theme.secondary,
-                    }}
-                  >
-                    {formatBibleReference(item.bookId, item.chapter, item.verse)}
-                  </Text>
-                  <Text
-                    style={{
-                      fontFamily: FONT_FAMILY.sansMedium,
-                      fontSize: 11,
-                      color: theme.textSubtle,
-                    }}
-                  >
-                    • {item.collectionName}
-                  </Text>
-                </View>
-
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-                  <Pressable
-                    onPress={() => void handleTogglePin(item.id)}
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                    accessibilityRole="button"
-                    accessibilityLabel={item.pinned ? "Bỏ ghim" : "Ghim lên đầu"}
-                    style={{ padding: 6 }}
-                  >
-                    <Pin
-                      size={16}
-                      color={item.pinned ? theme.secondary : theme.textSubtle}
-                    />
-                  </Pressable>
-                  <Pressable
-                    onPress={() =>
-                      handleShareVerse(
+                <View style={styles.rowBetween}>
+                  <View style={styles.refInline}>
+                    <Text style={[styles.refBold, { color: theme.secondary }]}>
+                      {formatBibleReference(
                         item.bookId,
                         item.chapter,
-                        item.verse,
-                        item.text
-                      )
-                    }
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                    accessibilityRole="button"
-                    accessibilityLabel="Chia sẻ thành hình ảnh"
-                    style={{ padding: 6 }}
+                        item.verse
+                      )}
+                    </Text>
+                    <Text
+                      style={[styles.collectionTag, { color: theme.textSubtle }]}
+                    >
+                      • {item.collectionName}
+                    </Text>
+                  </View>
+
+                  <View style={styles.cardActions}>
+                    <AppPressable
+                      onPress={() => void handleTogglePin(item.id)}
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        item.pinned ? "Bỏ ghim" : "Ghim lên đầu"
+                      }
+                      style={styles.smallActionBtn}
+                    >
+                      <Pin
+                        size={16}
+                        color={item.pinned ? theme.secondary : theme.textSubtle}
+                      />
+                    </AppPressable>
+                    <AppPressable
+                      onPress={() =>
+                        handleShareVerse(
+                          item.bookId,
+                          item.chapter,
+                          item.verse,
+                          item.text
+                        )
+                      }
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      accessibilityRole="button"
+                      accessibilityLabel="Chia sẻ thành hình ảnh"
+                      style={styles.smallActionBtn}
+                    >
+                      <ImageIcon size={16} color={theme.primary} />
+                    </AppPressable>
+                    <AppPressable
+                      onPress={() =>
+                        confirmDelete("Xóa câu gốc này?", async () => {
+                          await deleteVerseCollection(item.id);
+                          bumpDomain("verses");
+                          showToast("Đã xóa câu gốc", "info");
+                        })
+                      }
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      accessibilityRole="button"
+                      accessibilityLabel="Xóa câu gốc"
+                      style={styles.smallActionBtn}
+                    >
+                      <Trash2 size={16} color={theme.destructive} />
+                    </AppPressable>
+                  </View>
+                </View>
+              </AppPressable>
+            )}
+          />
+        ) : activeTab === "notes" ? (
+          <FlashList
+            data={filteredNotes}
+            keyExtractor={(item) => item.id}
+            extraData={theme}
+            contentContainerStyle={styles.listContent}
+            ItemSeparatorComponent={() => <View style={styles.separator} />}
+            ListEmptyComponent={
+              <EmptyState
+                icon={<PenLine size={24} color={theme.secondary} />}
+                title="Bạn chưa có ghi chú nào."
+                actionLabel="Viết ghi chú"
+                onAction={() => router.push("/note-editor")}
+              />
+            }
+            renderItem={({ item }) => (
+              <AppPressable
+                pressedScale={0.985}
+                onPress={() =>
+                  router.push({
+                    pathname: "/note-editor",
+                    params: { id: item.id },
+                  })
+                }
+                style={[
+                  styles.itemCard,
+                  {
+                    backgroundColor: theme.card,
+                    borderColor: theme.borderSubtle,
+                  },
+                ]}
+              >
+                <View style={styles.rowBetweenGap}>
+                  <Text
+                    numberOfLines={1}
+                    style={[styles.cardHeading, { color: theme.primary }]}
                   >
-                    <ImageIcon size={16} color={theme.primary} />
-                  </Pressable>
-                  <Pressable
+                    {item.title ||
+                      formatBibleReference(
+                        item.bookId,
+                        item.chapter,
+                        item.verse
+                      )}
+                  </Text>
+
+                  <AppPressable
                     onPress={() =>
-                      confirmDelete("Xóa câu gốc này?", async () => {
-                        await deleteVerseCollection(item.id);
-                        bumpDataRevision();
-                        showToast("Đã xóa câu gốc", "info");
+                      confirmDelete("Xóa ghi chú này?", async () => {
+                        await deleteNote(item.id);
+                        bumpDomain("notes");
+                        showToast("Đã xóa ghi chú", "info");
                       })
                     }
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                     accessibilityRole="button"
-                    accessibilityLabel="Xóa câu gốc"
-                    style={{ padding: 6 }}
+                    accessibilityLabel="Xóa ghi chú"
+                    style={styles.trashBtn}
                   >
                     <Trash2 size={16} color={theme.destructive} />
-                  </Pressable>
+                  </AppPressable>
                 </View>
-              </View>
-            </Pressable>
-          )}
-        />
-      ) : activeTab === "notes" ? (
-        <FlatList
-          data={filteredNotes}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 32, gap: 12 }}
-          ListEmptyComponent={
-            <EmptyState
-              icon={<PenLine size={24} color={theme.secondary} />}
-              title="Bạn chưa có ghi chú nào."
-              actionLabel="Viết ghi chú"
-              onAction={() => router.push("/note-editor")}
-            />
-          }
-          renderItem={({ item }) => (
-            <Pressable
-              onPress={() =>
-                router.push({ pathname: "/note-editor", params: { id: item.id } })
-              }
-              style={{
-                backgroundColor: theme.card,
-                borderRadius: 16,
-                padding: 18,
-                gap: 8,
-              }}
-            >
-              <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: 8,
-                }}
-              >
-                <Text
-                  numberOfLines={1}
-                  style={{
-                    flex: 1,
-                    fontFamily: FONT_FAMILY.serifBold,
-                    fontSize: 17,
-                    color: theme.primary,
-                  }}
-                >
-                  {item.title ||
-                    formatBibleReference(item.bookId, item.chapter, item.verse)}
-                </Text>
 
-                <Pressable
-                  onPress={() =>
-                    confirmDelete("Xóa ghi chú này?", async () => {
-                      await deleteNote(item.id);
-                      bumpDataRevision();
-                      showToast("Đã xóa ghi chú", "info");
-                    })
-                  }
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  accessibilityRole="button"
-                  accessibilityLabel="Xóa ghi chú"
-                  style={{ padding: 4 }}
-                >
-                  <Trash2 size={16} color={theme.destructive} />
-                </Pressable>
-              </View>
+                <FormattedText content={item.content} maxLines={3} />
 
-              <FormattedText content={item.content} maxLines={3} />
-
-              <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  marginTop: 4,
-                }}
-              >
-                <Pressable
-                  onPress={() =>
-                    void handleOpenInBible(item.bookId, item.chapter, item.verse)
-                  }
-                  hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                >
-                  <Text
-                    style={{
-                      fontFamily: FONT_FAMILY.sansBold,
-                      fontSize: 12,
-                      color: theme.secondary,
-                    }}
-                  >
-                    {formatBibleReference(item.bookId, item.chapter, item.verse)}
-                  </Text>
-                </Pressable>
-                <Text
-                  style={{
-                    fontFamily: FONT_FAMILY.sansMedium,
-                    fontSize: 11,
-                    color: theme.textSubtle,
-                  }}
-                >
-                  {formatShortDateVi(item.updatedAt)}
-                </Text>
-              </View>
-            </Pressable>
-          )}
-        />
-      ) : activeTab === "sermons" ? (
-        <FlatList
-          data={filteredSermons}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 32, gap: 12 }}
-          ListEmptyComponent={
-            <EmptyState
-              icon={<ScrollText size={24} color={theme.secondary} />}
-              title="Bạn chưa có bài giảng nào."
-              actionLabel="Soạn bài giảng"
-              onAction={() => router.push("/sermon-editor")}
-            />
-          }
-          renderItem={({ item }) => (
-            <Pressable
-              onPress={() =>
-                router.push({ pathname: "/sermon-editor", params: { id: item.id } })
-              }
-              style={{
-                backgroundColor: theme.card,
-                borderRadius: 16,
-                padding: 18,
-                gap: 8,
-              }}
-            >
-              <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: 8,
-                }}
-              >
-                <Text
-                  numberOfLines={1}
-                  style={{
-                    flex: 1,
-                    fontFamily: FONT_FAMILY.serifBold,
-                    fontSize: 17,
-                    color: theme.primary,
-                  }}
-                >
-                  {item.title}
-                </Text>
-                <Pressable
-                  onPress={() =>
-                    confirmDelete("Xóa bài giảng này?", async () => {
-                      await deleteSermon(item.id);
-                      bumpDataRevision();
-                      showToast("Đã xóa bài giảng", "info");
-                    })
-                  }
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                  accessibilityRole="button"
-                  accessibilityLabel="Xóa bài giảng"
-                  style={{ padding: 4 }}
-                >
-                  <Trash2 size={16} color={theme.destructive} />
-                </Pressable>
-              </View>
-
-              {item.description ? (
-                <Text
-                  numberOfLines={2}
-                  style={{
-                    fontFamily: FONT_FAMILY.sansMedium,
-                    fontSize: 13,
-                    color: theme.textMuted,
-                    lineHeight: 20,
-                  }}
-                >
-                  {item.description}
-                </Text>
-              ) : (
-                <FormattedText content={item.content} maxLines={2} />
-              )}
-
-              <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  marginTop: 4,
-                  gap: 8,
-                }}
-              >
-                <Text
-                  style={{
-                    fontFamily: FONT_FAMILY.sansBold,
-                    fontSize: 12,
-                    color: theme.secondary,
-                  }}
-                >
-                  {item.verseReferences.length > 0
-                    ? `${item.verseReferences.length} câu Kinh Thánh`
-                    : "Bài giảng cá nhân"}
-                </Text>
-                <Text
-                  style={{
-                    fontFamily: FONT_FAMILY.sansMedium,
-                    fontSize: 11,
-                    color: theme.textSubtle,
-                  }}
-                >
-                  {formatShortDateVi(item.updatedAt)}
-                </Text>
-              </View>
-            </Pressable>
-          )}
-        />
-      ) : (
-        <FlatList
-          data={filteredHighlights}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 32, gap: 12 }}
-          ListEmptyComponent={
-            <EmptyState
-              icon={<Highlighter size={24} color={theme.secondary} />}
-              title="Chưa có câu nào được đánh dấu màu."
-              actionLabel="Đọc Kinh Thánh"
-              onAction={() => router.navigate("/(tabs)/bible")}
-            />
-          }
-          renderItem={({ item }) => (
-            <Pressable
-              onPress={() =>
-                void handleOpenInBible(item.bookId, item.chapter, item.verse)
-              }
-              style={{
-                backgroundColor: theme.card,
-                borderRadius: 16,
-                padding: 18,
-                borderLeftWidth: 4,
-                borderLeftColor: theme.highlights[item.color].swatch,
-                gap: 10,
-              }}
-            >
-              <Text
-                style={{
-                  fontFamily: FONT_FAMILY.sansRegular,
-                  fontSize: 15,
-                  lineHeight: 24,
-                  color: theme.text,
-                }}
-              >
-                {item.selectionText}
-              </Text>
-              <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                }}
-              >
-                <Text
-                  style={{
-                    fontFamily: FONT_FAMILY.sansBold,
-                    fontSize: 12,
-                    color: theme.secondary,
-                  }}
-                >
-                  {formatBibleReference(item.bookId, item.chapter, item.verse)}
-                </Text>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                  <Pressable
+                <View style={styles.cardFooter}>
+                  <AppPressable
                     onPress={() =>
-                      handleShareVerse(
+                      void handleOpenInBible(
                         item.bookId,
                         item.chapter,
-                        item.verse,
-                        item.selectionText
+                        item.verse
                       )
                     }
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                    accessibilityRole="button"
-                    accessibilityLabel="Chia sẻ thành hình ảnh"
-                    style={{ padding: 6 }}
+                    hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                   >
-                    <ImageIcon size={16} color={theme.primary} />
-                  </Pressable>
-                  <Pressable
+                    <Text style={[styles.refBold, { color: theme.secondary }]}>
+                      {formatBibleReference(
+                        item.bookId,
+                        item.chapter,
+                        item.verse
+                      )}
+                    </Text>
+                  </AppPressable>
+                  <Text style={[styles.dateText, { color: theme.textSubtle }]}>
+                    {formatShortDateVi(item.updatedAt)}
+                  </Text>
+                </View>
+              </AppPressable>
+            )}
+          />
+        ) : activeTab === "sermons" ? (
+          <FlashList
+            data={filteredSermons}
+            keyExtractor={(item) => item.id}
+            extraData={theme}
+            contentContainerStyle={styles.listContent}
+            ItemSeparatorComponent={() => <View style={styles.separator} />}
+            ListEmptyComponent={
+              <EmptyState
+                icon={<ScrollText size={24} color={theme.secondary} />}
+                title="Bạn chưa có bài giảng nào."
+                actionLabel="Soạn bài giảng"
+                onAction={() => router.push("/sermon-editor")}
+              />
+            }
+            renderItem={({ item }) => (
+              <AppPressable
+                pressedScale={0.985}
+                onPress={() =>
+                  router.push({
+                    pathname: "/sermon-editor",
+                    params: { id: item.id },
+                  })
+                }
+                style={[
+                  styles.itemCard,
+                  {
+                    backgroundColor: theme.card,
+                    borderColor: theme.borderSubtle,
+                  },
+                ]}
+              >
+                <View style={styles.rowBetweenGap}>
+                  <Text
+                    numberOfLines={1}
+                    style={[styles.cardHeading, { color: theme.primary }]}
+                  >
+                    {item.title}
+                  </Text>
+                  <AppPressable
                     onPress={() =>
-                      confirmDelete("Gỡ đánh dấu màu này?", async () => {
-                        await removeHighlightById(item.id);
-                        bumpDataRevision();
-                        showToast("Đã gỡ đánh dấu", "info");
+                      confirmDelete("Xóa bài giảng này?", async () => {
+                        await deleteSermon(item.id);
+                        bumpDomain("sermons");
+                        showToast("Đã xóa bài giảng", "info");
                       })
                     }
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                     accessibilityRole="button"
-                    accessibilityLabel="Gỡ đánh dấu"
-                    style={{ padding: 6 }}
+                    accessibilityLabel="Xóa bài giảng"
+                    style={styles.trashBtn}
                   >
                     <Trash2 size={16} color={theme.destructive} />
-                  </Pressable>
+                  </AppPressable>
                 </View>
-              </View>
-            </Pressable>
-          )}
-        />
-      )}
+
+                {item.description ? (
+                  <Text
+                    numberOfLines={2}
+                    style={[styles.sermonDesc, { color: theme.textMuted }]}
+                  >
+                    {item.description}
+                  </Text>
+                ) : (
+                  <FormattedText content={item.content} maxLines={2} />
+                )}
+
+                <View style={styles.cardFooter}>
+                  <Text style={[styles.refBold, { color: theme.secondary }]}>
+                    {item.verseReferences.length > 0
+                      ? `${item.verseReferences.length} câu Kinh Thánh`
+                      : "Bài giảng cá nhân"}
+                  </Text>
+                  <Text style={[styles.dateText, { color: theme.textSubtle }]}>
+                    {formatShortDateVi(item.updatedAt)}
+                  </Text>
+                </View>
+              </AppPressable>
+            )}
+          />
+        ) : (
+          <FlashList
+            data={filteredHighlights}
+            keyExtractor={(item) => item.id}
+            extraData={theme}
+            contentContainerStyle={styles.listContent}
+            ItemSeparatorComponent={() => <View style={styles.separator} />}
+            ListEmptyComponent={
+              <EmptyState
+                icon={<Highlighter size={24} color={theme.secondary} />}
+                title="Chưa có câu nào được đánh dấu màu."
+                actionLabel="Đọc Kinh Thánh"
+                onAction={() => router.navigate("/(tabs)/bible")}
+              />
+            }
+            renderItem={({ item }) => (
+              <AppPressable
+                pressedScale={0.985}
+                onPress={() =>
+                  void handleOpenInBible(item.bookId, item.chapter, item.verse)
+                }
+                style={[
+                  styles.highlightCard,
+                  {
+                    backgroundColor: theme.card,
+                    borderColor: theme.borderSubtle,
+                    borderLeftColor: theme.highlights[item.color].swatch,
+                  },
+                ]}
+              >
+                <Text style={[styles.highlightText, { color: theme.text }]}>
+                  {item.selectionText}
+                </Text>
+                <View style={styles.rowBetween}>
+                  <Text style={[styles.refBold, { color: theme.secondary }]}>
+                    {formatBibleReference(
+                      item.bookId,
+                      item.chapter,
+                      item.verse
+                    )}
+                  </Text>
+                  <View style={styles.cardActions}>
+                    <AppPressable
+                      onPress={() =>
+                        handleShareVerse(
+                          item.bookId,
+                          item.chapter,
+                          item.verse,
+                          item.selectionText
+                        )
+                      }
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      accessibilityRole="button"
+                      accessibilityLabel="Chia sẻ thành hình ảnh"
+                      style={styles.smallActionBtn}
+                    >
+                      <ImageIcon size={16} color={theme.primary} />
+                    </AppPressable>
+                    <AppPressable
+                      onPress={() =>
+                        confirmDelete("Gỡ đánh dấu màu này?", async () => {
+                          await removeHighlightById(item.id);
+                          bumpDomain("highlights");
+                          showToast("Đã gỡ đánh dấu", "info");
+                        })
+                      }
+                      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      accessibilityRole="button"
+                      accessibilityLabel="Gỡ đánh dấu"
+                      style={styles.smallActionBtn}
+                    >
+                      <Trash2 size={16} color={theme.destructive} />
+                    </AppPressable>
+                  </View>
+                </View>
+              </AppPressable>
+            )}
+          />
+        )}
+      </View>
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+  },
+  addBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    minHeight: 44,
+    borderRadius: 12,
+  },
+  addBtnText: {
+    fontFamily: FONT_FAMILY.sansSemiBold,
+    fontSize: 13,
+  },
+  tabsWrap: {
+    paddingHorizontal: 20,
+    paddingBottom: 12,
+  },
+  tabsTrack: {
+    flexDirection: "row",
+    borderRadius: 14,
+    padding: 4,
+    gap: 4,
+  },
+  tabBtn: {
+    flex: 1,
+    minHeight: 40,
+    paddingVertical: 10,
+    paddingHorizontal: 6,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  tabLabel: {
+    fontSize: 12,
+  },
+  searchWrap: {
+    paddingHorizontal: 20,
+    paddingBottom: 10,
+  },
+  searchBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    minHeight: 44,
+    gap: 8,
+  },
+  searchInput: {
+    flex: 1,
+    fontFamily: FONT_FAMILY.sansRegular,
+    fontSize: 14,
+    paddingVertical: 8,
+  },
+  filterWrap: {
+    paddingBottom: 10,
+  },
+  filterScroll: {
+    paddingHorizontal: 20,
+    gap: 8,
+    alignItems: "center",
+  },
+  filterChip: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 999,
+  },
+  colorFilterChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+  },
+  colorDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+  },
+  filterChipText: {
+    fontFamily: FONT_FAMILY.sansSemiBold,
+    fontSize: 12,
+  },
+  listFlex: {
+    flex: 1,
+  },
+  listContent: {
+    paddingHorizontal: 20,
+    paddingBottom: 32,
+  },
+  separator: {
+    height: 12,
+  },
+  verseCard: {
+    borderRadius: 16,
+    padding: 18,
+    borderWidth: 1,
+    borderLeftWidth: 3,
+    gap: 12,
+  },
+  verseQuote: {
+    fontFamily: FONT_FAMILY.serifItalic,
+    fontSize: 17,
+    lineHeight: 27,
+  },
+  rowBetween: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  rowBetweenGap: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  refInline: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    flexShrink: 1,
+  },
+  refBold: {
+    fontFamily: FONT_FAMILY.sansBold,
+    fontSize: 12,
+  },
+  collectionTag: {
+    fontFamily: FONT_FAMILY.sansMedium,
+    fontSize: 11,
+  },
+  cardActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  smallActionBtn: {
+    padding: 6,
+  },
+  itemCard: {
+    borderRadius: 16,
+    padding: 18,
+    borderWidth: 1,
+    gap: 8,
+  },
+  cardHeading: {
+    flex: 1,
+    fontFamily: FONT_FAMILY.serifBold,
+    fontSize: 17,
+  },
+  trashBtn: {
+    padding: 4,
+  },
+  cardFooter: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 4,
+    gap: 8,
+  },
+  dateText: {
+    fontFamily: FONT_FAMILY.sansMedium,
+    fontSize: 11,
+  },
+  sermonDesc: {
+    fontFamily: FONT_FAMILY.sansMedium,
+    fontSize: 13,
+    lineHeight: 20,
+  },
+  highlightCard: {
+    borderRadius: 16,
+    padding: 18,
+    borderWidth: 1,
+    borderLeftWidth: 4,
+    gap: 10,
+  },
+  highlightText: {
+    fontFamily: FONT_FAMILY.sansRegular,
+    fontSize: 15,
+    lineHeight: 24,
+  },
+});

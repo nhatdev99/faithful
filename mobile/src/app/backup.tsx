@@ -1,8 +1,9 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { Download, Upload, X } from "lucide-react-native";
 import React, { useCallback, useState } from "react";
-import { Modal, Pressable, ScrollView, Text, View } from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { AppButton } from "../components/ui/AppButton";
+import { AppPressable } from "../components/ui/AppPressable";
 import { ScreenHeader } from "../components/ui/ScreenHeader";
 import { useTheme } from "../components/ui/ThemeContext";
 import { useToast } from "../components/ui/ToastContext";
@@ -22,7 +23,8 @@ export default function BackupScreen() {
   const { theme } = useTheme();
   const { showToast } = useToast();
   const router = useRouter();
-  const bumpDataRevision = useBibleReaderStore((s) => s.bumpDataRevision);
+  const bumpAllDomains = useBibleReaderStore((s) => s.bumpAllDomains);
+  const loadStreak = useBibleReaderStore((s) => s.loadStreak);
 
   const [stats, setStats] = useState({
     verses: 0,
@@ -91,7 +93,8 @@ export default function BackupScreen() {
     setWorking("import");
     try {
       await applyBackupPayload(pendingRestore.payload, mode);
-      bumpDataRevision();
+      await loadStreak();
+      bumpAllDomains();
       setPendingRestore(null);
       await loadStats();
       showToast("Đã khôi phục dữ liệu thành công");
@@ -103,9 +106,10 @@ export default function BackupScreen() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.background }}>
+    <View style={[styles.screen, { backgroundColor: theme.background }]}>
       <ScreenHeader
         title="Sao lưu & Khôi phục"
+        showDivider
         onBack={() => router.back()}
         helpTitle="Sao lưu & Khôi phục"
         helpItems={[
@@ -122,34 +126,22 @@ export default function BackupScreen() {
         ]}
       />
 
-      <ScrollView
-        contentContainerStyle={{
-          paddingHorizontal: 20,
-          paddingTop: 6,
-          paddingBottom: 32,
-          gap: 18,
-        }}
-      >
+      <ScrollView contentContainerStyle={styles.scrollContent}>
         {/* Summary Grid */}
         <View
-          style={{
-            backgroundColor: theme.card,
-            borderRadius: 20,
-            padding: 20,
-            gap: 14,
-          }}
+          style={[
+            styles.summaryCard,
+            {
+              backgroundColor: theme.card,
+              borderColor: theme.borderSubtle,
+            },
+          ]}
         >
-          <Text
-            style={{
-              fontFamily: FONT_FAMILY.serifBold,
-              fontSize: 18,
-              color: theme.primary,
-            }}
-          >
+          <Text style={[styles.cardTitle, { color: theme.primary }]}>
             Dữ liệu hiện có trên máy
           </Text>
 
-          <View style={{ gap: 10 }}>
+          <View style={styles.rowsGap}>
             {[
               { label: "Câu gốc đã lưu", value: stats.verses },
               { label: "Ghi chú", value: stats.notes },
@@ -159,31 +151,15 @@ export default function BackupScreen() {
             ].map((row) => (
               <View
                 key={row.label}
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  paddingVertical: 6,
-                  borderBottomWidth: 1,
-                  borderBottomColor: theme.borderSubtle,
-                }}
+                style={[
+                  styles.statRow,
+                  { borderBottomColor: theme.borderSubtle },
+                ]}
               >
-                <Text
-                  style={{
-                    fontFamily: FONT_FAMILY.sansMedium,
-                    fontSize: 14,
-                    color: theme.textMuted,
-                  }}
-                >
+                <Text style={[styles.statLabel, { color: theme.textMuted }]}>
                   {row.label}
                 </Text>
-                <Text
-                  style={{
-                    fontFamily: FONT_FAMILY.serifBold,
-                    fontSize: 17,
-                    color: theme.primary,
-                  }}
-                >
+                <Text style={[styles.statValue, { color: theme.primary }]}>
                   {row.value}
                 </Text>
               </View>
@@ -191,8 +167,7 @@ export default function BackupScreen() {
           </View>
         </View>
 
-        {/* Clean 2-Button Actions (zero clutter below buttons) */}
-        <View style={{ gap: 12 }}>
+        <View style={styles.actionsStack}>
           <AppButton
             label="Lưu bản sao"
             icon={<Download size={18} color={theme.onPrimary} />}
@@ -220,92 +195,51 @@ export default function BackupScreen() {
       >
         <Pressable
           onPress={() => setPendingRestore(null)}
-          style={{
-            flex: 1,
-            backgroundColor: theme.scrim,
-            justifyContent: "center",
-            alignItems: "center",
-            padding: 24,
-          }}
+          style={[styles.modalBackdrop, { backgroundColor: theme.scrim }]}
         >
           <Pressable
             onPress={(e) => e.stopPropagation()}
-            style={{
-              width: "100%",
-              maxWidth: 380,
-              backgroundColor: theme.card,
-              borderRadius: 20,
-              padding: 22,
-              gap: 16,
-            }}
+            style={[styles.modalCard, { backgroundColor: theme.card }]}
           >
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "space-between",
-              }}
-            >
-              <Text
-                style={{
-                  fontFamily: FONT_FAMILY.serifBold,
-                  fontSize: 18,
-                  color: theme.primary,
-                }}
-              >
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: theme.primary }]}>
                 Xác nhận khôi phục
               </Text>
-              <Pressable
+              <AppPressable
                 onPress={() => setPendingRestore(null)}
                 hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               >
                 <X size={20} color={theme.textMuted} />
-              </Pressable>
+              </AppPressable>
             </View>
 
             {pendingRestore ? (
               <View
-                style={{
-                  backgroundColor: theme.surfaceLow,
-                  borderRadius: 14,
-                  padding: 14,
-                  gap: 6,
-                }}
+                style={[
+                  styles.fileInfoBox,
+                  { backgroundColor: theme.surfaceLow },
+                ]}
               >
                 <Text
                   numberOfLines={1}
-                  style={{
-                    fontFamily: FONT_FAMILY.sansBold,
-                    fontSize: 14,
-                    color: theme.primary,
-                  }}
+                  style={[styles.fileName, { color: theme.primary }]}
                 >
                   {pendingRestore.fileName}
                 </Text>
-                <Text
-                  style={{
-                    fontFamily: FONT_FAMILY.sansMedium,
-                    fontSize: 13,
-                    color: theme.textMuted,
-                  }}
-                >
-                  Ngày tạo: {formatShortDateVi(pendingRestore.payload.exportedAt)}
+                <Text style={[styles.fileDate, { color: theme.textMuted }]}>
+                  Ngày tạo:{" "}
+                  {formatShortDateVi(pendingRestore.payload.exportedAt)}
                 </Text>
-                <Text
-                  style={{
-                    fontFamily: FONT_FAMILY.sansRegular,
-                    fontSize: 13,
-                    color: theme.textMuted,
-                  }}
-                >
-                  {pendingRestore.payload.data.verseCollections.length} câu gốc •{" "}
-                  {pendingRestore.payload.data.notes.length} ghi chú •{" "}
+                <Text style={[styles.fileMeta, { color: theme.textMuted }]}>
+                  {pendingRestore.payload.data.verseCollections.length} câu gốc
+                  {" • "}
+                  {pendingRestore.payload.data.notes.length} ghi chú{" • "}
                   {pendingRestore.payload.data.sermons.length} bài giảng
                 </Text>
               </View>
             ) : null}
 
-            <View style={{ gap: 10 }}>
+            <View style={styles.modalActions}>
               <AppButton
                 label="Gộp thêm vào dữ liệu hiện có"
                 onPress={() => void handleApplyRestore("merge")}
@@ -324,3 +258,88 @@ export default function BackupScreen() {
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+  },
+  scrollContent: {
+    paddingHorizontal: 20,
+    paddingTop: 14,
+    paddingBottom: 32,
+    gap: 18,
+  },
+  summaryCard: {
+    borderRadius: 20,
+    borderWidth: 1,
+    padding: 20,
+    gap: 14,
+  },
+  cardTitle: {
+    fontFamily: FONT_FAMILY.serifBold,
+    fontSize: 18,
+  },
+  rowsGap: {
+    gap: 10,
+  },
+  statRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingVertical: 6,
+    borderBottomWidth: 1,
+  },
+  statLabel: {
+    fontFamily: FONT_FAMILY.sansMedium,
+    fontSize: 14,
+  },
+  statValue: {
+    fontFamily: FONT_FAMILY.serifBold,
+    fontSize: 17,
+  },
+  actionsStack: {
+    gap: 12,
+  },
+  modalBackdrop: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 24,
+  },
+  modalCard: {
+    width: "100%",
+    maxWidth: 380,
+    borderRadius: 20,
+    padding: 22,
+    gap: 16,
+  },
+  modalHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  modalTitle: {
+    fontFamily: FONT_FAMILY.serifBold,
+    fontSize: 18,
+  },
+  fileInfoBox: {
+    borderRadius: 14,
+    padding: 14,
+    gap: 6,
+  },
+  fileName: {
+    fontFamily: FONT_FAMILY.sansBold,
+    fontSize: 14,
+  },
+  fileDate: {
+    fontFamily: FONT_FAMILY.sansMedium,
+    fontSize: 13,
+  },
+  fileMeta: {
+    fontFamily: FONT_FAMILY.sansRegular,
+    fontSize: 13,
+  },
+  modalActions: {
+    gap: 10,
+  },
+});

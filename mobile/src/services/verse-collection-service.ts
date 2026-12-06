@@ -12,6 +12,7 @@ interface CollectionRow {
   pinned: number;
   tags_json: string;
   created_at: string;
+  updated_at?: string | null;
 }
 
 function parseTags(raw: string | null | undefined): string[] {
@@ -37,22 +38,27 @@ function mapCollection(row: CollectionRow): VerseCollection {
     pinned: row.pinned === 1,
     tags: parseTags(row.tags_json),
     createdAt: row.created_at,
+    updatedAt: row.updated_at ?? row.created_at,
   };
 }
 
-export async function getVerseCollections(limit?: number): Promise<VerseCollection[]> {
+export async function getVerseCollections(
+  limit?: number
+): Promise<VerseCollection[]> {
   const db = await getUserDb();
   const rows = limit
     ? await db.getAllAsync<CollectionRow>(
-        `SELECT id, book_id, chapter, verse, text, collection_name, pinned, tags_json, created_at
+        `SELECT id, book_id, chapter, verse, text, collection_name, pinned, tags_json, created_at, updated_at
          FROM verse_collections
+         WHERE deleted_at IS NULL
          ORDER BY pinned DESC, created_at DESC
          LIMIT ?`,
         limit
       )
     : await db.getAllAsync<CollectionRow>(
-        `SELECT id, book_id, chapter, verse, text, collection_name, pinned, tags_json, created_at
+        `SELECT id, book_id, chapter, verse, text, collection_name, pinned, tags_json, created_at, updated_at
          FROM verse_collections
+         WHERE deleted_at IS NULL
          ORDER BY pinned DESC, created_at DESC`
       );
 
@@ -71,9 +77,9 @@ export async function saveVerseToCollection(input: {
   const collectionName = input.collectionName?.trim() || "Yêu thích";
 
   const existing = await db.getFirstAsync<CollectionRow>(
-    `SELECT id, book_id, chapter, verse, text, collection_name, pinned, tags_json, created_at
+    `SELECT id, book_id, chapter, verse, text, collection_name, pinned, tags_json, created_at, updated_at
      FROM verse_collections
-     WHERE book_id = ? AND chapter = ? AND verse = ? AND collection_name = ?
+     WHERE deleted_at IS NULL AND book_id = ? AND chapter = ? AND verse = ? AND collection_name = ?
      LIMIT 1`,
     input.bookId,
     input.chapter,
@@ -90,8 +96,8 @@ export async function saveVerseToCollection(input: {
   const tags = (input.tags ?? []).map((t) => t.trim()).filter(Boolean);
 
   await db.runAsync(
-    `INSERT INTO verse_collections (id, book_id, chapter, verse, text, collection_name, pinned, tags_json, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)`,
+    `INSERT INTO verse_collections (id, book_id, chapter, verse, text, collection_name, pinned, tags_json, created_at, updated_at, deleted_at)
+     VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, NULL)`,
     id,
     input.bookId,
     input.chapter,
@@ -99,6 +105,7 @@ export async function saveVerseToCollection(input: {
     input.text,
     collectionName,
     JSON.stringify(tags),
+    nowIso,
     nowIso
   );
 
@@ -114,6 +121,7 @@ export async function saveVerseToCollection(input: {
       pinned: false,
       tags,
       createdAt: nowIso,
+      updatedAt: nowIso,
     },
   };
 }
@@ -148,14 +156,16 @@ export async function saveManyVersesToCollection(
 export async function toggleVersePin(id: string): Promise<boolean> {
   const db = await getUserDb();
   const row = await db.getFirstAsync<{ pinned: number }>(
-    "SELECT pinned FROM verse_collections WHERE id = ?",
+    "SELECT pinned FROM verse_collections WHERE id = ? AND deleted_at IS NULL",
     id
   );
   if (!row) return false;
   const nextPinned = row.pinned === 1 ? 0 : 1;
+  const nowIso = new Date().toISOString();
   await db.runAsync(
-    "UPDATE verse_collections SET pinned = ? WHERE id = ?",
+    "UPDATE verse_collections SET pinned = ?, updated_at = ? WHERE id = ?",
     nextPinned,
+    nowIso,
     id
   );
   return nextPinned === 1;
@@ -167,7 +177,7 @@ export async function updateVerseCollectionMeta(
 ): Promise<void> {
   const db = await getUserDb();
   const current = await db.getFirstAsync<CollectionRow>(
-    "SELECT * FROM verse_collections WHERE id = ?",
+    "SELECT * FROM verse_collections WHERE id = ? AND deleted_at IS NULL",
     id
   );
   if (!current) return;
@@ -180,24 +190,32 @@ export async function updateVerseCollectionMeta(
     updates.tags !== undefined
       ? JSON.stringify(updates.tags.map((t) => t.trim()).filter(Boolean))
       : current.tags_json;
+  const nowIso = new Date().toISOString();
 
   await db.runAsync(
-    "UPDATE verse_collections SET collection_name = ?, tags_json = ? WHERE id = ?",
+    "UPDATE verse_collections SET collection_name = ?, tags_json = ?, updated_at = ? WHERE id = ?",
     nextName,
     nextTagsJson,
+    nowIso,
     id
   );
 }
 
 export async function deleteVerseCollection(id: string): Promise<void> {
   const db = await getUserDb();
-  await db.runAsync("DELETE FROM verse_collections WHERE id = ?", id);
+  const nowIso = new Date().toISOString();
+  await db.runAsync(
+    "UPDATE verse_collections SET deleted_at = ?, updated_at = ? WHERE id = ?",
+    nowIso,
+    nowIso,
+    id
+  );
 }
 
 export async function getVerseCollectionsCount(): Promise<number> {
   const db = await getUserDb();
   const row = await db.getFirstAsync<{ total: number }>(
-    "SELECT COUNT(*) AS total FROM verse_collections"
+    "SELECT COUNT(*) AS total FROM verse_collections WHERE deleted_at IS NULL"
   );
   return row?.total ?? 0;
 }

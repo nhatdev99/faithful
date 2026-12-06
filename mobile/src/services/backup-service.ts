@@ -1,6 +1,7 @@
 import * as DocumentPicker from "expo-document-picker";
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
+import { getSyncMetaValue } from "../db/migrations";
 import { getUserDb } from "../db/user-db";
 import { BackupPayload } from "../types";
 import { getLocalDateKey } from "../utils/date-format";
@@ -8,7 +9,11 @@ import { getAllHighlights } from "./highlight-service";
 import { getNotes } from "./note-service";
 import { getLocalProfile } from "./profile-service";
 import { getSermons } from "./sermon-service";
-import { getReadingHistory, getStreak } from "./streak-service";
+import {
+  getReadingHistory,
+  getStreak,
+  recalculateStreakFromHistory,
+} from "./streak-service";
 import { getVerseCollections } from "./verse-collection-service";
 
 export type RestoreMode = "merge" | "replace";
@@ -21,10 +26,12 @@ export interface RestoreSummary {
 }
 
 /**
- * Thu thập toàn bộ dữ liệu cá nhân trong user_data.db thành gói sao lưu có cấu trúc.
+ * Thu thập toàn bộ dữ liệu cá nhân trong user_data.db thành gói sao lưu v2 (không giới hạn số dòng lịch sử đọc).
  */
 export async function buildBackupPayload(): Promise<BackupPayload> {
+  const db = await getUserDb();
   const [
+    deviceId,
     profile,
     streak,
     readingHistory,
@@ -33,9 +40,10 @@ export async function buildBackupPayload(): Promise<BackupPayload> {
     verseCollections,
     sermons,
   ] = await Promise.all([
+    getSyncMetaValue(db, "device_id"),
     getLocalProfile(),
     getStreak(),
-    getReadingHistory(500),
+    getReadingHistory(), // Toàn bộ lịch sử đọc, bỏ giới hạn 500 dòng
     getAllHighlights(),
     getNotes(),
     getVerseCollections(),
@@ -44,8 +52,9 @@ export async function buildBackupPayload(): Promise<BackupPayload> {
 
   return {
     app: "trung-tin-offline",
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
+    deviceId: deviceId ?? undefined,
     data: {
       profile,
       streak,
@@ -59,7 +68,7 @@ export async function buildBackupPayload(): Promise<BackupPayload> {
 }
 
 /**
- * Kiểm tra tính hợp lệ của dữ liệu đọc từ tệp sao lưu.
+ * Kiểm tra tính hợp lệ của dữ liệu đọc từ tệp sao lưu (tương thích cả v1 lẫn v2).
  */
 export function parseAndValidateBackup(rawText: string): BackupPayload {
   let parsed: unknown;
@@ -69,30 +78,35 @@ export function parseAndValidateBackup(rawText: string): BackupPayload {
     throw new Error("Tệp sao lưu không đúng định dạng.");
   }
 
+  const candidate = parsed as Partial<BackupPayload> | null;
   if (
-    !parsed ||
-    typeof parsed !== "object" ||
-    (parsed as BackupPayload).app !== "trung-tin-offline" ||
-    (parsed as BackupPayload).version !== 1 ||
-    !(parsed as BackupPayload).data
+    !candidate ||
+    typeof candidate !== "object" ||
+    candidate.app !== "trung-tin-offline" ||
+    (candidate.version !== 1 && candidate.version !== 2) ||
+    !candidate.data
   ) {
     throw new Error("Tệp này không phải bản sao lưu của ứng dụng Trung Tín.");
   }
 
-  const payload = parsed as BackupPayload;
-  const data = payload.data;
+  const data = candidate.data;
 
   return {
     app: "trung-tin-offline",
-    version: 1,
-    exportedAt: String(payload.exportedAt || new Date().toISOString()),
+    version: candidate.version,
+    exportedAt: String(candidate.exportedAt || new Date().toISOString()),
+    deviceId: candidate.deviceId,
     data: {
       profile: data.profile ?? null,
       streak: data.streak ?? null,
-      readingHistory: Array.isArray(data.readingHistory) ? data.readingHistory : [],
+      readingHistory: Array.isArray(data.readingHistory)
+        ? data.readingHistory
+        : [],
       highlights: Array.isArray(data.highlights) ? data.highlights : [],
       notes: Array.isArray(data.notes) ? data.notes : [],
-      verseCollections: Array.isArray(data.verseCollections) ? data.verseCollections : [],
+      verseCollections: Array.isArray(data.verseCollections)
+        ? data.verseCollections
+        : [],
       sermons: Array.isArray(data.sermons) ? data.sermons : [],
     },
   };
@@ -100,6 +114,7 @@ export function parseAndValidateBackup(rawText: string): BackupPayload {
 
 /**
  * Áp dụng gói sao lưu vào user_data.db theo chế độ Gộp thêm (merge) hoặc Thay thế toàn bộ (replace).
+ * Tự động tính lại Streak quyết định từ reading_history sau khi gộp/khôi phục.
  */
 export async function applyBackupPayload(
   payload: BackupPayload,
@@ -107,6 +122,7 @@ export async function applyBackupPayload(
 ): Promise<RestoreSummary> {
   const db = await getUserDb();
   const { data } = payload;
+  const nowIso = new Date().toISOString();
 
   await db.withTransactionAsync(async () => {
     if (mode === "replace") {
@@ -127,67 +143,49 @@ export async function applyBackupPayload(
         data.profile.name || "Bạn đọc Trung Tín",
         data.profile.bio || "",
         data.profile.location || "",
-        new Date().toISOString()
+        nowIso
       );
-    }
-
-    if (data.streak) {
-      if (mode === "replace") {
-        await db.runAsync(
-          `UPDATE streak
-           SET current_streak = ?, longest_streak = ?, total_read_days = ?, last_read_date = ?, today_read_completed = ?
-           WHERE id = 1`,
-          data.streak.currentStreak,
-          data.streak.longestStreak,
-          data.streak.totalReadDays,
-          data.streak.lastReadDate,
-          data.streak.todayReadCompleted ? 1 : 0
-        );
-      } else {
-        await db.runAsync(
-          `UPDATE streak
-           SET longest_streak = MAX(longest_streak, ?),
-               total_read_days = MAX(total_read_days, ?),
-               current_streak = MAX(current_streak, ?)
-           WHERE id = 1`,
-          data.streak.longestStreak,
-          data.streak.totalReadDays,
-          data.streak.currentStreak
-        );
-      }
     }
 
     for (const h of data.readingHistory) {
       await db.runAsync(
-        `INSERT OR IGNORE INTO reading_history (id, book_id, book_name, chapter, read_date, timestamp)
-         VALUES (?, ?, ?, ?, ?, ?)`,
+        `INSERT OR IGNORE INTO reading_history (id, book_id, book_name, chapter, read_date, timestamp, updated_at, deleted_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, NULL)`,
         h.id,
         h.bookId,
         h.bookName,
         h.chapter,
         h.readDate,
-        h.timestamp
+        h.timestamp,
+        h.updatedAt ?? h.timestamp
       );
     }
 
     for (const hl of data.highlights) {
       await db.runAsync(
-        `INSERT OR REPLACE INTO highlights (id, book_id, chapter, verse, selection_text, color, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO highlights (id, book_id, chapter, verse, selection_text, color, created_at, updated_at, deleted_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)
+         ON CONFLICT(book_id, chapter, verse)
+         DO UPDATE SET
+           color = excluded.color,
+           selection_text = excluded.selection_text,
+           updated_at = excluded.updated_at,
+           deleted_at = NULL`,
         hl.id,
         hl.bookId,
         hl.chapter,
         hl.verse,
         hl.selectionText,
         hl.color,
-        hl.createdAt
+        hl.createdAt,
+        hl.updatedAt ?? hl.createdAt
       );
     }
 
     for (const note of data.notes) {
       await db.runAsync(
-        `INSERT OR REPLACE INTO notes (id, book_id, chapter, verse, title, content, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT OR REPLACE INTO notes (id, book_id, chapter, verse, title, content, created_at, updated_at, deleted_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
         note.id,
         note.bookId,
         note.chapter,
@@ -201,8 +199,8 @@ export async function applyBackupPayload(
 
     for (const vc of data.verseCollections) {
       await db.runAsync(
-        `INSERT OR REPLACE INTO verse_collections (id, book_id, chapter, verse, text, collection_name, pinned, tags_json, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT OR REPLACE INTO verse_collections (id, book_id, chapter, verse, text, collection_name, pinned, tags_json, created_at, updated_at, deleted_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
         vc.id,
         vc.bookId,
         vc.chapter,
@@ -211,14 +209,15 @@ export async function applyBackupPayload(
         vc.collectionName,
         vc.pinned ? 1 : 0,
         JSON.stringify(vc.tags ?? []),
-        vc.createdAt
+        vc.createdAt,
+        vc.updatedAt ?? vc.createdAt
       );
     }
 
     for (const sermon of data.sermons) {
       await db.runAsync(
-        `INSERT OR REPLACE INTO sermons (id, title, description, content, verse_references_json, tags_json, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT OR REPLACE INTO sermons (id, title, description, content, verse_references_json, tags_json, created_at, updated_at, deleted_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
         sermon.id,
         sermon.title,
         sermon.description,
@@ -230,6 +229,27 @@ export async function applyBackupPayload(
       );
     }
   });
+
+  // Tính lại Streak quyết định từ lịch sử đọc sau khi khôi phục/gộp
+  if (data.readingHistory.length > 0 || mode === "replace") {
+    const preservedLongest =
+      mode === "merge"
+        ? Math.max((await getStreak()).longestStreak, data.streak?.longestStreak ?? 0)
+        : (data.streak?.longestStreak ?? 0);
+    await recalculateStreakFromHistory(new Date(), preservedLongest);
+  } else if (data.streak) {
+    // Fallback cho bản sao lưu cũ không có readingHistory
+    await db.runAsync(
+      `UPDATE streak
+       SET longest_streak = MAX(longest_streak, ?),
+           total_read_days = MAX(total_read_days, ?),
+           current_streak = MAX(current_streak, ?)
+       WHERE id = 1`,
+      data.streak.longestStreak,
+      data.streak.totalReadDays,
+      data.streak.currentStreak
+    );
+  }
 
   return {
     notes: data.notes.length,

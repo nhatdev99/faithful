@@ -1,5 +1,3 @@
-import "../../global.css";
-
 import { Manrope_400Regular } from "@expo-google-fonts/manrope/400Regular";
 import { Manrope_500Medium } from "@expo-google-fonts/manrope/500Medium";
 import { Manrope_600SemiBold } from "@expo-google-fonts/manrope/600SemiBold";
@@ -13,10 +11,11 @@ import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import React, { useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { StreakCelebrationModal } from "../components/streak/StreakCelebrationModal";
+import { AppButton } from "../components/ui/AppButton";
 import { ThemeProvider, useTheme } from "../components/ui/ThemeContext";
 import { ToastProvider } from "../components/ui/ToastContext";
 import { FONT_FAMILY } from "../constants/theme";
@@ -31,10 +30,11 @@ function AppNavigator() {
 
   return (
     <>
-      <StatusBar style={theme.statusBarStyle} />
+      <StatusBar style={theme.statusBarStyle} animated />
       <Stack
         screenOptions={{
           headerShown: false,
+          statusBarStyle: theme.statusBarStyle,
           contentStyle: { backgroundColor: theme.background },
           animation: "slide_from_right",
         }}
@@ -108,62 +108,34 @@ export default function RootLayout() {
 
   if (initError) {
     return (
-      <View
-        style={{
-          flex: 1,
-          backgroundColor: "#f6f6ea",
-          alignItems: "center",
-          justifyContent: "center",
-          padding: 28,
-          gap: 16,
-        }}
-      >
-        <Text
-          style={{
-            fontSize: 18,
-            fontWeight: "700",
-            color: "#00003c",
-            textAlign: "center",
-          }}
-        >
-          {initError}
-        </Text>
-        <Pressable
-          onPress={() => {
-            setInitError(null);
-            setRetryTick((n) => n + 1);
-          }}
-          style={{
-            backgroundColor: "#00003c",
-            paddingHorizontal: 24,
-            paddingVertical: 12,
-            borderRadius: 12,
-          }}
-        >
-          <Text style={{ color: "#ffffff", fontWeight: "600" }}>Thử lại</Text>
-        </Pressable>
-      </View>
+      <GestureHandlerRootView style={styles.root}>
+        <SafeAreaProvider>
+          <ThemeProvider>
+            <View style={styles.errorContainer}>
+              <Text style={styles.errorText}>{initError}</Text>
+              <AppButton
+                label="Thử lại"
+                onPress={() => {
+                  setInitError(null);
+                  setRetryTick((n) => n + 1);
+                }}
+              />
+            </View>
+          </ThemeProvider>
+        </SafeAreaProvider>
+      </GestureHandlerRootView>
     );
   }
 
   if (!appReady) {
     return (
-      <View
-        style={{
-          flex: 1,
-          backgroundColor: "#f6f6ea",
-          alignItems: "center",
-          justifyContent: "center",
-          gap: 14,
-        }}
-      >
+      <View style={styles.splashContainer}>
         <ActivityIndicator size="large" color="#00003c" />
         <Text
-          style={{
-            fontFamily: fontsLoaded ? FONT_FAMILY.serifBold : undefined,
-            fontSize: 18,
-            color: "#00003c",
-          }}
+          style={[
+            styles.splashTitle,
+            fontsLoaded ? { fontFamily: FONT_FAMILY.serifBold } : undefined,
+          ]}
         >
           Trung Tín
         </Text>
@@ -172,7 +144,7 @@ export default function RootLayout() {
   }
 
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
+    <GestureHandlerRootView style={styles.root}>
       <SafeAreaProvider>
         <ThemeProvider>
           <ToastProvider>
@@ -183,3 +155,34 @@ export default function RootLayout() {
     </GestureHandlerRootView>
   );
 }
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+  },
+  errorContainer: {
+    flex: 1,
+    backgroundColor: "#f6f6ea",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 28,
+    gap: 16,
+  },
+  errorText: {
+    fontSize: 18,
+    fontWeight: "700",
+    color: "#00003c",
+    textAlign: "center",
+  },
+  splashContainer: {
+    flex: 1,
+    backgroundColor: "#f6f6ea",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 14,
+  },
+  splashTitle: {
+    fontSize: 18,
+    color: "#00003c",
+  },
+});

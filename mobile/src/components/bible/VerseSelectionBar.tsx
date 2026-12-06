@@ -1,5 +1,6 @@
 import {
   Bookmark,
+  Check,
   Copy,
   Eraser,
   Image as ImageIcon,
@@ -7,15 +8,25 @@ import {
   X,
 } from "lucide-react-native";
 import React from "react";
-import { Pressable, Text, View } from "react-native";
-import { BUTTON_PADDING, FONT_FAMILY, HIGHLIGHT_COLOR_LIST } from "../../constants/theme";
+import { StyleSheet, Text, View } from "react-native";
+import Animated, { FadeInDown, FadeOutDown } from "react-native-reanimated";
+import {
+  BUTTON_PADDING,
+  FONT_FAMILY,
+  HIGHLIGHT_COLOR_LIST,
+} from "../../constants/theme";
 import { HighlightColorId } from "../../types";
+import { AppPressable } from "../ui/AppPressable";
 import { HelpIconButton } from "../ui/HelpIconButton";
 import { useTheme } from "../ui/ThemeContext";
 
 interface VerseSelectionBarProps {
+  /** Địa chỉ cụ thể của các câu đang chọn, vd: "Thi Thiên 119:22" hoặc "Thi Thiên 119:22–24" */
+  selectionReference: string;
   selectedCount: number;
   hasHighlightedSelection: boolean;
+  /** Màu đang dùng chung nếu tất cả câu đang chọn cùng 1 màu highlight */
+  activeHighlightColor: HighlightColorId | null;
   onHighlight: (color: HighlightColorId) => void;
   onClearHighlight: () => void;
   onSaveCollection: () => void;
@@ -25,9 +36,17 @@ interface VerseSelectionBarProps {
   onClose: () => void;
 }
 
+/**
+ * Thanh chọn câu 3 tầng chuẩn Sacred Grace:
+ * - Tầng 1: Địa chỉ câu đang chọn chính xác + nút Hướng dẫn (?) + nút Đóng (X).
+ * - Tầng 2: 5 chấm màu đánh dấu lớn 32×32 (có dấu tick xác nhận) + nút Xóa màu — không bao giờ tràn trên màn 375px.
+ * - Tầng 3: 4 nút hành động rộng đều (Lưu, Ghi chú, Sao chép, Chia sẻ) đạt chuẩn chạm >= 56pt.
+ */
 export function VerseSelectionBar({
+  selectionReference,
   selectedCount,
   hasHighlightedSelection,
+  activeHighlightColor,
   onHighlight,
   onClearHighlight,
   onSaveCollection,
@@ -38,64 +57,56 @@ export function VerseSelectionBar({
 }: VerseSelectionBarProps) {
   const { theme } = useTheme();
 
+  const actions = [
+    { label: "Lưu", icon: Bookmark, onPress: onSaveCollection, accent: false },
+    { label: "Ghi chú", icon: PenLine, onPress: onCreateNote, accent: false },
+    { label: "Sao chép", icon: Copy, onPress: onCopy, accent: false },
+    { label: "Chia sẻ", icon: ImageIcon, onPress: onShareImage, accent: true },
+  ];
+
   return (
-    <View
-      style={{
-        position: "absolute",
-        left: BUTTON_PADDING.selectionBar.margin,
-        right: BUTTON_PADDING.selectionBar.margin,
-        bottom: BUTTON_PADDING.selectionBar.margin,
-        backgroundColor: theme.card,
-        borderRadius: BUTTON_PADDING.selectionBar.borderRadius,
-        paddingHorizontal: BUTTON_PADDING.selectionBar.paddingHorizontal,
-        paddingVertical: BUTTON_PADDING.selectionBar.paddingVertical,
-        borderWidth: 1,
-        borderColor: theme.border,
-        shadowColor: "#1b1d0e",
-        shadowOpacity: 0.18,
-        shadowRadius: 22,
-        shadowOffset: { width: 0, height: 8 },
-        elevation: 10,
-        gap: BUTTON_PADDING.selectionBar.gap,
-      }}
+    <Animated.View
+      entering={FadeInDown.duration(180)}
+      exiting={FadeOutDown.duration(150)}
+      style={[
+        styles.container,
+        {
+          backgroundColor: theme.card,
+          borderColor: theme.border,
+        },
+      ]}
     >
-      {/* Top row: count + help + color swatches + close */}
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 8,
-        }}
-      >
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+      {/* Tầng 1: Địa chỉ câu đang chọn + ? + X */}
+      <View style={styles.headerRow}>
+        <View style={styles.refGroup}>
           <View
-            style={{
-              backgroundColor: theme.secondarySoft,
-              paddingHorizontal: 12,
-              paddingVertical: 6,
-              borderRadius: 999,
-            }}
+            style={[
+              styles.refPill,
+              { backgroundColor: theme.secondarySoft },
+            ]}
           >
             <Text
-              maxFontSizeMultiplier={1.2}
-              style={{
-                fontFamily: FONT_FAMILY.sansBold,
-                fontSize: 12,
-                color: theme.primary,
-              }}
+              numberOfLines={1}
+              maxFontSizeMultiplier={1.15}
+              style={[styles.refText, { color: theme.primary }]}
             >
-              {selectedCount} câu
+              {selectionReference}
             </Text>
           </View>
+          {selectedCount > 1 ? (
+            <Text style={[styles.countBadge, { color: theme.textSubtle }]}>
+              ({selectedCount} câu)
+            </Text>
+          ) : null}
           <HelpIconButton
             variant="question"
             size={16}
             title="Thao tác với câu đã chọn"
             items={[
               {
-                label: "Chấm màu",
-                description: "Đánh dấu màu nổi bật cho các câu đang chọn.",
+                label: "Đánh dấu màu",
+                description:
+                  "Chạm vào 1 trong 5 chấm màu để tô nổi bật các câu đang chọn; chạm Xóa màu để gỡ.",
               },
               {
                 label: "Lưu",
@@ -103,11 +114,13 @@ export function VerseSelectionBar({
               },
               {
                 label: "Ghi chú",
-                description: "Mở trang viết suy ngẫm gắn liền với câu Kinh Thánh này.",
+                description:
+                  "Mở trang viết suy ngẫm gắn liền với câu Kinh Thánh này.",
               },
               {
                 label: "Sao chép",
-                description: "Chép nội dung và địa chỉ câu để dán vào ứng dụng khác.",
+                description:
+                  "Chép nội dung và địa chỉ câu để dán vào ứng dụng khác.",
               },
               {
                 label: "Chia sẻ",
@@ -118,104 +131,98 @@ export function VerseSelectionBar({
           />
         </View>
 
-        {/* Highlight swatches */}
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 10,
-            paddingVertical: 2,
-          }}
-        >
-          {HIGHLIGHT_COLOR_LIST.map((colorId) => (
-            <Pressable
-              key={colorId}
-              onPress={() => onHighlight(colorId)}
-              hitSlop={{ top: 8, bottom: 8, left: 5, right: 5 }}
-              accessibilityRole="button"
-              accessibilityLabel={`Đánh dấu màu ${theme.highlights[colorId].label}`}
-              style={({ pressed }) => ({
-                width: 30,
-                height: 30,
-                borderRadius: 15,
-                backgroundColor: theme.highlights[colorId].swatch,
-                borderWidth: 1.5,
-                borderColor: theme.border,
-                opacity: pressed ? 0.72 : 1,
-              })}
-            />
-          ))}
-
-          {hasHighlightedSelection ? (
-            <Pressable
-              onPress={onClearHighlight}
-              hitSlop={{ top: 6, bottom: 6, left: 5, right: 5 }}
-              accessibilityRole="button"
-              accessibilityLabel="Gỡ màu đánh dấu"
-              style={({ pressed }) => ({
-                width: 34,
-                height: 34,
-                borderRadius: 17,
-                backgroundColor: theme.surfaceContainer,
-                borderWidth: 1,
-                borderColor: theme.borderSubtle,
-                alignItems: "center",
-                justifyContent: "center",
-                opacity: pressed ? 0.72 : 1,
-              })}
-            >
-              <Eraser size={15} color={theme.primary} />
-            </Pressable>
-          ) : null}
-        </View>
-
-        <Pressable
+        <AppPressable
           onPress={onClose}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           accessibilityRole="button"
           accessibilityLabel="Bỏ chọn"
-          style={({ pressed }) => ({
-            width: 36,
-            height: 36,
-            borderRadius: 18,
-            backgroundColor: pressed ? theme.surfaceContainer : "transparent",
-            alignItems: "center",
-            justifyContent: "center",
-          })}
+          style={[
+            styles.closeBtn,
+            { backgroundColor: theme.surfaceLow },
+          ]}
         >
-          <X size={18} color={theme.textMuted} />
-        </Pressable>
+          <X size={17} color={theme.textMuted} />
+        </AppPressable>
       </View>
 
-      {/* Bottom row: 4 clean actions with comfortable touch padding */}
-      <View style={{ flexDirection: "row", gap: 10 }}>
-        {[
-          { label: "Lưu", icon: Bookmark, onPress: onSaveCollection, accent: false },
-          { label: "Ghi chú", icon: PenLine, onPress: onCreateNote, accent: false },
-          { label: "Sao chép", icon: Copy, onPress: onCopy, accent: false },
-          { label: "Chia sẻ", icon: ImageIcon, onPress: onShareImage, accent: true },
-        ].map((action) => {
+      {/* Tầng 2: 5 chấm màu đánh dấu lớn + nút Xóa màu */}
+      <View style={styles.paletteRow}>
+        <View style={styles.swatchesGroup}>
+          {HIGHLIGHT_COLOR_LIST.map((colorId) => {
+            const isActive = activeHighlightColor === colorId;
+            return (
+              <AppPressable
+                key={colorId}
+                onPress={() => onHighlight(colorId)}
+                haptic="selection"
+                hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
+                accessibilityRole="button"
+                accessibilityState={{ selected: isActive }}
+                accessibilityLabel={`Đánh dấu màu ${theme.highlights[colorId].label}`}
+                style={[
+                  styles.swatch,
+                  {
+                    backgroundColor: theme.highlights[colorId].swatch,
+                    borderColor: isActive ? theme.primary : theme.border,
+                    borderWidth: isActive ? 2.5 : 1.5,
+                  },
+                ]}
+              >
+                {isActive ? (
+                  <Check size={15} color="#1b1d0e" strokeWidth={2.8} />
+                ) : null}
+              </AppPressable>
+            );
+          })}
+        </View>
+
+        {hasHighlightedSelection ? (
+          <AppPressable
+            onPress={onClearHighlight}
+            haptic="selection"
+            accessibilityRole="button"
+            accessibilityLabel="Gỡ màu đánh dấu"
+            style={[
+              styles.clearBtn,
+              {
+                backgroundColor: theme.surfaceContainer,
+                borderColor: theme.borderSubtle,
+              },
+            ]}
+          >
+            <Eraser size={14} color={theme.primary} />
+            <Text
+              numberOfLines={1}
+              maxFontSizeMultiplier={1.1}
+              style={[styles.clearBtnLabel, { color: theme.primary }]}
+            >
+              Xóa màu
+            </Text>
+          </AppPressable>
+        ) : null}
+      </View>
+
+      {/* Tầng 3: 4 nút hành động rộng đều */}
+      <View style={styles.actionsRow}>
+        {actions.map((action) => {
           const Icon = action.icon;
           return (
-            <Pressable
+            <AppPressable
               key={action.label}
               onPress={action.onPress}
+              haptic="light"
               accessibilityRole="button"
               accessibilityLabel={action.label}
-              style={({ pressed }) => ({
-                flex: 1,
-                ...BUTTON_PADDING.selectionAction,
-                backgroundColor: action.accent
-                  ? theme.primary
-                  : pressed
-                    ? theme.surfaceHigh
+              style={[
+                styles.actionTile,
+                {
+                  backgroundColor: action.accent
+                    ? theme.primary
                     : theme.surfaceLow,
-                borderWidth: action.accent ? 0 : 1,
-                borderColor: theme.borderSubtle,
-                alignItems: "center",
-                justifyContent: "center",
-                opacity: pressed ? 0.84 : 1,
-              })}
+                  borderWidth: action.accent ? 0 : 1,
+                  borderColor: theme.borderSubtle,
+                },
+              ]}
             >
               <Icon
                 size={18}
@@ -224,19 +231,121 @@ export function VerseSelectionBar({
               />
               <Text
                 numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.85}
                 maxFontSizeMultiplier={1.15}
-                style={{
-                  fontFamily: FONT_FAMILY.sansSemiBold,
-                  fontSize: 12,
-                  color: action.accent ? theme.onPrimary : theme.primary,
-                }}
+                style={[
+                  styles.actionLabel,
+                  { color: action.accent ? theme.onPrimary : theme.primary },
+                ]}
               >
                 {action.label}
               </Text>
-            </Pressable>
+            </AppPressable>
           );
         })}
       </View>
-    </View>
+    </Animated.View>
   );
 }
+
+const styles = StyleSheet.create({
+  container: {
+    position: "absolute",
+    left: BUTTON_PADDING.selectionBar.margin,
+    right: BUTTON_PADDING.selectionBar.margin,
+    bottom: BUTTON_PADDING.selectionBar.margin,
+    borderRadius: BUTTON_PADDING.selectionBar.borderRadius,
+    paddingHorizontal: BUTTON_PADDING.selectionBar.paddingHorizontal,
+    paddingVertical: BUTTON_PADDING.selectionBar.paddingVertical,
+    borderWidth: 1,
+    shadowColor: "#1b1d0e",
+    shadowOpacity: 0.18,
+    shadowRadius: 22,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 10,
+    gap: BUTTON_PADDING.selectionBar.gap,
+  },
+  headerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  refGroup: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    flex: 1,
+  },
+  refPill: {
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: 999,
+    maxWidth: "74%",
+  },
+  refText: {
+    fontFamily: FONT_FAMILY.sansBold,
+    fontSize: 12,
+  },
+  countBadge: {
+    fontFamily: FONT_FAMILY.sansMedium,
+    fontSize: 11.5,
+  },
+  closeBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  paletteRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+  },
+  swatchesGroup: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  swatch: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  clearBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  clearBtnLabel: {
+    fontFamily: FONT_FAMILY.sansSemiBold,
+    fontSize: 12,
+  },
+  actionsRow: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  actionTile: {
+    flex: 1,
+    minHeight: BUTTON_PADDING.selectionAction.minHeight,
+    paddingVertical: BUTTON_PADDING.selectionAction.paddingVertical,
+    paddingHorizontal: BUTTON_PADDING.selectionAction.paddingHorizontal,
+    borderRadius: BUTTON_PADDING.selectionAction.borderRadius,
+    gap: BUTTON_PADDING.selectionAction.gap,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  actionLabel: {
+    fontFamily: FONT_FAMILY.sansSemiBold,
+    fontSize: 12,
+  },
+});

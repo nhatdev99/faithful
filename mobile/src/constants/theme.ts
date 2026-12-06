@@ -1,7 +1,9 @@
-import { HighlightColorId, ThemeMode } from "../types";
+import { HighlightColorId, SeasonalThemeId, ThemeMode } from "../types";
+import { SEASONAL_THEMES } from "./seasonal-themes";
 
 export interface ThemePalette {
   mode: ThemeMode;
+  seasonId: SeasonalThemeId;
   label: string;
   isDark: boolean;
   statusBarStyle: "dark" | "light";
@@ -25,7 +27,7 @@ export interface ThemePalette {
   tertiary: string;
 
   // Featured high-emphasis cards (e.g. "Tiếp tục đọc", "Đi thẳng tới đoạn")
-  // Always guaranteed dark-on-light or light-on-dark with >= 7:1 AAA legibility
+  // Always guaranteed >= 7:1 AAA legibility across all 21 surface x season combinations
   featuredCard: string;
   onFeaturedCard: string;
   onFeaturedCardAccent: string;
@@ -52,6 +54,7 @@ export interface ThemePalette {
 export const THEME_PALETTES: Record<ThemeMode, ThemePalette> = {
   light: {
     mode: "light",
+    seasonId: "default",
     label: "Sáng",
     isDark: false,
     statusBarStyle: "dark",
@@ -99,6 +102,7 @@ export const THEME_PALETTES: Record<ThemeMode, ThemePalette> = {
   },
   sepia: {
     mode: "sepia",
+    seasonId: "default",
     label: "Giấy ấm",
     isDark: false,
     statusBarStyle: "dark",
@@ -146,6 +150,7 @@ export const THEME_PALETTES: Record<ThemeMode, ThemePalette> = {
   },
   dark: {
     mode: "dark",
+    seasonId: "default",
     label: "Tối",
     isDark: true,
     statusBarStyle: "light",
@@ -193,6 +198,27 @@ export const THEME_PALETTES: Record<ThemeMode, ThemePalette> = {
   },
 };
 
+/**
+ * Kết hợp Trục 1 (Nền đọc Sáng/Giấy ấm/Tối) với Trục 2 (Sắc thái 7 Kỳ lễ Tin Lành)
+ * thành 1 trong 21 bảng màu chuẩn Sacred Grace đạt tương phản WCAG AA/AAA.
+ */
+export function resolveThemePalette(
+  mode: ThemeMode,
+  seasonId: SeasonalThemeId = "default"
+): ThemePalette {
+  const base = THEME_PALETTES[mode] ?? THEME_PALETTES.light;
+  const season = SEASONAL_THEMES[seasonId];
+  if (!season || !season.overrides) {
+    return base;
+  }
+  const overrides = season.overrides[mode] ?? season.overrides.light;
+  return {
+    ...base,
+    seasonId,
+    ...overrides,
+  };
+}
+
 export const FONT_FAMILY = {
   serifRegular: "NotoSerif_400Regular",
   serifItalic: "NotoSerif_400Regular_Italic",
@@ -202,6 +228,23 @@ export const FONT_FAMILY = {
   sansMedium: "Manrope_500Medium",
   sansSemiBold: "Manrope_600SemiBold",
   sansBold: "Manrope_700Bold",
+} as const;
+
+export const SPACE = {
+  xs: 4,
+  sm: 8,
+  md: 12,
+  lg: 16,
+  xl: 20,
+  xxl: 24,
+} as const;
+
+export const RADIUS = {
+  sm: 10,
+  md: 14,
+  lg: 18,
+  xl: 22,
+  full: 999,
 } as const;
 
 export const TOUCH_TARGET = {
@@ -214,22 +257,22 @@ export const TOUCH_TARGET = {
 export const BUTTON_PADDING = {
   quickTile: {
     paddingVertical: 14,
-    paddingHorizontal: 8,
+    paddingHorizontal: 6,
     minHeight: TOUCH_TARGET.quickTile,
     borderRadius: 16,
     gap: 8,
   },
   selectionBar: {
-    margin: 16,
+    margin: 14,
     paddingHorizontal: 16,
     paddingVertical: 14,
     borderRadius: 22,
-    gap: 14,
+    gap: 12,
   },
   selectionAction: {
     minHeight: TOUCH_TARGET.actionTile,
     paddingVertical: 10,
-    paddingHorizontal: 8,
+    paddingHorizontal: 6,
     borderRadius: 14,
     gap: 6,
   },

@@ -14,18 +14,23 @@ import {
   Search,
 } from "lucide-react-native";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BibleSearchModal } from "../../components/bible/BibleSearchModal";
 import { ProgressRing } from "../../components/profile/ProgressRing";
+import { SeasonalBannerCard } from "../../components/seasonal/SeasonalMotif";
 import { ArmorBadge } from "../../components/streak/ArmorBadge";
 import { StreakRoadmapModal } from "../../components/streak/StreakRoadmapModal";
+import { AppPressable } from "../../components/ui/AppPressable";
 import { HelpIconButton } from "../../components/ui/HelpIconButton";
 import { useTheme } from "../../components/ui/ThemeContext";
 import { useToast } from "../../components/ui/ToastContext";
-import { getBookName, TOTAL_BIBLE_CHAPTERS } from "../../constants/book-index";
+import {
+  getBookName,
+  TOTAL_BIBLE_CHAPTERS,
+} from "../../constants/book-index";
 import { getArmorProgress } from "../../constants/streak-tiers";
-import { BUTTON_PADDING, FONT_FAMILY } from "../../constants/theme";
+import { BUTTON_PADDING, FONT_FAMILY, TOUCH_TARGET } from "../../constants/theme";
 import { getNotes } from "../../services/note-service";
 import {
   getStreak,
@@ -41,8 +46,19 @@ import {
 } from "../../services/verse-of-day-service";
 import { useBibleReaderStore } from "../../store/bible-reader-store";
 import { Note, Streak, VerseCollection, VerseOfDay } from "../../types";
-import { getLocalDateKeyOffset, WEEK_LABELS_VI } from "../../utils/date-format";
+import {
+  getLocalDateKeyOffset,
+  WEEK_LABELS_VI,
+} from "../../utils/date-format";
 import { formatBibleReference } from "../../utils/reference-formatter";
+
+const EMPTY_STREAK: Streak = {
+  currentStreak: 0,
+  longestStreak: 0,
+  totalReadDays: 0,
+  lastReadDate: null,
+  todayReadCompleted: false,
+};
 
 export default function HomeScreen() {
   const { theme } = useTheme();
@@ -51,19 +67,18 @@ export default function HomeScreen() {
   const router = useRouter();
 
   const currentPosition = useBibleReaderStore((s) => s.currentPosition);
+  const storeStreak = useBibleReaderStore((s) => s.streak);
   const goTo = useBibleReaderStore((s) => s.goTo);
   const setShareDraft = useBibleReaderStore((s) => s.setShareDraft);
-  const bumpDataRevision = useBibleReaderStore((s) => s.bumpDataRevision);
-  const dataRevision = useBibleReaderStore((s) => s.dataRevision);
+  const bumpDomain = useBibleReaderStore((s) => s.bumpDomain);
+  const versesRev = useBibleReaderStore((s) => s.revisions.verses);
+  const notesRev = useBibleReaderStore((s) => s.revisions.notes);
+  const streakRev = useBibleReaderStore((s) => s.revisions.streak);
 
-  const [verseOfDay, setVerseOfDay] = useState<VerseOfDay>(FALLBACK_VERSE_OF_DAY);
-  const [streak, setStreak] = useState<Streak>({
-    currentStreak: 0,
-    longestStreak: 0,
-    totalReadDays: 0,
-    lastReadDate: null,
-    todayReadCompleted: false,
-  });
+  const [verseOfDay, setVerseOfDay] = useState<VerseOfDay>(
+    FALLBACK_VERSE_OF_DAY
+  );
+  const [localStreak, setLocalStreak] = useState<Streak>(EMPTY_STREAK);
   const [uniqueChapters, setUniqueChapters] = useState(0);
   const [favoriteVerses, setFavoriteVerses] = useState<VerseCollection[]>([]);
   const [recentNotes, setRecentNotes] = useState<Note[]>([]);
@@ -90,7 +105,7 @@ export default function HomeScreen() {
       .then(([votd, streakData, readChapters, verses, notes]) => {
         if (!active) return;
         setVerseOfDay(votd);
-        setStreak(streakData);
+        setLocalStreak(streakData);
         setUniqueChapters(readChapters);
         setFavoriteVerses(verses);
         setRecentNotes(notes);
@@ -102,7 +117,9 @@ export default function HomeScreen() {
     return () => {
       active = false;
     };
-  }, [focusTick, dataRevision]);
+  }, [focusTick, versesRev, notesRev, streakRev]);
+
+  const streak = storeStreak ?? localStreak;
 
   const weeklyTiles = useMemo(() => {
     const completedOffsets = new Set<number>();
@@ -161,9 +178,11 @@ export default function HomeScreen() {
       text: verseOfDay.text,
       collectionName: "Yêu thích",
     });
-    bumpDataRevision();
+    bumpDomain("verses");
     showToast(
-      alreadyExisted ? "Câu gốc này đã có trong danh sách" : "Đã lưu câu gốc",
+      alreadyExisted
+        ? "Câu gốc này đã có trong danh sách"
+        : "Đã lưu câu gốc",
       alreadyExisted ? "info" : "success"
     );
   };
@@ -190,69 +209,57 @@ export default function HomeScreen() {
   const currentBookName = getBookName(currentPosition.bookId);
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.background }}>
+    <View style={[styles.screen, { backgroundColor: theme.background }]}>
+      {/* Fixed Safe-Area Top Bar (ngăn chữ Trung Tín trượt lên StatusBar khi cuộn hoặc mở modal) */}
+      <View
+        style={[
+          styles.topBar,
+          {
+            paddingTop: insets.top + 8,
+            backgroundColor: theme.background,
+          },
+        ]}
+      >
+        <Text style={[styles.brandTitle, { color: theme.primary }]}>
+          Trung Tín
+        </Text>
+
+        <AppPressable
+          onPress={() => setSearchOpen(true)}
+          haptic="selection"
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          accessibilityRole="button"
+          accessibilityLabel="Tìm kiếm Kinh Thánh"
+          style={[
+            styles.searchCircleBtn,
+            {
+              backgroundColor: theme.card,
+              borderColor: theme.borderSubtle,
+            },
+          ]}
+        >
+          <Search size={20} color={theme.primary} strokeWidth={2} />
+        </AppPressable>
+      </View>
+
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{
-          paddingTop: insets.top + 12,
-          paddingHorizontal: 20,
-          paddingBottom: 32,
-          gap: 20,
-        }}
+        contentContainerStyle={styles.scrollContent}
       >
-        {/* Top Bar */}
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
-          }}
-        >
-          <Text
-            style={{
-              fontFamily: FONT_FAMILY.serifBold,
-              fontSize: 26,
-              color: theme.primary,
-              letterSpacing: -0.3,
-            }}
-          >
-            Trung Tín
-          </Text>
-
-          <Pressable
-            onPress={() => setSearchOpen(true)}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            accessibilityRole="button"
-            accessibilityLabel="Tìm kiếm Kinh Thánh"
-            style={({ pressed }) => ({
-              width: 44,
-              height: 44,
-              borderRadius: 22,
-              backgroundColor: pressed ? theme.surfaceHigh : theme.card,
-              borderWidth: 1,
-              borderColor: theme.borderSubtle,
-              alignItems: "center",
-              justifyContent: "center",
-            })}
-          >
-            <Search size={20} color={theme.primary} strokeWidth={2} />
-          </Pressable>
-        </View>
+        {/* Seasonal Holiday Banner (chỉ hiện tinh tế khi đang trong kỳ lễ Tin Lành) */}
+        <SeasonalBannerCard
+          onOpenSeasonVerse={(bId, ch, v) => void handleOpenVerse(bId, ch, v)}
+        />
 
         {/* Hero: Verse of the Day */}
         <View
-          style={{
-            borderRadius: 20,
-            overflow: "hidden",
-            backgroundColor: theme.card,
-            borderWidth: 1,
-            borderColor: theme.borderSubtle,
-            shadowColor: "#1b1d0e",
-            shadowOpacity: 0.06,
-            shadowRadius: 20,
-            shadowOffset: { width: 0, height: 8 },
-            elevation: 3,
-          }}
+          style={[
+            styles.votdOuter,
+            {
+              backgroundColor: theme.card,
+              borderColor: theme.borderSubtle,
+            },
+          ]}
         >
           <LinearGradient
             colors={
@@ -264,40 +271,18 @@ export default function HomeScreen() {
             }
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
-            style={{
-              padding: 22,
-              paddingLeft: 26,
-              gap: 14,
-            }}
+            style={styles.votdGradient}
           >
-            {/* Signature Sacred Grace vertical gold accent bar */}
+            {/* Signature Sacred Grace vertical accent bar */}
             <View
-              style={{
-                position: "absolute",
-                left: 0,
-                top: 0,
-                bottom: 0,
-                width: 4,
-                backgroundColor: theme.secondary,
-              }}
+              style={[
+                styles.votdLeftBar,
+                { backgroundColor: theme.secondary },
+              ]}
             />
 
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "space-between",
-              }}
-            >
-              <Text
-                style={{
-                  fontFamily: FONT_FAMILY.sansBold,
-                  fontSize: 11,
-                  letterSpacing: 1.4,
-                  textTransform: "uppercase",
-                  color: theme.secondary,
-                }}
-              >
+            <View style={styles.rowBetween}>
+              <Text style={[styles.votdKicker, { color: theme.secondary }]}>
                 Câu gốc hôm nay
               </Text>
               <HelpIconButton
@@ -315,155 +300,111 @@ export default function HomeScreen() {
                   },
                   {
                     label: "Lưu",
-                    description: "Giữ lại câu gốc này trong mục Câu gốc của bạn.",
+                    description:
+                      "Giữ lại câu gốc này trong mục Câu gốc của bạn.",
                   },
                 ]}
               />
             </View>
 
-            <Pressable
+            <AppPressable
+              pressedScale={0.99}
               onPress={() =>
-                handleOpenVerse(
+                void handleOpenVerse(
                   verseOfDay.bookId,
                   verseOfDay.chapter,
                   verseOfDay.verse
                 )
               }
             >
-              <Text
-                style={{
-                  fontFamily: FONT_FAMILY.serifItalic,
-                  fontSize: 21,
-                  lineHeight: 33,
-                  color: theme.primary,
-                }}
-              >
+              <Text style={[styles.votdText, { color: theme.primary }]}>
                 “{verseOfDay.text}”
               </Text>
-              <Text
-                style={{
-                  fontFamily: FONT_FAMILY.sansSemiBold,
-                  fontSize: 13,
-                  color: theme.textMuted,
-                  marginTop: 10,
-                }}
-              >
+              <Text style={[styles.votdRef, { color: theme.textMuted }]}>
                 — {verseOfDay.reference}
               </Text>
-            </Pressable>
+            </AppPressable>
 
-            <View style={{ flexDirection: "row", gap: 10, marginTop: 4 }}>
-              <Pressable
+            <View style={styles.votdActions}>
+              <AppPressable
                 onPress={handleShareVerseOfDay}
+                haptic="light"
                 accessibilityRole="button"
                 accessibilityLabel="Chia sẻ hình ảnh câu gốc hôm nay"
-                style={({ pressed }) => ({
-                  ...BUTTON_PADDING.cta,
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  backgroundColor: theme.primary,
-                  opacity: pressed ? 0.85 : 1,
-                })}
+                style={[
+                  styles.ctaBtn,
+                  { backgroundColor: theme.primary },
+                ]}
               >
                 <ImageIcon size={16} color={theme.onPrimary} />
-                <Text
-                  style={{
-                    fontFamily: FONT_FAMILY.sansSemiBold,
-                    fontSize: 14,
-                    color: theme.onPrimary,
-                  }}
-                >
+                <Text style={[styles.ctaBtnText, { color: theme.onPrimary }]}>
                   Chia sẻ
                 </Text>
-              </Pressable>
+              </AppPressable>
 
-              <Pressable
-                onPress={handleSaveVerseOfDay}
+              <AppPressable
+                onPress={() => void handleSaveVerseOfDay()}
+                haptic="light"
                 accessibilityRole="button"
                 accessibilityLabel="Lưu câu gốc hôm nay"
-                style={({ pressed }) => ({
-                  ...BUTTON_PADDING.cta,
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  backgroundColor: theme.surfaceContainer,
-                  borderWidth: 1,
-                  borderColor: theme.borderSubtle,
-                  opacity: pressed ? 0.8 : 1,
-                })}
+                style={[
+                  styles.ctaBtn,
+                  {
+                    backgroundColor: theme.surfaceContainer,
+                    borderWidth: 1,
+                    borderColor: theme.borderSubtle,
+                  },
+                ]}
               >
                 <Bookmark size={16} color={theme.primary} />
-                <Text
-                  style={{
-                    fontFamily: FONT_FAMILY.sansSemiBold,
-                    fontSize: 14,
-                    color: theme.primary,
-                  }}
-                >
+                <Text style={[styles.ctaBtnText, { color: theme.primary }]}>
                   Lưu
                 </Text>
-              </Pressable>
+              </AppPressable>
             </View>
           </LinearGradient>
         </View>
 
-        {/* Continue Reading Card (verified WCAG AAA across Light / Sepia / Dark) */}
-        <Pressable
+        {/* Continue Reading Featured Card (WCAG AAA across all 21 palettes) */}
+        <AppPressable
           onPress={() => router.navigate("/(tabs)/bible")}
+          haptic="light"
           accessibilityRole="button"
           accessibilityLabel={`Tiếp tục đọc ${currentBookName} chương ${currentPosition.chapter}`}
-          style={({ pressed }) => ({
-            backgroundColor: theme.featuredCard,
-            borderRadius: 18,
-            padding: 20,
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 12,
-            opacity: pressed ? 0.9 : 1,
-          })}
+          style={[
+            styles.continueCard,
+            { backgroundColor: theme.featuredCard },
+          ]}
         >
-          <View style={{ flex: 1, gap: 4 }}>
+          <View style={styles.continueTextCol}>
             <Text
-              style={{
-                fontFamily: FONT_FAMILY.sansBold,
-                fontSize: 11,
-                letterSpacing: 1.2,
-                textTransform: "uppercase",
-                color: theme.onFeaturedCardAccent,
-              }}
+              style={[
+                styles.continueKicker,
+                { color: theme.onFeaturedCardAccent },
+              ]}
             >
               Tiếp tục đọc
             </Text>
             <Text
               numberOfLines={1}
-              style={{
-                fontFamily: FONT_FAMILY.serifBold,
-                fontSize: 20,
-                color: theme.onFeaturedCard,
-              }}
+              style={[styles.continueTitle, { color: theme.onFeaturedCard }]}
             >
               {currentBookName} • Chương {currentPosition.chapter}
             </Text>
           </View>
 
           <View
-            style={{
-              width: 44,
-              height: 44,
-              borderRadius: 14,
-              backgroundColor: theme.featuredActionBg,
-              alignItems: "center",
-              justifyContent: "center",
-            }}
+            style={[
+              styles.continueArrowBox,
+              { backgroundColor: theme.featuredActionBg },
+            ]}
           >
             <ArrowRight size={20} color={theme.onFeaturedAction} />
           </View>
-        </Pressable>
+        </AppPressable>
 
-        {/* 4 Quick Shortcuts (1 row, comfortable padding, crisp border separation) */}
-        <View style={{ flexDirection: "row", gap: 10 }}>
+        {/* 4 Quick Shortcuts (1 row, smart font scaling for 375px screens) */}
+        <View style={styles.quickRow}>
           {[
             {
               label: "Kinh Thánh",
@@ -474,81 +415,74 @@ export default function HomeScreen() {
               label: "Câu gốc",
               icon: Bookmark,
               onPress: () =>
-                router.push({ pathname: "/(tabs)/study", params: { tab: "verses" } }),
+                router.push({
+                  pathname: "/(tabs)/study",
+                  params: { tab: "verses" },
+                }),
             },
             {
               label: "Ghi chú",
               icon: PenLine,
               onPress: () =>
-                router.push({ pathname: "/(tabs)/study", params: { tab: "notes" } }),
+                router.push({
+                  pathname: "/(tabs)/study",
+                  params: { tab: "notes" },
+                }),
             },
             {
               label: "Bài giảng",
               icon: ScrollText,
               onPress: () =>
-                router.push({ pathname: "/(tabs)/study", params: { tab: "sermons" } }),
+                router.push({
+                  pathname: "/(tabs)/study",
+                  params: { tab: "sermons" },
+                }),
             },
           ].map((item) => {
             const Icon = item.icon;
             return (
-              <Pressable
+              <AppPressable
                 key={item.label}
                 onPress={item.onPress}
+                haptic="selection"
                 accessibilityRole="button"
                 accessibilityLabel={item.label}
-                style={({ pressed }) => ({
-                  flex: 1,
-                  ...BUTTON_PADDING.quickTile,
-                  backgroundColor: pressed ? theme.surfaceHigh : theme.surfaceLow,
-                  borderWidth: 1,
-                  borderColor: theme.borderSubtle,
-                  alignItems: "center",
-                  justifyContent: "center",
-                })}
+                style={[
+                  styles.quickTile,
+                  {
+                    backgroundColor: theme.surfaceLow,
+                    borderColor: theme.borderSubtle,
+                  },
+                ]}
               >
                 <Icon size={22} color={theme.primary} strokeWidth={1.9} />
                 <Text
                   numberOfLines={1}
-                  maxFontSizeMultiplier={1.15}
-                  style={{
-                    fontFamily: FONT_FAMILY.sansSemiBold,
-                    fontSize: 12,
-                    color: theme.text,
-                  }}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.82}
+                  maxFontSizeMultiplier={1.1}
+                  style={[styles.quickLabel, { color: theme.text }]}
                 >
                   {item.label}
                 </Text>
-              </Pressable>
+              </AppPressable>
             );
           })}
         </View>
 
         {/* Daily Reading Habit (Streak & Armor of God) + Progress */}
         <View
-          style={{
-            backgroundColor: theme.surfaceLow,
-            borderRadius: 20,
-            padding: 20,
-            borderWidth: 1,
-            borderColor: theme.borderSubtle,
-            gap: 16,
-          }}
+          style={[
+            styles.habitCard,
+            {
+              backgroundColor: theme.surfaceLow,
+              borderColor: theme.borderSubtle,
+            },
+          ]}
         >
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-            }}
-          >
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-              <Text
-                style={{
-                  fontFamily: FONT_FAMILY.serifBold,
-                  fontSize: 18,
-                  color: theme.primary,
-                }}
-              >
+          <View style={styles.rowBetween}>
+            <View style={styles.titleWithHelp}>
+              <Text style={[styles.sectionTitle, { color: theme.primary }]}>
                 Hành trình hằng ngày
               </Text>
               <HelpIconButton
@@ -568,48 +502,31 @@ export default function HomeScreen() {
               />
             </View>
 
-            <View style={{ flexDirection: "row", alignItems: "baseline", gap: 4 }}>
-              <Text
-                style={{
-                  fontFamily: FONT_FAMILY.serifBold,
-                  fontSize: 28,
-                  color: theme.secondary,
-                }}
-              >
+            <View style={styles.streakCounter}>
+              <Text style={[styles.streakNum, { color: theme.secondary }]}>
                 {streak.currentStreak}
               </Text>
-              <Text
-                style={{
-                  fontFamily: FONT_FAMILY.sansBold,
-                  fontSize: 11,
-                  textTransform: "uppercase",
-                  color: theme.secondary,
-                }}
-              >
+              <Text style={[styles.streakUnit, { color: theme.secondary }]}>
                 ngày
               </Text>
             </View>
           </View>
 
-          {/* Tappable Armor Tier Strip -> opens StreakRoadmapModal */}
-          <Pressable
+          {/* Tappable Armor Tier Strip */}
+          <AppPressable
             onPress={() => setRoadmapOpen(true)}
+            haptic="selection"
             accessibilityRole="button"
             accessibilityLabel={`Xem lộ trình Khí giới Đức Chúa Trời, hiện tại: ${armorProgress.displayTitle}`}
-            style={({ pressed }) => ({
-              flexDirection: "row",
-              alignItems: "center",
-              backgroundColor: theme.card,
-              borderRadius: 14,
-              paddingHorizontal: 14,
-              paddingVertical: 12,
-              borderWidth: 1,
-              borderColor: streak.todayReadCompleted
-                ? theme.secondary
-                : theme.borderSubtle,
-              gap: 12,
-              opacity: pressed ? 0.85 : 1,
-            })}
+            style={[
+              styles.innerStripCard,
+              {
+                backgroundColor: theme.card,
+                borderColor: streak.todayReadCompleted
+                  ? theme.secondary
+                  : theme.borderSubtle,
+              },
+            ]}
           >
             <ArmorBadge
               tierId={armorProgress.currentTier?.id ?? "none"}
@@ -617,45 +534,25 @@ export default function HomeScreen() {
               variant={armorProgress.currentTier ? "filled" : "locked"}
               glow={streak.todayReadCompleted}
             />
-            <View style={{ flex: 1, gap: 4 }}>
-              <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: 6,
-                }}
-              >
+            <View style={styles.armorInfo}>
+              <View style={styles.armorTopRow}>
                 <Text
                   numberOfLines={1}
-                  style={{
-                    fontFamily: FONT_FAMILY.serifBold,
-                    fontSize: 15,
-                    color: theme.primary,
-                    flexShrink: 1,
-                  }}
+                  style={[styles.armorTitle, { color: theme.primary }]}
                 >
                   {armorProgress.displayTitle}
                 </Text>
-                <Text
-                  style={{
-                    fontFamily: FONT_FAMILY.sansBold,
-                    fontSize: 11,
-                    color: theme.secondary,
-                  }}
-                >
+                <Text style={[styles.armorRemaining, { color: theme.secondary }]}>
                   {armorProgress.nextTier
                     ? `Còn ${armorProgress.daysToNext} ngày`
                     : "Trọn bộ"}
                 </Text>
               </View>
               <View
-                style={{
-                  height: 5,
-                  borderRadius: 3,
-                  backgroundColor: theme.surfaceHigh,
-                  overflow: "hidden",
-                }}
+                style={[
+                  styles.armorTrack,
+                  { backgroundColor: theme.surfaceHigh },
+                ]}
               >
                 <View
                   style={{
@@ -671,11 +568,7 @@ export default function HomeScreen() {
               </View>
               <Text
                 numberOfLines={1}
-                style={{
-                  fontFamily: FONT_FAMILY.sansMedium,
-                  fontSize: 12,
-                  color: theme.textMuted,
-                }}
+                style={[styles.armorNext, { color: theme.textMuted }]}
               >
                 {armorProgress.nextTier
                   ? `Tiếp theo: ${armorProgress.nextTier.name} (${armorProgress.nextTier.minDays} ngày)`
@@ -683,68 +576,68 @@ export default function HomeScreen() {
               </Text>
             </View>
             <ChevronRight size={18} color={theme.textSubtle} />
-          </Pressable>
+          </AppPressable>
 
           {/* 7 day tiles */}
-          <View style={{ flexDirection: "row", gap: 6 }}>
+          <View style={styles.weekRow}>
             {weeklyTiles.map((tile) => {
               const needsTodayReminder =
                 tile.isToday && !tile.isCompleted && streak.currentStreak > 0;
               return (
                 <View
                   key={tile.key}
-                  style={{
-                    flex: 1,
-                    aspectRatio: 0.92,
-                    borderRadius: 12,
-                    backgroundColor: tile.isCompleted
-                      ? theme.card
-                      : tile.isToday
-                        ? theme.secondarySoft
-                        : theme.background,
-                    borderWidth: needsTodayReminder ? 1.5 : tile.isCompleted ? 1 : 0,
-                    borderStyle: needsTodayReminder ? "dashed" : "solid",
-                    borderColor: needsTodayReminder
-                      ? theme.secondary
-                      : theme.borderSubtle,
-                    alignItems: "center",
-                    justifyContent: "center",
-                    gap: 4,
-                    opacity: tile.isCompleted || tile.isToday ? 1 : 0.72,
-                  }}
+                  style={[
+                    styles.weekTile,
+                    {
+                      backgroundColor: tile.isCompleted
+                        ? theme.card
+                        : tile.isToday
+                          ? theme.secondarySoft
+                          : theme.background,
+                      borderWidth: needsTodayReminder
+                        ? 1.5
+                        : tile.isCompleted
+                          ? 1
+                          : 0,
+                      borderStyle: needsTodayReminder ? "dashed" : "solid",
+                      borderColor: needsTodayReminder
+                        ? theme.secondary
+                        : theme.borderSubtle,
+                      opacity: tile.isCompleted || tile.isToday ? 1 : 0.72,
+                    },
+                  ]}
                 >
                   <Text
-                    style={{
-                      fontFamily: FONT_FAMILY.sansBold,
-                      fontSize: 10,
-                      color: tile.isToday ? theme.primary : theme.textSubtle,
-                    }}
+                    style={[
+                      styles.weekTileLabel,
+                      {
+                        color: tile.isToday ? theme.primary : theme.textSubtle,
+                      },
+                    ]}
                   >
                     {tile.label}
                   </Text>
                   {tile.isCompleted ? (
                     <View
-                      style={{
-                        width: 20,
-                        height: 20,
-                        borderRadius: 10,
-                        backgroundColor: theme.secondary,
-                        alignItems: "center",
-                        justifyContent: "center",
-                      }}
+                      style={[
+                        styles.checkCircle,
+                        { backgroundColor: theme.secondary },
+                      ]}
                     >
-                      <Check size={12} color={theme.onSecondary} strokeWidth={3} />
+                      <Check
+                        size={12}
+                        color={theme.onSecondary}
+                        strokeWidth={3}
+                      />
                     </View>
                   ) : tile.isToday ? (
                     <Clock size={16} color={theme.secondary} />
                   ) : (
                     <View
-                      style={{
-                        width: 6,
-                        height: 6,
-                        borderRadius: 3,
-                        backgroundColor: theme.border,
-                      }}
+                      style={[
+                        styles.weekDot,
+                        { backgroundColor: theme.border },
+                      ]}
                     />
                   )}
                 </View>
@@ -753,249 +646,180 @@ export default function HomeScreen() {
           </View>
 
           {/* Compact progress strip */}
-          <Pressable
+          <AppPressable
             onPress={() => router.navigate("/(tabs)/profile")}
-            style={({ pressed }) => ({
-              flexDirection: "row",
-              alignItems: "center",
-              backgroundColor: theme.card,
-              borderRadius: 14,
-              padding: 14,
-              borderWidth: 1,
-              borderColor: theme.borderSubtle,
-              gap: 16,
-              opacity: pressed ? 0.85 : 1,
-            })}
+            haptic="selection"
+            style={[
+              styles.progressStrip,
+              {
+                backgroundColor: theme.card,
+                borderColor: theme.borderSubtle,
+              },
+            ]}
           >
-            <ProgressRing percent={progressPercent} size={72} strokeWidth={6} subtitle="đã đọc" />
-            <View style={{ flex: 1, gap: 4 }}>
-              <Text
-                style={{
-                  fontFamily: FONT_FAMILY.sansBold,
-                  fontSize: 14,
-                  color: theme.primary,
-                }}
-              >
+            <ProgressRing
+              percent={progressPercent}
+              size={72}
+              strokeWidth={6}
+              subtitle="đã đọc"
+            />
+            <View style={styles.progressTextCol}>
+              <Text style={[styles.progressTitle, { color: theme.primary }]}>
                 Tiến độ Kinh Thánh
               </Text>
-              <Text
-                style={{
-                  fontFamily: FONT_FAMILY.sansMedium,
-                  fontSize: 13,
-                  color: theme.textMuted,
-                }}
-              >
+              <Text style={[styles.progressSub, { color: theme.textMuted }]}>
                 {uniqueChapters} / {TOTAL_BIBLE_CHAPTERS} chương
               </Text>
             </View>
             <ArrowRight size={18} color={theme.textSubtle} />
-          </Pressable>
+          </AppPressable>
         </View>
 
         {/* Favorite Verses Preview */}
-        <View style={{ gap: 12 }}>
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-            }}
-          >
-            <Text
-              style={{
-                fontFamily: FONT_FAMILY.serifBold,
-                fontSize: 19,
-                color: theme.primary,
-              }}
-            >
+        <View style={styles.sectionBlock}>
+          <View style={styles.rowBetween}>
+            <Text style={[styles.listHeading, { color: theme.primary }]}>
               Câu gốc yêu thích
             </Text>
-            <Pressable
+            <AppPressable
               onPress={() =>
-                router.push({ pathname: "/(tabs)/study", params: { tab: "verses" } })
+                router.push({
+                  pathname: "/(tabs)/study",
+                  params: { tab: "verses" },
+                })
               }
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             >
-              <Text
-                style={{
-                  fontFamily: FONT_FAMILY.sansBold,
-                  fontSize: 13,
-                  color: theme.secondary,
-                }}
-              >
+              <Text style={[styles.seeAllText, { color: theme.secondary }]}>
                 Xem tất cả
               </Text>
-            </Pressable>
+            </AppPressable>
           </View>
 
           {favoriteVerses.length === 0 ? (
             <View
-              style={{
-                backgroundColor: theme.surfaceLow,
-                borderRadius: 16,
-                padding: 18,
-              }}
+              style={[
+                styles.emptyCard,
+                { backgroundColor: theme.surfaceLow },
+              ]}
             >
-              <Text
-                style={{
-                  fontFamily: FONT_FAMILY.sansMedium,
-                  fontSize: 14,
-                  color: theme.textSubtle,
-                }}
-              >
+              <Text style={[styles.emptyCardText, { color: theme.textSubtle }]}>
                 Chưa có câu gốc đã lưu.
               </Text>
             </View>
           ) : (
-            <View style={{ gap: 10 }}>
+            <View style={styles.previewList}>
               {favoriteVerses.map((v) => (
-                <Pressable
+                <AppPressable
                   key={v.id}
-                  onPress={() => handleOpenVerse(v.bookId, v.chapter, v.verse)}
-                  style={{
-                    backgroundColor: theme.card,
-                    borderRadius: 16,
-                    padding: 16,
-                    borderLeftWidth: 3,
-                    borderLeftColor: theme.secondary,
-                    gap: 10,
-                  }}
+                  pressedScale={0.985}
+                  onPress={() => void handleOpenVerse(v.bookId, v.chapter, v.verse)}
+                  style={[
+                    styles.favVerseCard,
+                    {
+                      backgroundColor: theme.card,
+                      borderLeftColor: theme.secondary,
+                      borderColor: theme.borderSubtle,
+                    },
+                  ]}
                 >
                   <Text
                     numberOfLines={3}
-                    style={{
-                      fontFamily: FONT_FAMILY.serifItalic,
-                      fontSize: 16,
-                      lineHeight: 26,
-                      color: theme.primary,
-                    }}
+                    style={[styles.favVerseText, { color: theme.primary }]}
                   >
                     “{v.text}”
                   </Text>
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                    }}
-                  >
+                  <View style={styles.rowBetween}>
                     <Text
-                      style={{
-                        fontFamily: FONT_FAMILY.sansBold,
-                        fontSize: 12,
-                        color: theme.textSubtle,
-                      }}
+                      style={[styles.favVerseRef, { color: theme.textSubtle }]}
                     >
                       {formatBibleReference(v.bookId, v.chapter, v.verse)}
                     </Text>
-                    <Pressable
+                    <AppPressable
                       onPress={() => handleShareSavedVerse(v)}
                       hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                       accessibilityRole="button"
                       accessibilityLabel="Chia sẻ câu gốc thành ảnh"
-                      style={{ padding: 4 }}
+                      style={styles.shareIconBtn}
                     >
                       <ImageIcon size={17} color={theme.secondary} />
-                    </Pressable>
+                    </AppPressable>
                   </View>
-                </Pressable>
+                </AppPressable>
               ))}
             </View>
           )}
         </View>
 
         {/* Recent Notes Preview */}
-        <View style={{ gap: 12 }}>
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-            }}
-          >
-            <Text
-              style={{
-                fontFamily: FONT_FAMILY.serifBold,
-                fontSize: 19,
-                color: theme.primary,
-              }}
-            >
+        <View style={styles.sectionBlock}>
+          <View style={styles.rowBetween}>
+            <Text style={[styles.listHeading, { color: theme.primary }]}>
               Ghi chú gần đây
             </Text>
-            <Pressable
+            <AppPressable
               onPress={() => router.push("/note-editor")}
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               accessibilityRole="button"
               accessibilityLabel="Tạo ghi chú mới"
-              style={{
-                width: 34,
-                height: 34,
-                borderRadius: 17,
-                backgroundColor: theme.surfaceContainer,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
+              style={[
+                styles.addNoteBtn,
+                { backgroundColor: theme.surfaceContainer },
+              ]}
             >
               <Plus size={18} color={theme.primary} />
-            </Pressable>
+            </AppPressable>
           </View>
 
           {recentNotes.length === 0 ? (
             <View
-              style={{
-                backgroundColor: theme.surfaceLow,
-                borderRadius: 16,
-                padding: 18,
-              }}
+              style={[
+                styles.emptyCard,
+                { backgroundColor: theme.surfaceLow },
+              ]}
             >
-              <Text
-                style={{
-                  fontFamily: FONT_FAMILY.sansMedium,
-                  fontSize: 14,
-                  color: theme.textSubtle,
-                }}
-              >
+              <Text style={[styles.emptyCardText, { color: theme.textSubtle }]}>
                 Chưa có ghi chú nào.
               </Text>
             </View>
           ) : (
-            <View style={{ gap: 10 }}>
+            <View style={styles.previewList}>
               {recentNotes.map((note) => (
-                <Pressable
+                <AppPressable
                   key={note.id}
+                  pressedScale={0.985}
                   onPress={() =>
-                    router.push({ pathname: "/note-editor", params: { id: note.id } })
+                    router.push({
+                      pathname: "/note-editor",
+                      params: { id: note.id },
+                    })
                   }
-                  style={{
-                    backgroundColor: theme.card,
-                    borderRadius: 16,
-                    padding: 16,
-                    gap: 6,
-                  }}
+                  style={[
+                    styles.noteCard,
+                    {
+                      backgroundColor: theme.card,
+                      borderColor: theme.borderSubtle,
+                    },
+                  ]}
                 >
                   <Text
                     numberOfLines={1}
-                    style={{
-                      fontFamily: FONT_FAMILY.sansBold,
-                      fontSize: 15,
-                      color: theme.primary,
-                    }}
+                    style={[styles.noteTitle, { color: theme.primary }]}
                   >
                     {note.title ||
-                      formatBibleReference(note.bookId, note.chapter, note.verse)}
+                      formatBibleReference(
+                        note.bookId,
+                        note.chapter,
+                        note.verse
+                      )}
                   </Text>
                   <Text
                     numberOfLines={2}
-                    style={{
-                      fontFamily: FONT_FAMILY.sansRegular,
-                      fontSize: 13,
-                      lineHeight: 20,
-                      color: theme.textMuted,
-                    }}
+                    style={[styles.noteBody, { color: theme.textMuted }]}
                   >
                     {note.content.replace(/[#>*_-]/g, "").trim()}
                   </Text>
-                </Pressable>
+                </AppPressable>
               ))}
             </View>
           )}
@@ -1018,3 +842,323 @@ export default function HomeScreen() {
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+  },
+  topBar: {
+    paddingHorizontal: 20,
+    paddingBottom: 10,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  brandTitle: {
+    fontFamily: FONT_FAMILY.serifBold,
+    fontSize: 26,
+    letterSpacing: -0.3,
+  },
+  searchCircleBtn: {
+    width: TOUCH_TARGET.min,
+    height: TOUCH_TARGET.min,
+    borderRadius: 22,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  scrollContent: {
+    paddingHorizontal: 20,
+    paddingTop: 8,
+    paddingBottom: 32,
+    gap: 18,
+  },
+  rowBetween: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  votdOuter: {
+    borderRadius: 20,
+    overflow: "hidden",
+    borderWidth: 1,
+    shadowColor: "#1b1d0e",
+    shadowOpacity: 0.06,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 3,
+  },
+  votdGradient: {
+    padding: 22,
+    paddingLeft: 26,
+    gap: 14,
+  },
+  votdLeftBar: {
+    position: "absolute",
+    left: 0,
+    top: 0,
+    bottom: 0,
+    width: 4,
+  },
+  votdKicker: {
+    fontFamily: FONT_FAMILY.sansBold,
+    fontSize: 11,
+    letterSpacing: 1.4,
+    textTransform: "uppercase",
+  },
+  votdText: {
+    fontFamily: FONT_FAMILY.serifItalic,
+    fontSize: 21,
+    lineHeight: 33,
+  },
+  votdRef: {
+    fontFamily: FONT_FAMILY.sansSemiBold,
+    fontSize: 13,
+    marginTop: 10,
+  },
+  votdActions: {
+    flexDirection: "row",
+    gap: 10,
+    marginTop: 4,
+  },
+  ctaBtn: {
+    minHeight: BUTTON_PADDING.cta.minHeight,
+    paddingVertical: BUTTON_PADDING.cta.paddingVertical,
+    paddingHorizontal: BUTTON_PADDING.cta.paddingHorizontal,
+    borderRadius: BUTTON_PADDING.cta.borderRadius,
+    gap: BUTTON_PADDING.cta.gap,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  ctaBtnText: {
+    fontFamily: FONT_FAMILY.sansSemiBold,
+    fontSize: 14,
+  },
+  continueCard: {
+    borderRadius: 18,
+    padding: 20,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+  },
+  continueTextCol: {
+    flex: 1,
+    gap: 4,
+  },
+  continueKicker: {
+    fontFamily: FONT_FAMILY.sansBold,
+    fontSize: 11,
+    letterSpacing: 1.2,
+    textTransform: "uppercase",
+  },
+  continueTitle: {
+    fontFamily: FONT_FAMILY.serifBold,
+    fontSize: 20,
+  },
+  continueArrowBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  quickRow: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  quickTile: {
+    flex: 1,
+    paddingVertical: BUTTON_PADDING.quickTile.paddingVertical,
+    paddingHorizontal: BUTTON_PADDING.quickTile.paddingHorizontal,
+    minHeight: BUTTON_PADDING.quickTile.minHeight,
+    borderRadius: BUTTON_PADDING.quickTile.borderRadius,
+    gap: BUTTON_PADDING.quickTile.gap,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  quickLabel: {
+    fontFamily: FONT_FAMILY.sansSemiBold,
+    fontSize: 12,
+    textAlign: "center",
+  },
+  habitCard: {
+    borderRadius: 20,
+    padding: 20,
+    borderWidth: 1,
+    gap: 16,
+  },
+  titleWithHelp: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  sectionTitle: {
+    fontFamily: FONT_FAMILY.serifBold,
+    fontSize: 18,
+  },
+  streakCounter: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    gap: 4,
+  },
+  streakNum: {
+    fontFamily: FONT_FAMILY.serifBold,
+    fontSize: 28,
+  },
+  streakUnit: {
+    fontFamily: FONT_FAMILY.sansBold,
+    fontSize: 11,
+    textTransform: "uppercase",
+  },
+  innerStripCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderWidth: 1,
+    gap: 12,
+  },
+  armorInfo: {
+    flex: 1,
+    gap: 4,
+  },
+  armorTopRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 6,
+  },
+  armorTitle: {
+    fontFamily: FONT_FAMILY.serifBold,
+    fontSize: 15,
+    flexShrink: 1,
+  },
+  armorRemaining: {
+    fontFamily: FONT_FAMILY.sansBold,
+    fontSize: 11,
+  },
+  armorTrack: {
+    height: 5,
+    borderRadius: 3,
+    overflow: "hidden",
+  },
+  armorNext: {
+    fontFamily: FONT_FAMILY.sansMedium,
+    fontSize: 12,
+  },
+  weekRow: {
+    flexDirection: "row",
+    gap: 6,
+  },
+  weekTile: {
+    flex: 1,
+    aspectRatio: 0.92,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 4,
+  },
+  weekTileLabel: {
+    fontFamily: FONT_FAMILY.sansBold,
+    fontSize: 10,
+  },
+  checkCircle: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  weekDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  progressStrip: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderRadius: 14,
+    padding: 14,
+    borderWidth: 1,
+    gap: 16,
+  },
+  progressTextCol: {
+    flex: 1,
+    gap: 4,
+  },
+  progressTitle: {
+    fontFamily: FONT_FAMILY.sansBold,
+    fontSize: 14,
+  },
+  progressSub: {
+    fontFamily: FONT_FAMILY.sansMedium,
+    fontSize: 13,
+  },
+  sectionBlock: {
+    gap: 12,
+  },
+  listHeading: {
+    fontFamily: FONT_FAMILY.serifBold,
+    fontSize: 19,
+  },
+  seeAllText: {
+    fontFamily: FONT_FAMILY.sansBold,
+    fontSize: 13,
+  },
+  emptyCard: {
+    borderRadius: 16,
+    padding: 18,
+  },
+  emptyCardText: {
+    fontFamily: FONT_FAMILY.sansMedium,
+    fontSize: 14,
+  },
+  previewList: {
+    gap: 10,
+  },
+  favVerseCard: {
+    borderRadius: 16,
+    padding: 16,
+    borderWidth: 1,
+    borderLeftWidth: 3,
+    gap: 10,
+  },
+  favVerseText: {
+    fontFamily: FONT_FAMILY.serifItalic,
+    fontSize: 16,
+    lineHeight: 26,
+  },
+  favVerseRef: {
+    fontFamily: FONT_FAMILY.sansBold,
+    fontSize: 12,
+  },
+  shareIconBtn: {
+    padding: 4,
+  },
+  addNoteBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  noteCard: {
+    borderRadius: 16,
+    padding: 16,
+    borderWidth: 1,
+    gap: 6,
+  },
+  noteTitle: {
+    fontFamily: FONT_FAMILY.sansBold,
+    fontSize: 15,
+  },
+  noteBody: {
+    fontFamily: FONT_FAMILY.sansRegular,
+    fontSize: 13,
+    lineHeight: 20,
+  },
+});

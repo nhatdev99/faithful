@@ -1,5 +1,5 @@
 /**
- * Core domain types for Faithful (Trung Tín) Mobile — 100% Offline
+ * Core domain types for Faithful (Trung Tín) Mobile — 100% Offline & Sync-Ready (Schema v2)
  */
 
 export interface Verse {
@@ -53,6 +53,13 @@ export interface ReadingPosition {
   verse: number;
 }
 
+export interface PendingScrollTarget {
+  bookId: string;
+  chapter: number;
+  verse: number;
+  requestId: number;
+}
+
 export interface ReadingHistoryEntry {
   id: string;
   bookId: string;
@@ -60,6 +67,8 @@ export interface ReadingHistoryEntry {
   chapter: number;
   readDate: string; // YYYY-MM-DD (local time)
   timestamp: string; // ISO 8601
+  updatedAt?: string;
+  deletedAt?: string | null;
 }
 
 export type HighlightColorId = "gold" | "sage" | "sky" | "rose" | "amber";
@@ -72,6 +81,8 @@ export interface Highlight {
   selectionText: string;
   color: HighlightColorId;
   createdAt: string;
+  updatedAt?: string;
+  deletedAt?: string | null;
 }
 
 export interface Note {
@@ -83,6 +94,7 @@ export interface Note {
   content: string;
   createdAt: string;
   updatedAt: string;
+  deletedAt?: string | null;
 }
 
 export interface VerseCollection {
@@ -95,6 +107,8 @@ export interface VerseCollection {
   pinned: boolean;
   tags: string[];
   createdAt: string;
+  updatedAt?: string;
+  deletedAt?: string | null;
 }
 
 export interface VerseReference {
@@ -113,6 +127,7 @@ export interface Sermon {
   tags: string[];
   createdAt: string;
   updatedAt: string;
+  deletedAt?: string | null;
 }
 
 export interface LocalProfile {
@@ -171,6 +186,7 @@ export interface StreakCelebrationEvent {
 export interface RecordReadingResult {
   streak: Streak;
   didIncrementToday: boolean;
+  didRecordNewChapter: boolean;
   previousStreak: number;
   isNewRecord: boolean;
   unlockedTier: ArmorTier | null;
@@ -196,8 +212,29 @@ export interface VerseOfDay {
 export type ThemeMode = "light" | "sepia" | "dark";
 export type ReadingLayoutMode = "continuous" | "verse";
 
+export type SeasonalThemeId =
+  | "default"
+  | "new_year"
+  | "passion"
+  | "easter"
+  | "pentecost"
+  | "thanksgiving"
+  | "christmas";
+
+export type SeasonalThemePreference = "auto" | SeasonalThemeId;
+
+export type SeasonalMotifKind =
+  | "none"
+  | "blossom"
+  | "cross"
+  | "sunrise"
+  | "flame"
+  | "wheat"
+  | "star_snow";
+
 export type ShareRatio = "1:1" | "4:5" | "9:16";
 export type ShareTemplateId =
+  | "seasonal"
   | "ivory"
   | "navy"
   | "gold"
@@ -220,10 +257,20 @@ export interface ShareVersePayload {
   verses: ShareVerseItem[];
 }
 
+export interface DataDomainRevisions {
+  highlights: number;
+  verses: number;
+  notes: number;
+  sermons: number;
+  streak: number;
+  profile: number;
+}
+
 export interface BackupPayload {
   app: "trung-tin-offline";
-  version: 1;
+  version: 1 | 2;
   exportedAt: string;
+  deviceId?: string;
   data: {
     profile: LocalProfile | null;
     streak: Streak | null;

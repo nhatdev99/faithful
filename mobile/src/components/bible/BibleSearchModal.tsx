@@ -1,10 +1,11 @@
+import { FlashList } from "@shopify/flash-list";
 import { ArrowRight, Search, X } from "lucide-react-native";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
-  FlatList,
   Modal,
-  Pressable,
+  Platform,
+  StyleSheet,
   Text,
   TextInput,
   View,
@@ -14,6 +15,7 @@ import { FONT_FAMILY } from "../../constants/theme";
 import { searchBible } from "../../services/search-service";
 import { CitationMatch, SearchResult } from "../../types";
 import { formatBibleReference } from "../../utils/reference-formatter";
+import { AppPressable } from "../ui/AppPressable";
 import { HelpIconButton } from "../ui/HelpIconButton";
 import { useTheme } from "../ui/ThemeContext";
 
@@ -83,6 +85,8 @@ export function BibleSearchModal({
     handleClose();
   };
 
+  const topPadding = Platform.OS === "ios" ? 12 : insets.top + 8;
+
   return (
     <Modal
       visible={visible}
@@ -91,30 +95,24 @@ export function BibleSearchModal({
       onRequestClose={handleClose}
     >
       <View
-        style={{
-          flex: 1,
-          backgroundColor: theme.background,
-          paddingTop: insets.top + 8,
-        }}
+        style={[
+          styles.container,
+          {
+            backgroundColor: theme.background,
+            paddingTop: topPadding,
+          },
+        ]}
       >
+        {Platform.OS === "ios" ? (
+          <View style={styles.grabberRow}>
+            <View style={[styles.grabber, { backgroundColor: theme.border }]} />
+          </View>
+        ) : null}
+
         {/* Top bar */}
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
-            paddingHorizontal: 18,
-            paddingBottom: 12,
-          }}
-        >
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-            <Text
-              style={{
-                fontFamily: FONT_FAMILY.serifBold,
-                fontSize: 20,
-                color: theme.primary,
-              }}
-            >
+        <View style={styles.topBar}>
+          <View style={styles.titleRow}>
+            <Text style={[styles.title, { color: theme.primary }]}>
               Tìm kiếm Kinh Thánh
             </Text>
             <HelpIconButton
@@ -134,35 +132,27 @@ export function BibleSearchModal({
               ]}
             />
           </View>
-          <Pressable
+          <AppPressable
             onPress={handleClose}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             accessibilityRole="button"
             accessibilityLabel="Đóng tìm kiếm"
-            style={{
-              width: 36,
-              height: 36,
-              borderRadius: 18,
-              alignItems: "center",
-              justifyContent: "center",
-            }}
+            style={styles.closeBtn}
           >
             <X size={22} color={theme.textMuted} />
-          </Pressable>
+          </AppPressable>
         </View>
 
         {/* Search input */}
-        <View style={{ paddingHorizontal: 18, paddingBottom: 12 }}>
+        <View style={styles.inputWrap}>
           <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              backgroundColor: theme.card,
-              borderRadius: 14,
-              paddingHorizontal: 14,
-              minHeight: 50,
-              gap: 10,
-            }}
+            style={[
+              styles.inputBox,
+              {
+                backgroundColor: theme.card,
+                borderColor: theme.borderSubtle,
+              },
+            ]}
           >
             <Search size={19} color={theme.textSubtle} />
             <TextInput
@@ -172,149 +162,235 @@ export function BibleSearchModal({
               placeholderTextColor={theme.textSubtle}
               autoFocus
               returnKeyType="search"
-              style={{
-                flex: 1,
-                fontFamily: FONT_FAMILY.sansMedium,
-                fontSize: 15,
-                color: theme.text,
-                paddingVertical: 10,
-              }}
+              style={[styles.input, { color: theme.text }]}
             />
             {searching ? (
               <ActivityIndicator size="small" color={theme.secondary} />
             ) : query.length > 0 ? (
-              <Pressable
+              <AppPressable
                 onPress={() => handleQueryChange("")}
                 hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                 accessibilityRole="button"
                 accessibilityLabel="Xóa từ khóa"
               >
                 <X size={18} color={theme.textSubtle} />
-              </Pressable>
+              </AppPressable>
             ) : null}
           </View>
         </View>
 
         {/* Direct citation shortcut */}
         {citation ? (
-          <View style={{ paddingHorizontal: 18, paddingBottom: 12 }}>
-            <Pressable
+          <View style={styles.citationWrap}>
+            <AppPressable
               onPress={() =>
                 handleSelect(citation.bookId, citation.chapter, citation.verse)
               }
-              style={({ pressed }) => ({
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "space-between",
-                backgroundColor: theme.featuredCard,
-                borderRadius: 16,
-                paddingHorizontal: 18,
-                paddingVertical: 14,
-                minHeight: 62,
-                opacity: pressed ? 0.88 : 1,
-              })}
+              haptic="light"
+              style={[
+                styles.citationCard,
+                { backgroundColor: theme.featuredCard },
+              ]}
             >
-              <View>
+              <View style={styles.citationTextCol}>
                 <Text
-                  style={{
-                    fontFamily: FONT_FAMILY.sansBold,
-                    fontSize: 11,
-                    letterSpacing: 1,
-                    textTransform: "uppercase",
-                    color: theme.onFeaturedCardAccent,
-                  }}
+                  style={[
+                    styles.citationKicker,
+                    { color: theme.onFeaturedCardAccent },
+                  ]}
                 >
                   Đi thẳng tới đoạn
                 </Text>
                 <Text
-                  style={{
-                    fontFamily: FONT_FAMILY.serifBold,
-                    fontSize: 17,
-                    color: theme.onFeaturedCard,
-                    marginTop: 2,
-                  }}
+                  style={[
+                    styles.citationRef,
+                    { color: theme.onFeaturedCard },
+                  ]}
                 >
                   {citation.reference}
                 </Text>
               </View>
               <ArrowRight size={20} color={theme.onFeaturedCard} />
-            </Pressable>
+            </AppPressable>
           </View>
         ) : null}
 
         {/* Results */}
-        <FlatList
-          data={results}
-          keyExtractor={(item) => `${item.bookId}-${item.chapter}-${item.verse}`}
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{
-            paddingHorizontal: 18,
-            paddingBottom: insets.bottom + 28,
-            gap: 10,
-          }}
-          ListHeaderComponent={
-            results.length > 0 ? (
-              <Text
-                style={{
-                  fontFamily: FONT_FAMILY.sansSemiBold,
-                  fontSize: 12,
-                  color: theme.textSubtle,
-                  marginBottom: 4,
-                }}
-              >
-                {results.length} kết quả phù hợp
-              </Text>
-            ) : undefined
-          }
-          ListEmptyComponent={
-            !searching && query.trim().length >= 2 && !citation ? (
-              <View style={{ paddingTop: 48, alignItems: "center" }}>
+        <View style={styles.listContainer}>
+          <FlashList
+            data={results}
+            keyExtractor={(item) =>
+              `${item.bookId}-${item.chapter}-${item.verse}`
+            }
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{
+              paddingHorizontal: 18,
+              paddingBottom: insets.bottom + 28,
+            }}
+            ItemSeparatorComponent={() => <View style={styles.separator} />}
+            ListHeaderComponent={
+              results.length > 0 ? (
                 <Text
-                  style={{
-                    fontFamily: FONT_FAMILY.sansMedium,
-                    fontSize: 15,
-                    color: theme.textSubtle,
-                  }}
+                  style={[styles.resultCount, { color: theme.textSubtle }]}
                 >
-                  Không tìm thấy câu Kinh Thánh phù hợp.
+                  {results.length} kết quả phù hợp
                 </Text>
-              </View>
-            ) : undefined
-          }
-          renderItem={({ item }) => (
-            <Pressable
-              onPress={() => handleSelect(item.bookId, item.chapter, item.verse)}
-              style={({ pressed }) => ({
-                backgroundColor: pressed ? theme.surfaceContainer : theme.card,
-                borderRadius: 14,
-                padding: 16,
-                gap: 6,
-              })}
-            >
-              <Text
-                style={{
-                  fontFamily: FONT_FAMILY.sansBold,
-                  fontSize: 12,
-                  color: theme.secondary,
-                  letterSpacing: 0.4,
-                }}
+              ) : undefined
+            }
+            ListEmptyComponent={
+              !searching && query.trim().length >= 2 && !citation ? (
+                <View style={styles.emptyBox}>
+                  <Text style={[styles.emptyText, { color: theme.textSubtle }]}>
+                    Không tìm thấy câu Kinh Thánh phù hợp.
+                  </Text>
+                </View>
+              ) : undefined
+            }
+            renderItem={({ item }) => (
+              <AppPressable
+                onPress={() =>
+                  handleSelect(item.bookId, item.chapter, item.verse)
+                }
+                haptic="selection"
+                style={[
+                  styles.resultCard,
+                  {
+                    backgroundColor: theme.card,
+                    borderColor: theme.borderSubtle,
+                  },
+                ]}
               >
-                {formatBibleReference(item.bookId, item.chapter, item.verse)}
-              </Text>
-              <Text
-                style={{
-                  fontFamily: FONT_FAMILY.sansRegular,
-                  fontSize: 15,
-                  lineHeight: 24,
-                  color: theme.text,
-                }}
-              >
-                {item.text}
-              </Text>
-            </Pressable>
-          )}
-        />
+                <Text style={[styles.resultRef, { color: theme.secondary }]}>
+                  {formatBibleReference(item.bookId, item.chapter, item.verse)}
+                </Text>
+                <Text style={[styles.resultText, { color: theme.text }]}>
+                  {item.text}
+                </Text>
+              </AppPressable>
+            )}
+          />
+        </View>
       </View>
     </Modal>
   );
 }
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  grabberRow: {
+    alignItems: "center",
+    marginBottom: 8,
+  },
+  grabber: {
+    width: 38,
+    height: 4,
+    borderRadius: 2,
+  },
+  topBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 18,
+    paddingBottom: 12,
+  },
+  titleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  title: {
+    fontFamily: FONT_FAMILY.serifBold,
+    fontSize: 20,
+  },
+  closeBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  inputWrap: {
+    paddingHorizontal: 18,
+    paddingBottom: 12,
+  },
+  inputBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    minHeight: 50,
+    gap: 10,
+  },
+  input: {
+    flex: 1,
+    fontFamily: FONT_FAMILY.sansMedium,
+    fontSize: 15,
+    paddingVertical: 10,
+  },
+  citationWrap: {
+    paddingHorizontal: 18,
+    paddingBottom: 12,
+  },
+  citationCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    borderRadius: 16,
+    paddingHorizontal: 18,
+    paddingVertical: 14,
+    minHeight: 62,
+  },
+  citationTextCol: {
+    flex: 1,
+    paddingRight: 10,
+  },
+  citationKicker: {
+    fontFamily: FONT_FAMILY.sansBold,
+    fontSize: 11,
+    letterSpacing: 1,
+    textTransform: "uppercase",
+  },
+  citationRef: {
+    fontFamily: FONT_FAMILY.serifBold,
+    fontSize: 17,
+    marginTop: 2,
+  },
+  listContainer: {
+    flex: 1,
+  },
+  separator: {
+    height: 10,
+  },
+  resultCount: {
+    fontFamily: FONT_FAMILY.sansSemiBold,
+    fontSize: 12,
+    marginBottom: 8,
+  },
+  emptyBox: {
+    paddingTop: 48,
+    alignItems: "center",
+  },
+  emptyText: {
+    fontFamily: FONT_FAMILY.sansMedium,
+    fontSize: 15,
+  },
+  resultCard: {
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 16,
+    gap: 6,
+  },
+  resultRef: {
+    fontFamily: FONT_FAMILY.sansBold,
+    fontSize: 12,
+    letterSpacing: 0.4,
+  },
+  resultText: {
+    fontFamily: FONT_FAMILY.sansRegular,
+    fontSize: 15,
+    lineHeight: 24,
+  },
+});

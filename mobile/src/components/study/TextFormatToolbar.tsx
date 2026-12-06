@@ -1,7 +1,16 @@
-import { Bold, Eye, Heading2, Italic, List, PenLine, Quote } from "lucide-react-native";
+import {
+  Bold,
+  Eye,
+  Heading2,
+  Italic,
+  List,
+  PenLine,
+  Quote,
+} from "lucide-react-native";
 import React from "react";
-import { Pressable, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { FONT_FAMILY } from "../../constants/theme";
+import { AppPressable } from "../ui/AppPressable";
 import { HelpIconButton } from "../ui/HelpIconButton";
 import { useTheme } from "../ui/ThemeContext";
 
@@ -31,37 +40,29 @@ export function TextFormatToolbar({
 
   return (
     <View
-      style={{
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "space-between",
-        backgroundColor: theme.surfaceContainer,
-        borderRadius: 12,
-        paddingHorizontal: 8,
-        paddingVertical: 6,
-      }}
+      style={[
+        styles.bar,
+        {
+          backgroundColor: theme.surfaceContainer,
+          borderColor: theme.borderSubtle,
+        },
+      ]}
     >
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+      <View style={styles.toolsGroup}>
         {!previewMode
           ? tools.map((tool) => {
               const Icon = tool.icon;
               return (
-                <Pressable
+                <AppPressable
                   key={tool.label}
                   onPress={() => onInsert(tool.snippet)}
+                  haptic="selection"
                   accessibilityRole="button"
                   accessibilityLabel={tool.label}
-                  style={({ pressed }) => ({
-                    width: 36,
-                    height: 36,
-                    borderRadius: 8,
-                    alignItems: "center",
-                    justifyContent: "center",
-                    backgroundColor: pressed ? theme.surfaceHighest : "transparent",
-                  })}
+                  style={styles.toolBtn}
                 >
                   <Icon size={17} color={theme.primary} strokeWidth={2} />
-                </Pressable>
+                </AppPressable>
               );
             })
           : null}
@@ -80,20 +81,18 @@ export function TextFormatToolbar({
         />
       </View>
 
-      <Pressable
+      <AppPressable
         onPress={onTogglePreview}
+        haptic="selection"
         accessibilityRole="button"
         accessibilityLabel={previewMode ? "Quay lại viết" : "Xem trình bày"}
-        style={({ pressed }) => ({
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 6,
-          paddingHorizontal: 10,
-          paddingVertical: 6,
-          borderRadius: 8,
-          backgroundColor: previewMode ? theme.primary : theme.card,
-          opacity: pressed ? 0.85 : 1,
-        })}
+        style={[
+          styles.previewBtn,
+          {
+            backgroundColor: previewMode ? theme.primary : theme.card,
+            borderColor: previewMode ? theme.primary : theme.borderSubtle,
+          },
+        ]}
       >
         {previewMode ? (
           <PenLine size={14} color={theme.onPrimary} />
@@ -101,15 +100,53 @@ export function TextFormatToolbar({
           <Eye size={14} color={theme.primary} />
         )}
         <Text
-          style={{
-            fontFamily: FONT_FAMILY.sansSemiBold,
-            fontSize: 12,
-            color: previewMode ? theme.onPrimary : theme.primary,
-          }}
+          style={[
+            styles.previewLabel,
+            { color: previewMode ? theme.onPrimary : theme.primary },
+          ]}
         >
           {previewMode ? "Sửa" : "Xem trước"}
         </Text>
-      </Pressable>
+      </AppPressable>
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  bar: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    gap: 8,
+  },
+  toolsGroup: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    flexShrink: 1,
+  },
+  toolBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  previewBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 9,
+    borderWidth: 1,
+  },
+  previewLabel: {
+    fontFamily: FONT_FAMILY.sansSemiBold,
+    fontSize: 12.5,
+  },
+});

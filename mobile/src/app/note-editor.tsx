@@ -5,8 +5,8 @@ import {
   Alert,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
+  StyleSheet,
   Text,
   TextInput,
   View,
@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BookChapterModal } from "../components/bible/BookChapterModal";
 import { TextFormatToolbar } from "../components/study/TextFormatToolbar";
 import { AppButton } from "../components/ui/AppButton";
+import { AppPressable } from "../components/ui/AppPressable";
 import { FormattedText } from "../components/ui/FormattedText";
 import { ScreenHeader } from "../components/ui/ScreenHeader";
 import { useTheme } from "../components/ui/ThemeContext";
@@ -44,7 +45,7 @@ export default function NoteEditorScreen() {
   }>();
 
   const currentPosition = useBibleReaderStore((s) => s.currentPosition);
-  const bumpDataRevision = useBibleReaderStore((s) => s.bumpDataRevision);
+  const bumpDomain = useBibleReaderStore((s) => s.bumpDomain);
 
   const isEditing = Boolean(params.id);
   const [bookId, setBookId] = useState(
@@ -104,7 +105,8 @@ export default function NoteEditorScreen() {
         });
         showToast("Đã lưu ghi chú");
       }
-      bumpDataRevision();
+      // Chỉ bump miền notes — KHÔNG kích hoạt reload trình đọc Kinh Thánh!
+      bumpDomain("notes");
       router.back();
     } finally {
       setSaving(false);
@@ -120,7 +122,7 @@ export default function NoteEditorScreen() {
         style: "destructive",
         onPress: async () => {
           await deleteNote(params.id!);
-          bumpDataRevision();
+          bumpDomain("notes");
           showToast("Đã xóa ghi chú", "info");
           router.back();
         },
@@ -131,63 +133,54 @@ export default function NoteEditorScreen() {
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === "ios" ? "padding" : undefined}
-      style={{ flex: 1, backgroundColor: theme.background }}
+      style={[styles.screen, { backgroundColor: theme.background }]}
     >
       <ScreenHeader
         title={isEditing ? "Sửa ghi chú" : "Ghi chú mới"}
+        presentation="modal"
+        showDivider
         onBack={() => router.back()}
         right={
           isEditing ? (
-            <Pressable
+            <AppPressable
               onPress={handleDelete}
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               accessibilityRole="button"
               accessibilityLabel="Xóa ghi chú"
-              style={{ padding: 6 }}
+              style={styles.deleteBtn}
             >
               <Trash2 size={19} color={theme.destructive} />
-            </Pressable>
+            </AppPressable>
           ) : null
         }
       />
 
       <ScrollView
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{
-          paddingHorizontal: 20,
-          paddingBottom: 28,
-          gap: 14,
-        }}
+        contentContainerStyle={styles.scrollContent}
       >
         {/* Visual Bible Reference Selector */}
-        <Pressable
+        <AppPressable
           onPress={() => setPickerOpen(true)}
+          haptic="selection"
           accessibilityRole="button"
           accessibilityLabel="Chọn câu Kinh Thánh gắn với ghi chú"
-          style={({ pressed }) => ({
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
-            backgroundColor: pressed ? theme.surfaceHigh : theme.card,
-            borderRadius: 14,
-            paddingHorizontal: 16,
-            paddingVertical: 14,
-          })}
+          style={[
+            styles.refSelector,
+            {
+              backgroundColor: theme.card,
+              borderColor: theme.borderSubtle,
+            },
+          ]}
         >
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+          <View style={styles.refSelectorLeft}>
             <BookOpen size={18} color={theme.secondary} />
-            <Text
-              style={{
-                fontFamily: FONT_FAMILY.serifBold,
-                fontSize: 16,
-                color: theme.primary,
-              }}
-            >
+            <Text style={[styles.refSelectorText, { color: theme.primary }]}>
               {formatBibleReference(bookId, chapter, verse)}
             </Text>
           </View>
           <ChevronDown size={18} color={theme.textSubtle} />
-        </Pressable>
+        </AppPressable>
 
         {/* Title */}
         <TextInput
@@ -195,15 +188,14 @@ export default function NoteEditorScreen() {
           onChangeText={setTitle}
           placeholder="Tiêu đề ghi chú..."
           placeholderTextColor={theme.textSubtle}
-          style={{
-            backgroundColor: theme.card,
-            borderRadius: 14,
-            paddingHorizontal: 16,
-            paddingVertical: 14,
-            fontFamily: FONT_FAMILY.serifBold,
-            fontSize: 17,
-            color: theme.primary,
-          }}
+          style={[
+            styles.titleInput,
+            {
+              backgroundColor: theme.card,
+              borderColor: theme.borderSubtle,
+              color: theme.primary,
+            },
+          ]}
         />
 
         {/* Format Toolbar */}
@@ -216,12 +208,13 @@ export default function NoteEditorScreen() {
         {/* Content Input or Preview */}
         {previewMode ? (
           <View
-            style={{
-              backgroundColor: theme.card,
-              borderRadius: 16,
-              padding: 18,
-              minHeight: 240,
-            }}
+            style={[
+              styles.previewBox,
+              {
+                backgroundColor: theme.card,
+                borderColor: theme.borderSubtle,
+              },
+            ]}
           >
             <FormattedText content={content || "Chưa có nội dung."} />
           </View>
@@ -233,30 +226,28 @@ export default function NoteEditorScreen() {
             placeholderTextColor={theme.textSubtle}
             multiline
             textAlignVertical="top"
-            style={{
-              backgroundColor: theme.card,
-              borderRadius: 16,
-              padding: 16,
-              minHeight: 260,
-              fontFamily: FONT_FAMILY.sansRegular,
-              fontSize: 15,
-              lineHeight: 24,
-              color: theme.text,
-            }}
+            style={[
+              styles.contentInput,
+              {
+                backgroundColor: theme.card,
+                borderColor: theme.borderSubtle,
+                color: theme.text,
+              },
+            ]}
           />
         )}
       </ScrollView>
 
       {/* Bottom Save Bar */}
       <View
-        style={{
-          paddingHorizontal: 20,
-          paddingTop: 12,
-          paddingBottom: Math.max(insets.bottom, 16),
-          backgroundColor: theme.card,
-          borderTopWidth: 1,
-          borderTopColor: theme.borderSubtle,
-        }}
+        style={[
+          styles.bottomBar,
+          {
+            paddingBottom: Math.max(insets.bottom, 16),
+            backgroundColor: theme.card,
+            borderTopColor: theme.borderSubtle,
+          },
+        ]}
       >
         <AppButton
           label={isEditing ? "Lưu thay đổi" : "Lưu ghi chú"}
@@ -281,3 +272,64 @@ export default function NoteEditorScreen() {
     </KeyboardAvoidingView>
   );
 }
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+  },
+  deleteBtn: {
+    padding: 6,
+  },
+  scrollContent: {
+    paddingHorizontal: 20,
+    paddingTop: 14,
+    paddingBottom: 28,
+    gap: 14,
+  },
+  refSelector: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+  },
+  refSelectorLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  refSelectorText: {
+    fontFamily: FONT_FAMILY.serifBold,
+    fontSize: 16,
+  },
+  titleInput: {
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    fontFamily: FONT_FAMILY.serifBold,
+    fontSize: 17,
+  },
+  previewBox: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 18,
+    minHeight: 240,
+  },
+  contentInput: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 16,
+    minHeight: 260,
+    fontFamily: FONT_FAMILY.sansRegular,
+    fontSize: 15,
+    lineHeight: 24,
+  },
+  bottomBar: {
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    borderTopWidth: 1,
+  },
+});

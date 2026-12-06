@@ -14,6 +14,7 @@ import {
   Palette,
   PenLine,
   Plus,
+  Sparkles,
   X,
 } from "lucide-react-native";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
@@ -21,6 +22,7 @@ import {
   Modal,
   Pressable,
   ScrollView,
+  StyleSheet,
   Switch,
   Text,
   TextInput,
@@ -28,13 +30,20 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WeeklyReadingChart } from "../../components/profile/WeeklyReadingChart";
+import { SeasonalGlyph } from "../../components/seasonal/SeasonalMotif";
 import { ArmorBadge } from "../../components/streak/ArmorBadge";
 import { StreakRoadmapModal } from "../../components/streak/StreakRoadmapModal";
 import { AppButton } from "../../components/ui/AppButton";
+import { AppPressable } from "../../components/ui/AppPressable";
 import { HelpIconButton } from "../../components/ui/HelpIconButton";
 import { ScreenHeader } from "../../components/ui/ScreenHeader";
 import { useTheme } from "../../components/ui/ThemeContext";
 import { useToast } from "../../components/ui/ToastContext";
+import { formatDayMonthVi } from "../../constants/liturgical-calendar";
+import {
+  SEASONAL_THEME_LIST,
+  SEASONAL_THEMES,
+} from "../../constants/seasonal-themes";
 import { getArmorProgress } from "../../constants/streak-tiers";
 import {
   BUTTON_PADDING,
@@ -60,6 +69,14 @@ import { useSettingsStore } from "../../store/settings-store";
 import { DailyReadingStat, LocalProfile, Streak } from "../../types";
 import { formatMonthYearVi, formatTimeHHmm } from "../../utils/date-format";
 
+const EMPTY_STREAK: Streak = {
+  currentStreak: 0,
+  longestStreak: 0,
+  totalReadDays: 0,
+  lastReadDate: null,
+  todayReadCompleted: false,
+};
+
 function getInitials(name: string): string {
   return (
     name
@@ -73,25 +90,30 @@ function getInitials(name: string): string {
 }
 
 export default function ProfileScreen() {
-  const { theme, mode, setThemeMode } = useTheme();
+  const {
+    theme,
+    mode,
+    setThemeMode,
+    seasonPreference,
+    activeSeason,
+    liturgicalResolution,
+    seasonEffectsEnabled,
+    setSeasonThemeMode,
+    setSeasonEffectsEnabled,
+  } = useTheme();
   const { showToast } = useToast();
   const insets = useSafeAreaInsets();
   const router = useRouter();
 
   const dataRevision = useBibleReaderStore((s) => s.dataRevision);
+  const storeStreak = useBibleReaderStore((s) => s.streak);
   const reminderEnabled = useSettingsStore((s) => s.reminderEnabled);
   const reminderHour = useSettingsStore((s) => s.reminderHour);
   const reminderMinute = useSettingsStore((s) => s.reminderMinute);
   const setReminder = useSettingsStore((s) => s.setReminder);
 
   const [profile, setProfile] = useState<LocalProfile | null>(null);
-  const [streak, setStreak] = useState<Streak>({
-    currentStreak: 0,
-    longestStreak: 0,
-    totalReadDays: 0,
-    lastReadDate: null,
-    todayReadCompleted: false,
-  });
+  const [localStreak, setLocalStreak] = useState<Streak>(EMPTY_STREAK);
   const [chartStats, setChartStats] = useState<DailyReadingStat[]>([]);
   const [counts, setCounts] = useState({ verses: 0, notes: 0, highlights: 0 });
   const [roadmapOpen, setRoadmapOpen] = useState(false);
@@ -110,6 +132,8 @@ export default function ProfileScreen() {
   const [draftMinute, setDraftMinute] = useState(reminderMinute);
 
   const [focusTick, setFocusTick] = useState(0);
+
+  const streak = storeStreak ?? localStreak;
 
   const armorProgress = useMemo(
     () => getArmorProgress(streak.currentStreak),
@@ -135,7 +159,7 @@ export default function ProfileScreen() {
       .then(([p, s, stats, versesCount, notesCount, highlightsCount]) => {
         if (!active) return;
         setProfile(p);
-        setStreak(s);
+        setLocalStreak(s);
         setChartStats(stats);
         setCounts({
           verses: versesCount,
@@ -151,6 +175,25 @@ export default function ProfileScreen() {
       active = false;
     };
   }, [focusTick, dataRevision]);
+
+  const seasonStatusCaption = useMemo(() => {
+    const isAuto = seasonPreference === "auto";
+    if (isAuto) {
+      if (liturgicalResolution.activeWindow) {
+        const meta = SEASONAL_THEMES[liturgicalResolution.seasonId];
+        return `Tự động • Đang trong ${meta.name} (${formatDayMonthVi(
+          liturgicalResolution.activeWindow.start
+        )} – ${formatDayMonthVi(liturgicalResolution.activeWindow.end)})`;
+      }
+      const nextMeta =
+        SEASONAL_THEMES[liturgicalResolution.nextWindow.seasonId];
+      return `Tự động • Kỳ lễ sắp tới: ${nextMeta.name} (${formatDayMonthVi(
+        liturgicalResolution.nextWindow.start
+      )})`;
+    }
+    const chosen = SEASONAL_THEMES[activeSeason];
+    return `Đang chọn thủ công: ${chosen.name}`;
+  }, [seasonPreference, activeSeason, liturgicalResolution]);
 
   const openEditProfile = () => {
     if (!profile) return;
@@ -200,7 +243,10 @@ export default function ProfileScreen() {
 
   const handleToggleReminder = async (nextValue: boolean) => {
     if (nextValue) {
-      const ok = await scheduleDailyReadingReminder(reminderHour, reminderMinute);
+      const ok = await scheduleDailyReadingReminder(
+        reminderHour,
+        reminderMinute
+      );
       if (!ok) {
         showToast("Chưa được cấp quyền gửi thông báo", "error");
         setReminder(false);
@@ -230,7 +276,7 @@ export default function ProfileScreen() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.background }}>
+    <View style={[styles.screen, { backgroundColor: theme.background }]}>
       <ScreenHeader
         title="Cá nhân"
         helpTitle="Dữ liệu trên thiết bị"
@@ -250,92 +296,61 @@ export default function ProfileScreen() {
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{
-          paddingHorizontal: 20,
-          paddingBottom: 40,
-          gap: 18,
-        }}
+        contentContainerStyle={styles.scrollContent}
       >
         {/* Local Profile Card */}
         <View
-          style={{
-            backgroundColor: theme.card,
-            borderRadius: 20,
-            padding: 20,
-            borderWidth: 1,
-            borderColor: theme.borderSubtle,
-            gap: 16,
-          }}
+          style={[
+            styles.card,
+            {
+              backgroundColor: theme.card,
+              borderColor: theme.borderSubtle,
+            },
+          ]}
         >
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
+          <View style={styles.profileTopRow}>
             {profile?.avatarUri ? (
               <Image
                 source={{ uri: profile.avatarUri }}
                 contentFit="cover"
-                style={{
-                  width: 68,
-                  height: 68,
-                  borderRadius: 34,
-                  backgroundColor: theme.surfaceContainer,
-                }}
+                style={[
+                  styles.avatarImg,
+                  { backgroundColor: theme.surfaceContainer },
+                ]}
               />
             ) : (
               <View
-                style={{
-                  width: 68,
-                  height: 68,
-                  borderRadius: 34,
-                  backgroundColor: theme.secondarySoft,
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
+                style={[
+                  styles.avatarPlaceholder,
+                  { backgroundColor: theme.secondarySoft },
+                ]}
               >
-                <Text
-                  style={{
-                    fontFamily: FONT_FAMILY.serifBold,
-                    fontSize: 22,
-                    color: theme.primary,
-                  }}
-                >
+                <Text style={[styles.avatarInitials, { color: theme.primary }]}>
                   {getInitials(profile?.name ?? "Trung Tín")}
                 </Text>
               </View>
             )}
 
-            <View style={{ flex: 1, gap: 4 }}>
+            <View style={styles.profileMetaCol}>
               <Text
                 numberOfLines={1}
-                style={{
-                  fontFamily: FONT_FAMILY.serifBold,
-                  fontSize: 21,
-                  color: theme.primary,
-                }}
+                style={[styles.profileName, { color: theme.primary }]}
               >
                 {profile?.name ?? "Bạn đọc Trung Tín"}
               </Text>
-              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+              <View style={styles.profileMetaRow}>
+                <View style={styles.metaChip}>
                   <CalendarDays size={13} color={theme.secondary} />
-                  <Text
-                    style={{
-                      fontFamily: FONT_FAMILY.sansMedium,
-                      fontSize: 12,
-                      color: theme.textSubtle,
-                    }}
-                  >
+                  <Text style={[styles.metaText, { color: theme.textSubtle }]}>
                     {formatMonthYearVi(profile?.createdAt)}
                   </Text>
                 </View>
                 {profile?.location ? (
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                  <View style={styles.metaChip}>
                     <MapPin size={13} color={theme.secondary} />
                     <Text
                       numberOfLines={1}
-                      style={{
-                        fontFamily: FONT_FAMILY.sansMedium,
-                        fontSize: 12,
-                        color: theme.textSubtle,
-                      }}
+                      style={[styles.metaText, { color: theme.textSubtle }]}
                     >
                       {profile.location}
                     </Text>
@@ -344,44 +359,29 @@ export default function ProfileScreen() {
               </View>
             </View>
 
-            <Pressable
+            <AppPressable
               onPress={openEditProfile}
+              haptic="selection"
               hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
               accessibilityRole="button"
               accessibilityLabel="Chỉnh sửa hồ sơ"
-              style={({ pressed }) => ({
-                width: 44,
-                height: 44,
-                borderRadius: 12,
-                backgroundColor: pressed
-                  ? theme.surfaceHigh
-                  : theme.surfaceContainer,
-                borderWidth: 1,
-                borderColor: theme.borderSubtle,
-                alignItems: "center",
-                justifyContent: "center",
-              })}
+              style={[
+                styles.editBtn,
+                {
+                  backgroundColor: theme.surfaceContainer,
+                  borderColor: theme.borderSubtle,
+                },
+              ]}
             >
               <PenLine size={17} color={theme.primary} />
-            </Pressable>
+            </AppPressable>
           </View>
 
           {profile?.bio ? (
             <View
-              style={{
-                borderLeftWidth: 3,
-                borderLeftColor: theme.secondary,
-                paddingLeft: 12,
-              }}
+              style={[styles.bioQuote, { borderLeftColor: theme.secondary }]}
             >
-              <Text
-                style={{
-                  fontFamily: FONT_FAMILY.serifItalic,
-                  fontSize: 14,
-                  lineHeight: 22,
-                  color: theme.textMuted,
-                }}
-              >
+              <Text style={[styles.bioText, { color: theme.textMuted }]}>
                 “{profile.bio}”
               </Text>
             </View>
@@ -389,12 +389,10 @@ export default function ProfileScreen() {
 
           {/* 3 Compact Counters */}
           <View
-            style={{
-              flexDirection: "row",
-              backgroundColor: theme.surfaceLow,
-              borderRadius: 14,
-              paddingVertical: 12,
-            }}
+            style={[
+              styles.countersBar,
+              { backgroundColor: theme.surfaceLow },
+            ]}
           >
             {[
               { label: "Câu gốc", value: counts.verses },
@@ -403,28 +401,19 @@ export default function ProfileScreen() {
             ].map((stat, idx) => (
               <View
                 key={stat.label}
-                style={{
-                  flex: 1,
-                  alignItems: "center",
-                  borderLeftWidth: idx === 0 ? 0 : 1,
-                  borderLeftColor: theme.borderSubtle,
-                }}
+                style={[
+                  styles.counterItem,
+                  {
+                    borderLeftWidth: idx === 0 ? 0 : 1,
+                    borderLeftColor: theme.borderSubtle,
+                  },
+                ]}
               >
-                <Text
-                  style={{
-                    fontFamily: FONT_FAMILY.serifBold,
-                    fontSize: 20,
-                    color: theme.primary,
-                  }}
-                >
+                <Text style={[styles.counterVal, { color: theme.primary }]}>
                   {stat.value}
                 </Text>
                 <Text
-                  style={{
-                    fontFamily: FONT_FAMILY.sansMedium,
-                    fontSize: 12,
-                    color: theme.textSubtle,
-                  }}
+                  style={[styles.counterLabel, { color: theme.textSubtle }]}
                 >
                   {stat.label}
                 </Text>
@@ -435,69 +424,50 @@ export default function ProfileScreen() {
 
         {/* Spiritual Journey & 7-Day Reading Stats */}
         <View
-          style={{
-            backgroundColor: theme.surfaceLow,
-            borderRadius: 20,
-            padding: 20,
-            borderWidth: 1,
-            borderColor: theme.borderSubtle,
-            gap: 16,
-          }}
+          style={[
+            styles.statsSection,
+            {
+              backgroundColor: theme.surfaceLow,
+              borderColor: theme.borderSubtle,
+            },
+          ]}
         >
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-            }}
-          >
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-              <Text
-                style={{
-                  fontFamily: FONT_FAMILY.serifBold,
-                  fontSize: 18,
-                  color: theme.primary,
-                }}
-              >
-                Thống kê đọc 7 ngày
-              </Text>
-              <HelpIconButton
-                title="Thống kê đọc & Khí giới"
-                items={[
-                  {
-                    label: "Biểu đồ cột",
-                    description:
-                      "Hiển thị số chương Kinh Thánh khác nhau bạn đã đọc trong từng ngày của tuần qua.",
-                  },
-                  {
-                    label: "Khí giới Đức Chúa Trời",
-                    description:
-                      "Cấp Khí giới (Ê-phê-sô 6:10–18) tính theo chuỗi ngày đọc liên tiếp hiện tại để rèn kỷ luật đọc Lời Chúa hằng ngày.",
-                  },
-                ]}
-              />
-            </View>
+          <View style={styles.sectionHeaderRow}>
+            <Text style={[styles.sectionTitle, { color: theme.primary }]}>
+              Thống kê đọc 7 ngày
+            </Text>
+            <HelpIconButton
+              title="Thống kê đọc & Khí giới"
+              items={[
+                {
+                  label: "Biểu đồ cột",
+                  description:
+                    "Hiển thị số chương Kinh Thánh khác nhau bạn đã đọc trong từng ngày của tuần qua.",
+                },
+                {
+                  label: "Khí giới Đức Chúa Trời",
+                  description:
+                    "Cấp Khí giới (Ê-phê-sô 6:10–18) tính theo chuỗi ngày đọc liên tiếp hiện tại để rèn kỷ luật đọc Lời Chúa hằng ngày.",
+                },
+              ]}
+            />
           </View>
 
           {/* Tappable Armor Tier Banner */}
-          <Pressable
+          <AppPressable
             onPress={() => setRoadmapOpen(true)}
+            haptic="selection"
             accessibilityRole="button"
             accessibilityLabel={`Xem lộ trình Khí giới Đức Chúa Trời, hiện tại: ${armorProgress.displayTitle}`}
-            style={({ pressed }) => ({
-              flexDirection: "row",
-              alignItems: "center",
-              backgroundColor: theme.card,
-              borderRadius: 14,
-              paddingHorizontal: 14,
-              paddingVertical: 12,
-              borderWidth: 1,
-              borderColor: streak.todayReadCompleted
-                ? theme.secondary
-                : theme.borderSubtle,
-              gap: 12,
-              opacity: pressed ? 0.85 : 1,
-            })}
+            style={[
+              styles.armorStrip,
+              {
+                backgroundColor: theme.card,
+                borderColor: streak.todayReadCompleted
+                  ? theme.secondary
+                  : theme.borderSubtle,
+              },
+            ]}
           >
             <ArmorBadge
               tierId={armorProgress.currentTier?.id ?? "none"}
@@ -505,35 +475,19 @@ export default function ProfileScreen() {
               variant={armorProgress.currentTier ? "filled" : "locked"}
               glow={streak.todayReadCompleted}
             />
-            <View style={{ flex: 1, gap: 3 }}>
-              <Text
-                style={{
-                  fontFamily: FONT_FAMILY.sansBold,
-                  fontSize: 11,
-                  letterSpacing: 0.8,
-                  textTransform: "uppercase",
-                  color: theme.secondary,
-                }}
-              >
+            <View style={styles.armorTextCol}>
+              <Text style={[styles.armorKicker, { color: theme.secondary }]}>
                 Khí giới đang mang
               </Text>
               <Text
                 numberOfLines={1}
-                style={{
-                  fontFamily: FONT_FAMILY.serifBold,
-                  fontSize: 16,
-                  color: theme.primary,
-                }}
+                style={[styles.armorTitle, { color: theme.primary }]}
               >
                 {armorProgress.displayTitle}
               </Text>
               <Text
                 numberOfLines={1}
-                style={{
-                  fontFamily: FONT_FAMILY.sansMedium,
-                  fontSize: 12,
-                  color: theme.textMuted,
-                }}
+                style={[styles.armorSub, { color: theme.textMuted }]}
               >
                 {armorProgress.nextTier
                   ? `Còn ${armorProgress.daysToNext} ngày → ${armorProgress.nextTier.name}`
@@ -541,9 +495,9 @@ export default function ProfileScreen() {
               </Text>
             </View>
             <ChevronRight size={18} color={theme.textSubtle} />
-          </Pressable>
+          </AppPressable>
 
-          <View style={{ flexDirection: "row", gap: 10 }}>
+          <View style={styles.miniStatsRow}>
             {[
               { label: "Liên tiếp", value: `${streak.currentStreak} ngày` },
               { label: "Kỷ lục", value: `${streak.longestStreak} ngày` },
@@ -551,32 +505,20 @@ export default function ProfileScreen() {
             ].map((item) => (
               <View
                 key={item.label}
-                style={{
-                  flex: 1,
-                  backgroundColor: theme.card,
-                  borderRadius: 14,
-                  padding: 12,
-                  borderWidth: 1,
-                  borderColor: theme.borderSubtle,
-                  gap: 4,
-                }}
+                style={[
+                  styles.miniStatCard,
+                  {
+                    backgroundColor: theme.card,
+                    borderColor: theme.borderSubtle,
+                  },
+                ]}
               >
                 <Text
-                  style={{
-                    fontFamily: FONT_FAMILY.sansMedium,
-                    fontSize: 11,
-                    color: theme.textSubtle,
-                  }}
+                  style={[styles.miniStatLabel, { color: theme.textSubtle }]}
                 >
                   {item.label}
                 </Text>
-                <Text
-                  style={{
-                    fontFamily: FONT_FAMILY.serifBold,
-                    fontSize: 17,
-                    color: theme.primary,
-                  }}
-                >
+                <Text style={[styles.miniStatVal, { color: theme.primary }]}>
                   {item.value}
                 </Text>
               </View>
@@ -584,14 +526,13 @@ export default function ProfileScreen() {
           </View>
 
           <View
-            style={{
-              backgroundColor: theme.card,
-              borderRadius: 16,
-              paddingHorizontal: 14,
-              paddingBottom: 14,
-              borderWidth: 1,
-              borderColor: theme.borderSubtle,
-            }}
+            style={[
+              styles.chartBox,
+              {
+                backgroundColor: theme.card,
+                borderColor: theme.borderSubtle,
+              },
+            ]}
           >
             <WeeklyReadingChart stats={chartStats} />
           </View>
@@ -599,108 +540,190 @@ export default function ProfileScreen() {
 
         {/* Clean Grouped Settings */}
         <View
-          style={{
-            backgroundColor: theme.card,
-            borderRadius: 20,
-            padding: 18,
-            borderWidth: 1,
-            borderColor: theme.borderSubtle,
-            gap: 16,
-          }}
+          style={[
+            styles.settingsCard,
+            {
+              backgroundColor: theme.card,
+              borderColor: theme.borderSubtle,
+            },
+          ]}
         >
-          <Text
-            style={{
-              fontFamily: FONT_FAMILY.serifBold,
-              fontSize: 18,
-              color: theme.primary,
-            }}
-          >
+          <Text style={[styles.sectionTitle, { color: theme.primary }]}>
             Cài đặt
           </Text>
 
-          {/* Theme Selector */}
-          <View style={{ gap: 10 }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          {/* 1. Base Surface Theme Selector (Light / Sepia / Dark) */}
+          <View style={styles.settingBlock}>
+            <View style={styles.settingTitleRow}>
               <Palette size={18} color={theme.secondary} />
-              <Text
-                style={{
-                  fontFamily: FONT_FAMILY.sansSemiBold,
-                  fontSize: 15,
-                  color: theme.text,
-                }}
-              >
-                Màu giao diện
+              <Text style={[styles.settingLabel, { color: theme.text }]}>
+                Màu nền đọc
               </Text>
             </View>
-            <View style={{ flexDirection: "row", gap: 8 }}>
+            <View style={styles.surfaceRow}>
               {THEME_MODE_LIST.map((m) => {
                 const p = THEME_PALETTES[m];
                 const active = mode === m;
                 return (
-                  <Pressable
+                  <AppPressable
                     key={m}
                     onPress={() => setThemeMode(m)}
+                    haptic="selection"
                     accessibilityRole="button"
                     accessibilityState={{ selected: active }}
-                    style={{
-                      flex: 1,
-                      minHeight: 44,
-                      paddingVertical: 11,
-                      paddingHorizontal: 8,
-                      borderRadius: 12,
-                      backgroundColor: p.background,
-                      borderWidth: 2,
-                      borderColor: active ? theme.secondary : p.border,
-                      flexDirection: "row",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      gap: 5,
-                    }}
+                    style={[
+                      styles.surfaceBtn,
+                      {
+                        backgroundColor: p.background,
+                        borderColor: active ? theme.secondary : p.border,
+                      },
+                    ]}
                   >
                     {active ? <Check size={14} color={p.secondary} /> : null}
-                    <Text
-                      style={{
-                        fontFamily: FONT_FAMILY.sansBold,
-                        fontSize: 13,
-                        color: p.text,
-                      }}
-                    >
+                    <Text style={[styles.surfaceBtnText, { color: p.text }]}>
                       {p.label}
                     </Text>
-                  </Pressable>
+                  </AppPressable>
                 );
               })}
             </View>
           </View>
 
-          <View style={{ height: 1, backgroundColor: theme.borderSubtle }} />
-
-          {/* Daily Reading Reminder */}
           <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-              minHeight: BUTTON_PADDING.settingRow.minHeight,
-              gap: 10,
-            }}
-          >
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 8,
-                flex: 1,
-              }}
-            >
-              <Bell size={18} color={theme.secondary} />
-              <Text
-                style={{
-                  fontFamily: FONT_FAMILY.sansSemiBold,
-                  fontSize: 15,
-                  color: theme.text,
+            style={[styles.divider, { backgroundColor: theme.borderSubtle }]}
+          />
+
+          {/* 2. Protestant Liturgical / Seasonal Themes (Auto + 7 Seasons Manual) */}
+          <View style={styles.settingBlock}>
+            <View style={styles.settingRowBetween}>
+              <View style={styles.settingTitleRowFlex}>
+                <Sparkles size={18} color={theme.secondary} />
+                <Text style={[styles.settingLabel, { color: theme.text }]}>
+                  Giao diện theo mùa lễ
+                </Text>
+                <HelpIconButton
+                  title="Giao diện theo kỳ lễ Tin Lành"
+                  items={[
+                    {
+                      label: "Tự động theo lịch lễ",
+                      description:
+                        "Ứng dụng tự đổi sắc thái trang nhã theo 7 kỳ lễ Đạo Tin Lành (Tân Niên, Mùa Thương Khó, Mùa Phục Sinh, Thăng Thiên & Ngũ Tuần, Lễ Cảm Tạ, Mùa Giáng Sinh) hoàn toàn offline.",
+                    },
+                    {
+                      label: "Chọn thủ công",
+                      description:
+                        "Bạn có thể chạm trực tiếp vào bất kỳ kỳ lễ nào bên dưới để trải nghiệm ngay, hoặc bật lại Tự động bất cứ lúc nào.",
+                    },
+                    {
+                      label: "Không làm rối khi đọc",
+                      description:
+                        "Hiệu ứng trang trí nhẹ chỉ hiện ở Trang chủ và mẫu Chia sẻ ảnh; trang Đọc Kinh Thánh luôn giữ nền phẳng sạch sẽ.",
+                    },
+                  ]}
+                />
+              </View>
+
+              <Switch
+                value={seasonPreference === "auto"}
+                onValueChange={(autoOn) =>
+                  setSeasonThemeMode(autoOn ? "auto" : activeSeason)
+                }
+                trackColor={{
+                  false: theme.surfaceHigh,
+                  true: theme.secondary,
                 }}
-              >
+                thumbColor={theme.switchThumb}
+              />
+            </View>
+
+            <Text style={[styles.seasonCaption, { color: theme.textMuted }]}>
+              {seasonStatusCaption}
+            </Text>
+
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.seasonsScroll}
+            >
+              {SEASONAL_THEME_LIST.map((sid) => {
+                const sMeta = SEASONAL_THEMES[sid];
+                const isSelected = activeSeason === sid;
+                return (
+                  <AppPressable
+                    key={sid}
+                    onPress={() => setSeasonThemeMode(sid)}
+                    haptic="selection"
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: isSelected }}
+                    accessibilityLabel={`Chọn giao diện ${sMeta.name}`}
+                    style={[
+                      styles.seasonChip,
+                      {
+                        backgroundColor: isSelected
+                          ? theme.secondarySoft
+                          : theme.surfaceLow,
+                        borderColor: isSelected
+                          ? theme.secondary
+                          : theme.borderSubtle,
+                      },
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.seasonSwatch,
+                        { backgroundColor: sMeta.swatchColor },
+                      ]}
+                    >
+                      <SeasonalGlyph
+                        motif={sMeta.motif}
+                        size={16}
+                        color={sMeta.accentColor}
+                      />
+                    </View>
+                    <Text
+                      numberOfLines={1}
+                      style={[
+                        styles.seasonChipName,
+                        {
+                          fontFamily: isSelected
+                            ? FONT_FAMILY.sansBold
+                            : FONT_FAMILY.sansMedium,
+                          color: isSelected ? theme.primary : theme.textMuted,
+                        },
+                      ]}
+                    >
+                      {sMeta.shortName}
+                    </Text>
+                  </AppPressable>
+                );
+              })}
+            </ScrollView>
+
+            <View style={styles.effectToggleRow}>
+              <Text style={[styles.effectLabel, { color: theme.textMuted }]}>
+                Hiệu ứng trang trí nhẹ ở Trang chủ
+              </Text>
+              <Switch
+                value={seasonEffectsEnabled}
+                onValueChange={setSeasonEffectsEnabled}
+                trackColor={{
+                  false: theme.surfaceHigh,
+                  true: theme.secondary,
+                }}
+                thumbColor={theme.switchThumb}
+              />
+            </View>
+          </View>
+
+          <View
+            style={[styles.divider, { backgroundColor: theme.borderSubtle }]}
+          />
+
+          {/* 3. Daily Reading Reminder */}
+          <View style={styles.settingRowBetween}>
+            <View style={styles.settingTitleRowFlex}>
+              <Bell size={18} color={theme.secondary} />
+              <Text style={[styles.settingLabel, { color: theme.text }]}>
                 Nhắc đọc hằng ngày
               </Text>
               <HelpIconButton
@@ -714,78 +737,62 @@ export default function ProfileScreen() {
               />
             </View>
 
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-              <Pressable
+            <View style={styles.reminderRight}>
+              <AppPressable
                 onPress={() => {
                   setDraftHour(reminderHour);
                   setDraftMinute(reminderMinute);
                   setTimeModalOpen(true);
                 }}
+                haptic="selection"
                 hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                 accessibilityRole="button"
                 accessibilityLabel="Chọn giờ nhắc đọc hằng ngày"
-                style={({ pressed }) => ({
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 6,
-                  backgroundColor: pressed
-                    ? theme.surfaceHigh
-                    : theme.surfaceContainer,
-                  borderWidth: 1,
-                  borderColor: theme.borderSubtle,
-                  paddingHorizontal: 12,
-                  paddingVertical: 8,
-                  minHeight: 38,
-                  borderRadius: 10,
-                })}
+                style={[
+                  styles.timePill,
+                  {
+                    backgroundColor: theme.surfaceContainer,
+                    borderColor: theme.borderSubtle,
+                  },
+                ]}
               >
                 <Clock size={14} color={theme.primary} />
-                <Text
-                  style={{
-                    fontFamily: FONT_FAMILY.sansBold,
-                    fontSize: 13,
-                    color: theme.primary,
-                  }}
-                >
+                <Text style={[styles.timeText, { color: theme.primary }]}>
                   {formatTimeHHmm(reminderHour, reminderMinute)}
                 </Text>
-              </Pressable>
+              </AppPressable>
 
               <Switch
                 value={reminderEnabled}
                 onValueChange={(v) => void handleToggleReminder(v)}
-                trackColor={{ false: theme.surfaceHigh, true: theme.secondary }}
+                trackColor={{
+                  false: theme.surfaceHigh,
+                  true: theme.secondary,
+                }}
                 thumbColor={theme.switchThumb}
               />
             </View>
           </View>
 
-          <View style={{ height: 1, backgroundColor: theme.borderSubtle }} />
+          <View
+            style={[styles.divider, { backgroundColor: theme.borderSubtle }]}
+          />
 
-          {/* Backup & Restore */}
-          <Pressable
-            onPress={() => router.push("/backup")}
-            accessibilityRole="button"
-            accessibilityLabel="Sao lưu và khôi phục dữ liệu"
-            style={({ pressed }) => ({
-              ...BUTTON_PADDING.settingRow,
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-              opacity: pressed ? 0.75 : 1,
-            })}
-          >
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-              <FolderSync size={18} color={theme.secondary} />
-              <Text
-                style={{
-                  fontFamily: FONT_FAMILY.sansSemiBold,
-                  fontSize: 15,
-                  color: theme.text,
-                }}
+          {/* 4. Backup & Restore (không lồng nút ? bên trong nút chính) */}
+          <View style={styles.settingRowBetween}>
+            <View style={styles.settingTitleRow}>
+              <AppPressable
+                onPress={() => router.push("/backup")}
+                haptic="selection"
+                accessibilityRole="button"
+                accessibilityLabel="Sao lưu và khôi phục dữ liệu"
+                style={styles.backupMainPress}
               >
-                Sao lưu & Khôi phục
-              </Text>
+                <FolderSync size={18} color={theme.secondary} />
+                <Text style={[styles.settingLabel, { color: theme.text }]}>
+                  Sao lưu & Khôi phục
+                </Text>
+              </AppPressable>
               <HelpIconButton
                 title="Sao lưu & Khôi phục"
                 items={[
@@ -796,21 +803,22 @@ export default function ProfileScreen() {
                 ]}
               />
             </View>
-            <ChevronRight size={19} color={theme.textSubtle} />
-          </Pressable>
+            <AppPressable
+              onPress={() => router.push("/backup")}
+              haptic="selection"
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              accessibilityRole="button"
+              accessibilityLabel="Mở trang Sao lưu và Khôi phục"
+              style={styles.backupChevronBtn}
+            >
+              <ChevronRight size={19} color={theme.textSubtle} />
+            </AppPressable>
+          </View>
         </View>
 
         {/* Subtle Sanctuary Quote Footer */}
-        <View style={{ alignItems: "center", paddingTop: 6 }}>
-          <Text
-            style={{
-              fontFamily: FONT_FAMILY.sansBold,
-              fontSize: 11,
-              letterSpacing: 2.4,
-              textTransform: "uppercase",
-              color: theme.textSubtle,
-            }}
-          >
+        <View style={styles.footerBrand}>
+          <Text style={[styles.footerBrandText, { color: theme.textSubtle }]}>
             Trung Tín
           </Text>
         </View>
@@ -823,116 +831,80 @@ export default function ProfileScreen() {
         animationType="slide"
         onRequestClose={() => setEditOpen(false)}
       >
-        <View
-          style={{
-            flex: 1,
-            backgroundColor: theme.scrim,
-            justifyContent: "flex-end",
-          }}
-        >
-          <Pressable style={{ flex: 1 }} onPress={() => setEditOpen(false)} />
+        <View style={[styles.modalBackdropEnd, { backgroundColor: theme.scrim }]}>
+          <Pressable
+            style={styles.flex1}
+            onPress={() => setEditOpen(false)}
+          />
           <View
-            style={{
-              backgroundColor: theme.card,
-              borderTopLeftRadius: 24,
-              borderTopRightRadius: 24,
-              paddingHorizontal: 20,
-              paddingTop: 14,
-              paddingBottom: insets.bottom + 24,
-              gap: 16,
-            }}
+            style={[
+              styles.bottomSheet,
+              {
+                backgroundColor: theme.card,
+                paddingBottom: insets.bottom + 24,
+              },
+            ]}
           >
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "space-between",
-              }}
-            >
-              <Text
-                style={{
-                  fontFamily: FONT_FAMILY.serifBold,
-                  fontSize: 19,
-                  color: theme.primary,
-                }}
-              >
+            <View style={styles.settingRowBetween}>
+              <Text style={[styles.modalTitle, { color: theme.primary }]}>
                 Chỉnh sửa hồ sơ
               </Text>
-              <Pressable
+              <AppPressable
                 onPress={() => setEditOpen(false)}
                 hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               >
                 <X size={20} color={theme.textMuted} />
-              </Pressable>
+              </AppPressable>
             </View>
 
             {/* Avatar Picker */}
-            <View style={{ alignItems: "center", gap: 8 }}>
-              <Pressable
+            <View style={styles.avatarPickerWrap}>
+              <AppPressable
                 onPress={() => void handlePickAvatar()}
                 accessibilityRole="button"
                 accessibilityLabel="Chọn ảnh đại diện từ máy"
-                style={{ position: "relative" }}
+                style={styles.avatarRelative}
               >
                 {draftAvatar ? (
                   <Image
                     source={{ uri: draftAvatar }}
                     contentFit="cover"
-                    style={{
-                      width: 84,
-                      height: 84,
-                      borderRadius: 42,
-                      backgroundColor: theme.surfaceContainer,
-                    }}
+                    style={[
+                      styles.avatarLarge,
+                      { backgroundColor: theme.surfaceContainer },
+                    ]}
                   />
                 ) : (
                   <View
-                    style={{
-                      width: 84,
-                      height: 84,
-                      borderRadius: 42,
-                      backgroundColor: theme.secondarySoft,
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
+                    style={[
+                      styles.avatarLarge,
+                      styles.avatarCenter,
+                      { backgroundColor: theme.secondarySoft },
+                    ]}
                   >
                     <Text
-                      style={{
-                        fontFamily: FONT_FAMILY.serifBold,
-                        fontSize: 26,
-                        color: theme.primary,
-                      }}
+                      style={[
+                        styles.avatarInitialsLg,
+                        { color: theme.primary },
+                      ]}
                     >
                       {getInitials(draftName || "TT")}
                     </Text>
                   </View>
                 )}
                 <View
-                  style={{
-                    position: "absolute",
-                    right: -2,
-                    bottom: -2,
-                    width: 30,
-                    height: 30,
-                    borderRadius: 15,
-                    backgroundColor: theme.primary,
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
+                  style={[
+                    styles.cameraBadge,
+                    { backgroundColor: theme.primary },
+                  ]}
                 >
                   <Camera size={14} color={theme.onPrimary} />
                 </View>
-              </Pressable>
+              </AppPressable>
             </View>
 
-            <View style={{ gap: 6 }}>
-              <Text
-                style={{
-                  fontFamily: FONT_FAMILY.sansSemiBold,
-                  fontSize: 13,
-                  color: theme.textMuted,
-                }}
-              >
+            <View style={styles.fieldBlock}>
+              <Text style={[styles.fieldLabel, { color: theme.textMuted }]}>
                 Tên hiển thị
               </Text>
               <TextInput
@@ -940,26 +912,15 @@ export default function ProfileScreen() {
                 onChangeText={setDraftName}
                 placeholder="Nhập tên của bạn"
                 placeholderTextColor={theme.textSubtle}
-                style={{
-                  backgroundColor: theme.surfaceLow,
-                  borderRadius: 12,
-                  paddingHorizontal: 14,
-                  paddingVertical: 12,
-                  fontFamily: FONT_FAMILY.sansMedium,
-                  fontSize: 15,
-                  color: theme.text,
-                }}
+                style={[
+                  styles.fieldInput,
+                  { backgroundColor: theme.surfaceLow, color: theme.text },
+                ]}
               />
             </View>
 
-            <View style={{ gap: 6 }}>
-              <Text
-                style={{
-                  fontFamily: FONT_FAMILY.sansSemiBold,
-                  fontSize: 13,
-                  color: theme.textMuted,
-                }}
-              >
+            <View style={styles.fieldBlock}>
+              <Text style={[styles.fieldLabel, { color: theme.textMuted }]}>
                 Nơi ở
               </Text>
               <TextInput
@@ -967,26 +928,15 @@ export default function ProfileScreen() {
                 onChangeText={setDraftLocation}
                 placeholder="Ví dụ: TP. Hồ Chí Minh"
                 placeholderTextColor={theme.textSubtle}
-                style={{
-                  backgroundColor: theme.surfaceLow,
-                  borderRadius: 12,
-                  paddingHorizontal: 14,
-                  paddingVertical: 12,
-                  fontFamily: FONT_FAMILY.sansMedium,
-                  fontSize: 15,
-                  color: theme.text,
-                }}
+                style={[
+                  styles.fieldInput,
+                  { backgroundColor: theme.surfaceLow, color: theme.text },
+                ]}
               />
             </View>
 
-            <View style={{ gap: 6 }}>
-              <Text
-                style={{
-                  fontFamily: FONT_FAMILY.sansSemiBold,
-                  fontSize: 13,
-                  color: theme.textMuted,
-                }}
-              >
+            <View style={styles.fieldBlock}>
+              <Text style={[styles.fieldLabel, { color: theme.textMuted }]}>
                 Câu châm ngôn
               </Text>
               <TextInput
@@ -996,17 +946,11 @@ export default function ProfileScreen() {
                 placeholderTextColor={theme.textSubtle}
                 multiline
                 numberOfLines={3}
-                style={{
-                  backgroundColor: theme.surfaceLow,
-                  borderRadius: 12,
-                  paddingHorizontal: 14,
-                  paddingVertical: 12,
-                  fontFamily: FONT_FAMILY.sansRegular,
-                  fontSize: 14,
-                  color: theme.text,
-                  minHeight: 84,
-                  textAlignVertical: "top",
-                }}
+                style={[
+                  styles.fieldInput,
+                  styles.bioInput,
+                  { backgroundColor: theme.surfaceLow, color: theme.text },
+                ]}
               />
             </View>
 
@@ -1028,148 +972,83 @@ export default function ProfileScreen() {
       >
         <Pressable
           onPress={() => setTimeModalOpen(false)}
-          style={{
-            flex: 1,
-            backgroundColor: theme.scrim,
-            justifyContent: "center",
-            alignItems: "center",
-            padding: 24,
-          }}
+          style={[styles.modalBackdropCenter, { backgroundColor: theme.scrim }]}
         >
           <Pressable
             onPress={(e) => e.stopPropagation()}
-            style={{
-              width: "100%",
-              maxWidth: 340,
-              backgroundColor: theme.card,
-              borderRadius: 20,
-              padding: 22,
-              gap: 20,
-            }}
+            style={[styles.timeDialog, { backgroundColor: theme.card }]}
           >
-            <Text
-              style={{
-                fontFamily: FONT_FAMILY.serifBold,
-                fontSize: 18,
-                color: theme.primary,
-                textAlign: "center",
-              }}
-            >
+            <Text style={[styles.timeDialogTitle, { color: theme.primary }]}>
               Chọn giờ nhắc đọc
             </Text>
 
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: 20,
-              }}
-            >
-              {/* Hour stepper */}
-              <View style={{ alignItems: "center", gap: 10 }}>
-                <Pressable
+            <View style={styles.stepperRow}>
+              <View style={styles.stepperCol}>
+                <AppPressable
                   onPress={() => setDraftHour((h) => (h + 1) % 24)}
-                  style={{
-                    width: 44,
-                    height: 40,
-                    borderRadius: 12,
-                    backgroundColor: theme.surfaceContainer,
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
+                  haptic="selection"
+                  style={[
+                    styles.stepBtn,
+                    { backgroundColor: theme.surfaceContainer },
+                  ]}
                 >
                   <Plus size={18} color={theme.primary} />
-                </Pressable>
-                <Text
-                  style={{
-                    fontFamily: FONT_FAMILY.serifBold,
-                    fontSize: 34,
-                    color: theme.primary,
-                    minWidth: 52,
-                    textAlign: "center",
-                  }}
-                >
+                </AppPressable>
+                <Text style={[styles.stepNum, { color: theme.primary }]}>
                   {String(draftHour).padStart(2, "0")}
                 </Text>
-                <Pressable
+                <AppPressable
                   onPress={() => setDraftHour((h) => (h + 23) % 24)}
-                  style={{
-                    width: 44,
-                    height: 40,
-                    borderRadius: 12,
-                    backgroundColor: theme.surfaceContainer,
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
+                  haptic="selection"
+                  style={[
+                    styles.stepBtn,
+                    { backgroundColor: theme.surfaceContainer },
+                  ]}
                 >
                   <Minus size={18} color={theme.primary} />
-                </Pressable>
+                </AppPressable>
               </View>
 
-              <Text
-                style={{
-                  fontFamily: FONT_FAMILY.serifBold,
-                  fontSize: 32,
-                  color: theme.secondary,
-                }}
-              >
-                :
-              </Text>
+              <Text style={[styles.colon, { color: theme.secondary }]}>:</Text>
 
-              {/* Minute stepper (5-min step) */}
-              <View style={{ alignItems: "center", gap: 10 }}>
-                <Pressable
+              <View style={styles.stepperCol}>
+                <AppPressable
                   onPress={() => setDraftMinute((m) => (m + 5) % 60)}
-                  style={{
-                    width: 44,
-                    height: 40,
-                    borderRadius: 12,
-                    backgroundColor: theme.surfaceContainer,
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
+                  haptic="selection"
+                  style={[
+                    styles.stepBtn,
+                    { backgroundColor: theme.surfaceContainer },
+                  ]}
                 >
                   <Plus size={18} color={theme.primary} />
-                </Pressable>
-                <Text
-                  style={{
-                    fontFamily: FONT_FAMILY.serifBold,
-                    fontSize: 34,
-                    color: theme.primary,
-                    minWidth: 52,
-                    textAlign: "center",
-                  }}
-                >
+                </AppPressable>
+                <Text style={[styles.stepNum, { color: theme.primary }]}>
                   {String(draftMinute).padStart(2, "0")}
                 </Text>
-                <Pressable
+                <AppPressable
                   onPress={() => setDraftMinute((m) => (m + 55) % 60)}
-                  style={{
-                    width: 44,
-                    height: 40,
-                    borderRadius: 12,
-                    backgroundColor: theme.surfaceContainer,
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
+                  haptic="selection"
+                  style={[
+                    styles.stepBtn,
+                    { backgroundColor: theme.surfaceContainer },
+                  ]}
                 >
                   <Minus size={18} color={theme.primary} />
-                </Pressable>
+                </AppPressable>
               </View>
             </View>
 
-            <View style={{ flexDirection: "row", gap: 10 }}>
+            <View style={styles.timeDialogActions}>
               <AppButton
                 label="Hủy"
                 variant="soft"
                 onPress={() => setTimeModalOpen(false)}
-                style={{ flex: 1 }}
+                style={styles.flex1}
               />
               <AppButton
                 label="Đặt giờ"
                 onPress={() => void handleSaveReminderTime()}
-                style={{ flex: 1 }}
+                style={styles.flex1}
               />
             </View>
           </Pressable>
@@ -1184,3 +1063,418 @@ export default function ProfileScreen() {
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+  },
+  flex1: {
+    flex: 1,
+  },
+  scrollContent: {
+    paddingHorizontal: 20,
+    paddingBottom: 40,
+    gap: 18,
+  },
+  card: {
+    borderRadius: 20,
+    padding: 20,
+    borderWidth: 1,
+    gap: 16,
+  },
+  profileTopRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 16,
+  },
+  avatarImg: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+  },
+  avatarPlaceholder: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  avatarInitials: {
+    fontFamily: FONT_FAMILY.serifBold,
+    fontSize: 22,
+  },
+  profileMetaCol: {
+    flex: 1,
+    gap: 4,
+  },
+  profileName: {
+    fontFamily: FONT_FAMILY.serifBold,
+    fontSize: 21,
+  },
+  profileMetaRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 10,
+  },
+  metaChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  metaText: {
+    fontFamily: FONT_FAMILY.sansMedium,
+    fontSize: 12,
+  },
+  editBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  bioQuote: {
+    borderLeftWidth: 3,
+    paddingLeft: 12,
+  },
+  bioText: {
+    fontFamily: FONT_FAMILY.serifItalic,
+    fontSize: 14,
+    lineHeight: 22,
+  },
+  countersBar: {
+    flexDirection: "row",
+    borderRadius: 14,
+    paddingVertical: 12,
+  },
+  counterItem: {
+    flex: 1,
+    alignItems: "center",
+  },
+  counterVal: {
+    fontFamily: FONT_FAMILY.serifBold,
+    fontSize: 20,
+  },
+  counterLabel: {
+    fontFamily: FONT_FAMILY.sansMedium,
+    fontSize: 12,
+  },
+  statsSection: {
+    borderRadius: 20,
+    padding: 20,
+    borderWidth: 1,
+    gap: 16,
+  },
+  sectionHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  sectionTitle: {
+    fontFamily: FONT_FAMILY.serifBold,
+    fontSize: 18,
+  },
+  armorStrip: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderWidth: 1,
+    gap: 12,
+  },
+  armorTextCol: {
+    flex: 1,
+    gap: 3,
+  },
+  armorKicker: {
+    fontFamily: FONT_FAMILY.sansBold,
+    fontSize: 11,
+    letterSpacing: 0.8,
+    textTransform: "uppercase",
+  },
+  armorTitle: {
+    fontFamily: FONT_FAMILY.serifBold,
+    fontSize: 16,
+  },
+  armorSub: {
+    fontFamily: FONT_FAMILY.sansMedium,
+    fontSize: 12,
+  },
+  miniStatsRow: {
+    flexDirection: "row",
+    gap: 10,
+  },
+  miniStatCard: {
+    flex: 1,
+    borderRadius: 14,
+    padding: 12,
+    borderWidth: 1,
+    gap: 4,
+  },
+  miniStatLabel: {
+    fontFamily: FONT_FAMILY.sansMedium,
+    fontSize: 11,
+  },
+  miniStatVal: {
+    fontFamily: FONT_FAMILY.serifBold,
+    fontSize: 17,
+  },
+  chartBox: {
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingBottom: 14,
+    borderWidth: 1,
+  },
+  settingsCard: {
+    borderRadius: 20,
+    padding: 18,
+    borderWidth: 1,
+    gap: 16,
+  },
+  settingBlock: {
+    gap: 10,
+  },
+  settingTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  settingTitleRowFlex: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    flex: 1,
+  },
+  settingLabel: {
+    fontFamily: FONT_FAMILY.sansSemiBold,
+    fontSize: 15,
+  },
+  settingRowBetween: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    minHeight: BUTTON_PADDING.settingRow.minHeight,
+    gap: 10,
+  },
+  surfaceRow: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  surfaceBtn: {
+    flex: 1,
+    minHeight: 44,
+    paddingVertical: 11,
+    paddingHorizontal: 8,
+    borderRadius: 12,
+    borderWidth: 2,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 5,
+  },
+  surfaceBtnText: {
+    fontFamily: FONT_FAMILY.sansBold,
+    fontSize: 13,
+  },
+  divider: {
+    height: 1,
+  },
+  seasonCaption: {
+    fontFamily: FONT_FAMILY.sansMedium,
+    fontSize: 12.5,
+    lineHeight: 18,
+  },
+  seasonsScroll: {
+    gap: 8,
+    paddingVertical: 2,
+  },
+  seasonChip: {
+    width: 82,
+    paddingVertical: 10,
+    paddingHorizontal: 6,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    alignItems: "center",
+    gap: 6,
+  },
+  seasonSwatch: {
+    width: 34,
+    height: 34,
+    borderRadius: 11,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  seasonChipName: {
+    fontSize: 11.5,
+    textAlign: "center",
+  },
+  effectToggleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingTop: 2,
+    gap: 10,
+  },
+  effectLabel: {
+    fontFamily: FONT_FAMILY.sansMedium,
+    fontSize: 13.5,
+    flex: 1,
+  },
+  reminderRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  timePill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    minHeight: 38,
+    borderRadius: 10,
+  },
+  timeText: {
+    fontFamily: FONT_FAMILY.sansBold,
+    fontSize: 13,
+  },
+  backupMainPress: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    minHeight: BUTTON_PADDING.settingRow.minHeight,
+    paddingVertical: BUTTON_PADDING.settingRow.paddingVertical,
+  },
+  backupChevronBtn: {
+    paddingLeft: 16,
+    paddingVertical: 8,
+    alignItems: "flex-end",
+    justifyContent: "center",
+  },
+  footerBrand: {
+    alignItems: "center",
+    paddingTop: 6,
+  },
+  footerBrandText: {
+    fontFamily: FONT_FAMILY.sansBold,
+    fontSize: 11,
+    letterSpacing: 2.4,
+    textTransform: "uppercase",
+  },
+  modalBackdropEnd: {
+    flex: 1,
+    justifyContent: "flex-end",
+  },
+  bottomSheet: {
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingHorizontal: 20,
+    paddingTop: 14,
+    gap: 16,
+  },
+  modalTitle: {
+    fontFamily: FONT_FAMILY.serifBold,
+    fontSize: 19,
+  },
+  avatarPickerWrap: {
+    alignItems: "center",
+    gap: 8,
+  },
+  avatarRelative: {
+    position: "relative",
+  },
+  avatarLarge: {
+    width: 84,
+    height: 84,
+    borderRadius: 42,
+  },
+  avatarCenter: {
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  avatarInitialsLg: {
+    fontFamily: FONT_FAMILY.serifBold,
+    fontSize: 26,
+  },
+  cameraBadge: {
+    position: "absolute",
+    right: -2,
+    bottom: -2,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  fieldBlock: {
+    gap: 6,
+  },
+  fieldLabel: {
+    fontFamily: FONT_FAMILY.sansSemiBold,
+    fontSize: 13,
+  },
+  fieldInput: {
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontFamily: FONT_FAMILY.sansMedium,
+    fontSize: 15,
+  },
+  bioInput: {
+    fontFamily: FONT_FAMILY.sansRegular,
+    fontSize: 14,
+    minHeight: 84,
+    textAlignVertical: "top",
+  },
+  modalBackdropCenter: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 24,
+  },
+  timeDialog: {
+    width: "100%",
+    maxWidth: 340,
+    borderRadius: 20,
+    padding: 22,
+    gap: 20,
+  },
+  timeDialogTitle: {
+    fontFamily: FONT_FAMILY.serifBold,
+    fontSize: 18,
+    textAlign: "center",
+  },
+  stepperRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 20,
+  },
+  stepperCol: {
+    alignItems: "center",
+    gap: 10,
+  },
+  stepBtn: {
+    width: 44,
+    height: 40,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  stepNum: {
+    fontFamily: FONT_FAMILY.serifBold,
+    fontSize: 34,
+    minWidth: 52,
+    textAlign: "center",
+  },
+  colon: {
+    fontFamily: FONT_FAMILY.serifBold,
+    fontSize: 32,
+  },
+  timeDialogActions: {
+    flexDirection: "row",
+    gap: 10,
+  },
+});

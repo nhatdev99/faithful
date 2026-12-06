@@ -3,7 +3,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import { Check, Share2, Sparkles, X } from "lucide-react-native";
 import React, { useEffect, useMemo, useState } from "react";
-import { Modal, Pressable, Text, View } from "react-native";
+import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -20,15 +20,17 @@ import {
   ARMOR_STARTER_PROMPT,
   getArmorProgress,
 } from "../../constants/streak-tiers";
-import { BUTTON_PADDING, FONT_FAMILY } from "../../constants/theme";
+import { FONT_FAMILY } from "../../constants/theme";
 import { useBibleReaderStore } from "../../store/bible-reader-store";
 import { getLocalDateKeyOffset, WEEK_LABELS_VI } from "../../utils/date-format";
+import { AppButton } from "../ui/AppButton";
+import { AppPressable } from "../ui/AppPressable";
 import { useTheme } from "../ui/ThemeContext";
 import { ArmorBadge } from "./ArmorBadge";
 
 interface ParticleSpec {
   id: number;
-  startX: number; // -120..120
+  startX: number;
   endX: number;
   endY: number;
   size: number;
@@ -117,10 +119,7 @@ function CelebrationParticle({
 }
 
 /**
- * Modal chúc mừng chuỗi ngày đọc toàn cục (tối đa 1 lần/ngày):
- * - Mức 1 (Ngày thường): Gọn gàng, ấm áp, tích hoàn thành ô "Nay" & tiến độ tới món Khí giới tiếp theo.
- * - Mức 2 (Mở khóa Khí giới mới / Phá kỷ lục): Vòng hào quang xoay chậm, hạt sáng bay, trích dẫn Ê-phê-sô 6
- *   và nút "Chia sẻ thành quả" mở studio tạo ảnh câu gốc.
+ * Modal chúc mừng chuỗi ngày đọc toàn cục (tối đa 1 lần/ngày).
  */
 export function StreakCelebrationModal() {
   const { theme } = useTheme();
@@ -135,7 +134,6 @@ export function StreakCelebrationModal() {
   const visible = Boolean(event) && !blocked;
   const isSpecial = Boolean(event?.unlockedTier || event?.isNewRecord);
 
-  // Hiệu ứng số ngày nhảy mượt từ previousStreak -> currentStreak (async timer, không setState đồng bộ trong effect)
   const [counterState, setCounterState] = useState<{
     eventKey: string;
     value: number;
@@ -286,29 +284,14 @@ export function StreakCelebrationModal() {
     >
       <Pressable
         onPress={dismiss}
-        style={{
-          flex: 1,
-          backgroundColor: theme.scrim,
-          justifyContent: "center",
-          alignItems: "center",
-          padding: 20,
-        }}
+        style={[styles.backdrop, { backgroundColor: theme.scrim }]}
       >
         <Animated.View
           style={[
+            styles.dialog,
             {
-              width: "100%",
-              maxWidth: 396,
-              borderRadius: 24,
-              overflow: "hidden",
               backgroundColor: theme.card,
-              borderWidth: 1,
               borderColor: theme.border,
-              shadowColor: "#1b1d0e",
-              shadowOpacity: 0.24,
-              shadowRadius: 28,
-              shadowOffset: { width: 0, height: 12 },
-              elevation: 14,
             },
             cardAnimatedStyle,
           ]}
@@ -318,11 +301,7 @@ export function StreakCelebrationModal() {
             <LinearGradient
               colors={
                 isSpecial
-                  ? theme.isDark
-                    ? ["#2b3054", "#24283f"]
-                    : theme.mode === "sepia"
-                      ? ["#3d2b1c", "#2e2014"]
-                      : ["#0b144a", "#00003c"]
+                  ? [theme.featuredCard, theme.primaryContainer]
                   : theme.isDark
                     ? ["#2c2f21", "#23251a"]
                     : theme.mode === "sepia"
@@ -331,50 +310,30 @@ export function StreakCelebrationModal() {
               }
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 1 }}
-              style={{
-                paddingTop: 22,
-                paddingBottom: 22,
-                paddingHorizontal: 22,
-                alignItems: "center",
-                gap: 12,
-              }}
+              style={styles.banner}
             >
-              {/* Close icon */}
-              <Pressable
+              <AppPressable
                 onPress={dismiss}
                 hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                 accessibilityRole="button"
                 accessibilityLabel="Đóng thông báo chúc mừng"
-                style={{
-                  position: "absolute",
-                  top: 14,
-                  right: 14,
-                  width: 36,
-                  height: 36,
-                  borderRadius: 18,
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
+                style={styles.closeBtn}
               >
                 <X
                   size={18}
                   color={isSpecial ? theme.onFeaturedCard : theme.textMuted}
                 />
-              </Pressable>
+              </AppPressable>
 
-              {/* Status pill */}
               <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 6,
-                  backgroundColor: isSpecial
-                    ? "rgba(233, 193, 118, 0.20)"
-                    : theme.secondarySoft,
-                  paddingHorizontal: 12,
-                  paddingVertical: 6,
-                  borderRadius: 999,
-                }}
+                style={[
+                  styles.statusPill,
+                  {
+                    backgroundColor: isSpecial
+                      ? "rgba(233, 193, 118, 0.20)"
+                      : theme.secondarySoft,
+                  },
+                ]}
               >
                 <Sparkles
                   size={13}
@@ -383,33 +342,25 @@ export function StreakCelebrationModal() {
                   }
                 />
                 <Text
-                  style={{
-                    fontFamily: FONT_FAMILY.sansBold,
-                    fontSize: 11,
-                    letterSpacing: 1,
-                    textTransform: "uppercase",
-                    color: isSpecial
-                      ? theme.onFeaturedCardAccent
-                      : theme.secondary,
-                  }}
+                  style={[
+                    styles.statusLabel,
+                    {
+                      color: isSpecial
+                        ? theme.onFeaturedCardAccent
+                        : theme.secondary,
+                    },
+                  ]}
                 >
                   {headingLabel}
                 </Text>
               </View>
 
               {/* Emblem + rotating halo + particles */}
-              <View
-                style={{
-                  width: 136,
-                  height: 124,
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
+              <View style={styles.emblemStage}>
                 {isSpecial && !reducedMotion ? (
                   <Animated.View
                     pointerEvents="none"
-                    style={[{ position: "absolute" }, haloAnimatedStyle]}
+                    style={[styles.haloAbs, haloAnimatedStyle]}
                   >
                     <Svg width={132} height={132} viewBox="0 0 132 132">
                       {Array.from({ length: 12 }, (_, idx) => {
@@ -459,93 +410,76 @@ export function StreakCelebrationModal() {
               </View>
 
               {/* Animated streak number */}
-              <Animated.View
-                style={[
-                  {
-                    flexDirection: "row",
-                    alignItems: "baseline",
-                    gap: 6,
-                  },
-                  numberAnimatedStyle,
-                ]}
-              >
+              <Animated.View style={[styles.countRow, numberAnimatedStyle]}>
                 <Text
-                  style={{
-                    fontFamily: FONT_FAMILY.serifBold,
-                    fontSize: 40,
-                    lineHeight: 46,
-                    color: isSpecial ? theme.onFeaturedCard : theme.primary,
-                  }}
+                  style={[
+                    styles.countNum,
+                    { color: isSpecial ? theme.onFeaturedCard : theme.primary },
+                  ]}
                 >
                   {displayedCount}
                 </Text>
                 <Text
-                  style={{
-                    fontFamily: FONT_FAMILY.sansBold,
-                    fontSize: 15,
-                    color: isSpecial
-                      ? theme.onFeaturedCardAccent
-                      : theme.secondary,
-                  }}
+                  style={[
+                    styles.countUnit,
+                    {
+                      color: isSpecial
+                        ? theme.onFeaturedCardAccent
+                        : theme.secondary,
+                    },
+                  ]}
                 >
                   ngày liên tiếp
                 </Text>
               </Animated.View>
 
               <Text
-                style={{
-                  fontFamily: FONT_FAMILY.serifBold,
-                  fontSize: 19,
-                  textAlign: "center",
-                  color: isSpecial ? theme.onFeaturedCard : theme.primary,
-                }}
+                style={[
+                  styles.tierTitle,
+                  { color: isSpecial ? theme.onFeaturedCard : theme.primary },
+                ]}
               >
                 {progress.displayTitle}
               </Text>
             </LinearGradient>
 
             {/* Body */}
-            <View style={{ padding: 20, gap: 16 }}>
-              {/* 7-day strip */}
-              <View style={{ flexDirection: "row", gap: 6 }}>
+            <View style={styles.body}>
+              <View style={styles.weekRow}>
                 {weeklyTiles.map((tile) => (
                   <View
                     key={tile.key}
-                    style={{
-                      flex: 1,
-                      paddingVertical: 8,
-                      borderRadius: 12,
-                      backgroundColor: tile.isToday
-                        ? theme.secondarySoft
-                        : theme.surfaceLow,
-                      borderWidth: tile.isToday ? 1.5 : 0,
-                      borderColor: tile.isToday
-                        ? theme.secondary
-                        : "transparent",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      gap: 4,
-                    }}
+                    style={[
+                      styles.weekTile,
+                      {
+                        backgroundColor: tile.isToday
+                          ? theme.secondarySoft
+                          : theme.surfaceLow,
+                        borderWidth: tile.isToday ? 1.5 : 0,
+                        borderColor: tile.isToday
+                          ? theme.secondary
+                          : "transparent",
+                      },
+                    ]}
                   >
                     <Text
-                      style={{
-                        fontFamily: FONT_FAMILY.sansBold,
-                        fontSize: 10,
-                        color: tile.isToday ? theme.primary : theme.textSubtle,
-                      }}
+                      style={[
+                        styles.weekLabel,
+                        {
+                          color: tile.isToday
+                            ? theme.primary
+                            : theme.textSubtle,
+                        },
+                      ]}
                     >
                       {tile.label}
                     </Text>
                     {tile.isCompleted ? (
                       <View
-                        style={{
-                          width: 20,
-                          height: 20,
-                          borderRadius: 10,
-                          backgroundColor: theme.secondary,
-                          alignItems: "center",
-                          justifyContent: "center",
-                        }}
+                        style={[
+                          styles.checkCircle,
+                          { backgroundColor: theme.secondary },
+                        ]}
                       >
                         <Check
                           size={12}
@@ -555,73 +489,45 @@ export function StreakCelebrationModal() {
                       </View>
                     ) : (
                       <View
-                        style={{
-                          width: 6,
-                          height: 6,
-                          borderRadius: 3,
-                          backgroundColor: theme.border,
-                          marginVertical: 7,
-                        }}
+                        style={[
+                          styles.emptyDot,
+                          { backgroundColor: theme.border },
+                        ]}
                       />
                     )}
                   </View>
                 ))}
               </View>
 
-              {/* Progress towards next Armor tier */}
               {progress.nextTier ? (
                 <View
-                  style={{
-                    backgroundColor: theme.surfaceLow,
-                    borderRadius: 14,
-                    paddingHorizontal: 14,
-                    paddingVertical: 12,
-                    gap: 8,
-                  }}
+                  style={[
+                    styles.nextBox,
+                    { backgroundColor: theme.surfaceLow },
+                  ]}
                 >
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      justifyContent: "space-between",
-                      alignItems: "center",
-                      gap: 8,
-                    }}
-                  >
+                  <View style={styles.nextRow}>
                     <Text
-                      style={{
-                        fontFamily: FONT_FAMILY.sansSemiBold,
-                        fontSize: 12,
-                        color: theme.textMuted,
-                        flex: 1,
-                      }}
+                      style={[styles.nextText, { color: theme.textMuted }]}
                     >
                       Khí giới tiếp theo:{" "}
                       <Text
-                        style={{
-                          fontFamily: FONT_FAMILY.sansBold,
-                          color: theme.primary,
-                        }}
+                        style={[styles.nextBold, { color: theme.primary }]}
                       >
                         {progress.nextTier.name}
                       </Text>
                     </Text>
                     <Text
-                      style={{
-                        fontFamily: FONT_FAMILY.sansBold,
-                        fontSize: 12,
-                        color: theme.secondary,
-                      }}
+                      style={[styles.nextDays, { color: theme.secondary }]}
                     >
                       Còn {progress.daysToNext} ngày
                     </Text>
                   </View>
                   <View
-                    style={{
-                      height: 7,
-                      borderRadius: 4,
-                      backgroundColor: theme.surfaceHigh,
-                      overflow: "hidden",
-                    }}
+                    style={[
+                      styles.progressTrack,
+                      { backgroundColor: theme.surfaceHigh },
+                    ]}
                   >
                     <View
                       style={{
@@ -635,90 +541,32 @@ export function StreakCelebrationModal() {
                 </View>
               ) : null}
 
-              {/* Ephesians 6 theme quote */}
               <View
-                style={{
-                  borderLeftWidth: 3,
-                  borderLeftColor: theme.secondary,
-                  paddingLeft: 12,
-                  gap: 4,
-                }}
+                style={[styles.quoteBox, { borderLeftColor: theme.secondary }]}
               >
-                <Text
-                  style={{
-                    fontFamily: FONT_FAMILY.serifItalic,
-                    fontSize: 14,
-                    lineHeight: 22,
-                    color: theme.text,
-                  }}
-                >
+                <Text style={[styles.quoteText, { color: theme.text }]}>
                   “{activeTier?.verseText ?? ARMOR_STARTER_PROMPT.verseText}”
                 </Text>
-                <Text
-                  style={{
-                    fontFamily: FONT_FAMILY.sansBold,
-                    fontSize: 12,
-                    color: theme.secondary,
-                  }}
-                >
+                <Text style={[styles.quoteRef, { color: theme.secondary }]}>
                   — {activeTier?.verseRef ?? ARMOR_STARTER_PROMPT.verseRef}
                 </Text>
               </View>
 
-              {/* Actions: Special gets Share + Continue; Daily gets Continue only */}
-              <View style={{ gap: 10 }}>
+              <View style={styles.actionsCol}>
                 {isSpecial ? (
-                  <Pressable
+                  <AppButton
+                    label="Chia sẻ thành quả"
+                    variant="soft"
+                    icon={<Share2 size={17} color={theme.primary} />}
                     onPress={handleShareAchievement}
-                    accessibilityRole="button"
-                    accessibilityLabel="Chia sẻ thành quả chuỗi ngày đọc"
-                    style={({ pressed }) => ({
-                      ...BUTTON_PADDING.cta,
-                      flexDirection: "row",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      backgroundColor: theme.secondarySoft,
-                      borderWidth: 1,
-                      borderColor: theme.border,
-                      opacity: pressed ? 0.82 : 1,
-                    })}
-                  >
-                    <Share2 size={17} color={theme.primary} />
-                    <Text
-                      style={{
-                        fontFamily: FONT_FAMILY.sansSemiBold,
-                        fontSize: 15,
-                        color: theme.primary,
-                      }}
-                    >
-                      Chia sẻ thành quả
-                    </Text>
-                  </Pressable>
+                  />
                 ) : null}
 
-                <Pressable
+                <AppButton
+                  label="Tiếp tục đọc"
+                  variant="primary"
                   onPress={dismiss}
-                  accessibilityRole="button"
-                  accessibilityLabel="Tiếp tục đọc Kinh Thánh"
-                  style={({ pressed }) => ({
-                    ...BUTTON_PADDING.cta,
-                    flexDirection: "row",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    backgroundColor: theme.primary,
-                    opacity: pressed ? 0.85 : 1,
-                  })}
-                >
-                  <Text
-                    style={{
-                      fontFamily: FONT_FAMILY.sansSemiBold,
-                      fontSize: 15,
-                      color: theme.onPrimary,
-                    }}
-                  >
-                    Tiếp tục đọc
-                  </Text>
-                </Pressable>
+                />
               </View>
             </View>
           </Pressable>
@@ -727,3 +575,162 @@ export function StreakCelebrationModal() {
     </Modal>
   );
 }
+
+const styles = StyleSheet.create({
+  backdrop: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 20,
+  },
+  dialog: {
+    width: "100%",
+    maxWidth: 396,
+    borderRadius: 24,
+    overflow: "hidden",
+    borderWidth: 1,
+    shadowColor: "#1b1d0e",
+    shadowOpacity: 0.24,
+    shadowRadius: 28,
+    shadowOffset: { width: 0, height: 12 },
+    elevation: 14,
+  },
+  banner: {
+    paddingTop: 22,
+    paddingBottom: 22,
+    paddingHorizontal: 22,
+    alignItems: "center",
+    gap: 12,
+  },
+  closeBtn: {
+    position: "absolute",
+    top: 14,
+    right: 14,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  statusPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+  statusLabel: {
+    fontFamily: FONT_FAMILY.sansBold,
+    fontSize: 11,
+    letterSpacing: 1,
+    textTransform: "uppercase",
+  },
+  emblemStage: {
+    width: 136,
+    height: 124,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  haloAbs: {
+    position: "absolute",
+  },
+  countRow: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    gap: 6,
+  },
+  countNum: {
+    fontFamily: FONT_FAMILY.serifBold,
+    fontSize: 40,
+    lineHeight: 46,
+  },
+  countUnit: {
+    fontFamily: FONT_FAMILY.sansBold,
+    fontSize: 15,
+  },
+  tierTitle: {
+    fontFamily: FONT_FAMILY.serifBold,
+    fontSize: 19,
+    textAlign: "center",
+  },
+  body: {
+    padding: 20,
+    gap: 16,
+  },
+  weekRow: {
+    flexDirection: "row",
+    gap: 6,
+  },
+  weekTile: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 4,
+  },
+  weekLabel: {
+    fontFamily: FONT_FAMILY.sansBold,
+    fontSize: 10,
+  },
+  checkCircle: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  emptyDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    marginVertical: 7,
+  },
+  nextBox: {
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    gap: 8,
+  },
+  nextRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    gap: 8,
+  },
+  nextText: {
+    fontFamily: FONT_FAMILY.sansSemiBold,
+    fontSize: 12,
+    flex: 1,
+  },
+  nextBold: {
+    fontFamily: FONT_FAMILY.sansBold,
+  },
+  nextDays: {
+    fontFamily: FONT_FAMILY.sansBold,
+    fontSize: 12,
+  },
+  progressTrack: {
+    height: 7,
+    borderRadius: 4,
+    overflow: "hidden",
+  },
+  quoteBox: {
+    borderLeftWidth: 3,
+    paddingLeft: 12,
+    gap: 4,
+  },
+  quoteText: {
+    fontFamily: FONT_FAMILY.serifItalic,
+    fontSize: 14,
+    lineHeight: 22,
+  },
+  quoteRef: {
+    fontFamily: FONT_FAMILY.sansBold,
+    fontSize: 12,
+  },
+  actionsCol: {
+    gap: 10,
+  },
+});

@@ -1,0 +1,270 @@
+name: Build iOS Unsigned IPA (Sideload Testing)
+
+on:
+  workflow_dispatch:
+    inputs:
+      configuration:
+        description: "Cấu hình build Xcode"
+        type: choice
+        default: "Release"
+        options:
+          - Release
+          - Debug
+      create_prerelease:
+        description: "Đính kèm file .ipa lên GitHub Pre-release (Draft)"
+        type: boolean
+        default: false
+  push:
+    branches:
+      - master
+      - main
+    paths:
+      - "mobile/**"
+      - "src/data/bible/**"
+      - ".github/workflows/ios-unsigned-ipa.yml"
+
+concurrency:
+  group: ios-unsigned-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build-unsigned-ipa:
+    name: Build Unsigned iOS IPA
+    runs-on: macos-15
+    timeout-minutes: 45
+
+    defaults:
+      run:
+        working-directory: mobile
+
+    env:
+      CI: "true"
+      EXPO_NO_TELEMETRY: "1"
+      LANG: "en_US.UTF-8"
+      LC_ALL: "en_US.UTF-8"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Print macOS & Xcode environment
+        run: |
+          sw_vers
+          xcodebuild -version
+          pod --version
+          node -v
+
+      - name: Install JavaScript dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: Build offline Bible SQLite database
+        run: npm run build:db
+
+      - name: Run pre-flight checks (typecheck, lint, tests)
+        run: |
+          npm run typecheck
+          npm run lint
+          npm test
+
+      - name: Read app metadata
+        id: meta
+        run: |
+          APP_VERSION=$(node -p "require('./app.json').expo.version || '1.0.0'")
+          BUNDLE_ID=$(node -p "require('./app.json').expo.ios?.bundleIdentifier || 'com.faithful.trungtin'")
+          BUILD_CONFIG="${{ inputs.configuration || 'Release' }}"
+          BUILD_NUM="${{ github.run_number }}"
+          IPA_NAME="TrungTin-v${APP_VERSION}-build${BUILD_NUM}-${BUILD_CONFIG}-unsigned.ipa"
+
+          echo "app_version=${APP_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "bundle_id=${BUNDLE_ID}" >> "$GITHUB_OUTPUT"
+          echo "build_config=${BUILD_CONFIG}" >> "$GITHUB_OUTPUT"
+          echo "build_num=${BUILD_NUM}" >> "$GITHUB_OUTPUT"
+          echo "ipa_name=${IPA_NAME}" >> "$GITHUB_OUTPUT"
+
+      - name: Generate native iOS project (Expo Prebuild)
+        run: npx expo prebuild --platform ios --clean --no-install
+
+      - name: Configure Node binary for Xcode build phases
+        run: |
+          NODE_PATH=$(command -v node)
+          echo "export NODE_BINARY=${NODE_PATH}" > ios/.xcode.env.local
+          cat ios/.xcode.env.local
+
+      - name: Cache CocoaPods
+        uses: actions/cache@v4
+        with:
+          path: |
+            mobile/ios/Pods
+            ~/Library/Caches/CocoaPods
+          key: pods-macos15-${{ hashFiles('mobile/package-lock.json', 'mobile/app.json', 'mobile/ios/Podfile') }}
+          restore-keys: |
+            pods-macos15-
+
+      - name: Install CocoaPods dependencies
+        working-directory: mobile/ios
+        run: |
+          pod install --repo-update || pod install
+
+      - name: Archive unsigned iOS app (xcodebuild)
+        run: |
+          set -euo pipefail
+
+          WORKSPACE=$(find ios -maxdepth 1 -name "*.xcworkspace" | head -n 1)
+          if [ -z "$WORKSPACE" ]; then
+            echo "::error::Không tìm thấy file .xcworkspace sau khi pod install."
+            exit 1
+          fi
+
+          SCHEME=$(basename "$WORKSPACE" .xcworkspace)
+          BUILD_CONFIG="${{ steps.meta.outputs.build_config }}"
+          ARCHIVE_PATH="$PWD/build/${SCHEME}.xcarchive"
+
+          echo "Workspace: $WORKSPACE"
+          echo "Scheme: $SCHEME"
+          echo "Configuration: $BUILD_CONFIG"
+
+          mkdir -p "$PWD/build"
+
+          XCODE_CMD=(
+            xcodebuild
+            -workspace "$WORKSPACE"
+            -scheme "$SCHEME"
+            -configuration "$BUILD_CONFIG"
+            -sdk iphoneos
+            -destination "generic/platform=iOS"
+            -archivePath "$ARCHIVE_PATH"
+            archive
+            CURRENT_PROJECT_VERSION="${{ steps.meta.outputs.build_num }}"
+            CODE_SIGN_IDENTITY=""
+            CODE_SIGNING_REQUIRED=NO
+            CODE_SIGNING_ALLOWED=NO
+            AD_HOC_CODE_SIGNING_ALLOWED=YES
+            DEVELOPMENT_TEAM=""
+            PROVISIONING_PROFILE_SPECIFIER=""
+            ONLY_ACTIVE_ARCH=NO
+          )
+
+          if command -v xcbeautify >/dev/null 2>&1; then
+            "${XCODE_CMD[@]}" | xcbeautify
+          else
+            "${XCODE_CMD[@]}"
+          fi
+
+      - name: Package unsigned .ipa for sideloading
+        id: package
+        run: |
+          set -euo pipefail
+
+          APP_PATH=$(find "$PWD/build" -maxdepth 4 -path "*.xcarchive/Products/Applications/*.app" | head -n 1)
+          if [ -z "$APP_PATH" ] || [ ! -d "$APP_PATH" ]; then
+            echo "::error::Không tìm thấy .app bundle trong xcarchive."
+            exit 1
+          fi
+
+          APP_NAME=$(basename "$APP_PATH")
+          IPA_NAME="${{ steps.meta.outputs.ipa_name }}"
+          OUT_DIR="$PWD/build/output"
+          PAYLOAD_DIR="$PWD/build/ipa-staging/Payload"
+
+          rm -rf "$PWD/build/ipa-staging" "$OUT_DIR"
+          mkdir -p "$PAYLOAD_DIR" "$OUT_DIR"
+
+          # Sao chép nguyên vẹn .app (giữ nguyên symlinks nếu có framework nhúng)
+          cp -R "$APP_PATH" "$PAYLOAD_DIR/"
+
+          # Đảm bảo xóa chữ ký/provisioning sót lại (nếu có) để công cụ sideload ký lại sạch sẽ
+          rm -rf "$PAYLOAD_DIR/$APP_NAME/_CodeSignature"
+          rm -f "$PAYLOAD_DIR/$APP_NAME/embedded.mobileprovision"
+
+          # Kiểm tra các tài nguyên offline bắt buộc bên trong .app
+          echo "Kiểm tra nội dung $APP_NAME:"
+          ls -la "$PAYLOAD_DIR/$APP_NAME"
+          if [ "${{ steps.meta.outputs.build_config }}" = "Release" ]; then
+            if [ ! -f "$PAYLOAD_DIR/$APP_NAME/main.jsbundle" ]; then
+              echo "::error::Thiếu main.jsbundle trong bản Release!"
+              exit 1
+            fi
+          fi
+
+          BIBLE_DB_FOUND=$(find "$PAYLOAD_DIR/$APP_NAME" -name "bible_content.db" | head -n 1 || true)
+          if [ -z "$BIBLE_DB_FOUND" ]; then
+            echo "::error::Thiếu bible_content.db trong .app bundle!"
+            exit 1
+          fi
+          echo "✅ Đã xác nhận bible_content.db tại: $BIBLE_DB_FOUND"
+
+          # Đóng gói Payload/ thành file .ipa (dùng -y để bảo toàn symlink)
+          (
+            cd "$PWD/build/ipa-staging"
+            zip -qry -9 "$OUT_DIR/$IPA_NAME" Payload
+          )
+
+          IPA_PATH="$OUT_DIR/$IPA_NAME"
+          IPA_SIZE=$(du -h "$IPA_PATH" | cut -f1)
+          IPA_SHA256=$(shasum -a 256 "$IPA_PATH" | awk '{print $1}')
+
+          echo "ipa_path=${IPA_PATH}" >> "$GITHUB_OUTPUT"
+          echo "ipa_size=${IPA_SIZE}" >> "$GITHUB_OUTPUT"
+          echo "ipa_sha256=${IPA_SHA256}" >> "$GITHUB_OUTPUT"
+
+          # Xác minh cấu trúc file .ipa
+          unzip -l "$IPA_PATH" | grep -E "Payload/.+\.app/(Info\.plist|main\.jsbundle|.*bible_content\.db)" | head -n 20
+
+      - name: Upload unsigned .ipa artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TrungTin-iOS-Unsigned-v${{ steps.meta.outputs.app_version }}-b${{ steps.meta.outputs.build_num }}
+          path: ${{ steps.package.outputs.ipa_path }}
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Create Draft GitHub Pre-release (optional)
+        if: ${{ inputs.create_prerelease == true }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="ios-sideload-v${{ steps.meta.outputs.app_version }}-b${{ steps.meta.outputs.build_num }}"
+          NOTES_FILE="$PWD/build/release-notes.md"
+          {
+            echo 'Bản cài đặt iOS chưa ký (unsigned `.ipa`) phục vụ sideload testing trước khi phát hành chính thức.'
+            echo ''
+            echo '- **Cấu hình:** ${{ steps.meta.outputs.build_config }}'
+            echo '- **Bundle ID:** `${{ steps.meta.outputs.bundle_id }}`'
+            echo '- **Kích thước:** ${{ steps.package.outputs.ipa_size }}'
+            echo '- **SHA-256:** `${{ steps.package.outputs.ipa_sha256 }}`'
+          } > "$NOTES_FILE"
+          gh release create "$TAG" "${{ steps.package.outputs.ipa_path }}" \
+            --draft \
+            --prerelease \
+            --title "Trung Tín iOS Sideload v${{ steps.meta.outputs.app_version }} (Build ${{ steps.meta.outputs.build_num }})" \
+            --notes-file "$NOTES_FILE"
+
+      - name: Write build summary
+        run: |
+          {
+            echo "## iOS Unsigned IPA Build — Trung Tín"
+            echo ""
+            echo "| Thông tin | Giá trị |"
+            echo "| :--- | :--- |"
+            echo "| **Tệp IPA** | \`${{ steps.meta.outputs.ipa_name }}\` |"
+            echo "| **Phiên bản** | \`v${{ steps.meta.outputs.app_version }} (${{ steps.meta.outputs.build_num }})\` |"
+            echo "| **Cấu hình** | \`${{ steps.meta.outputs.build_config }}\` |"
+            echo "| **Bundle ID** | \`${{ steps.meta.outputs.bundle_id }}\` |"
+            echo "| **Kích thước** | \`${{ steps.package.outputs.ipa_size }}\` |"
+            echo "| **SHA-256** | \`${{ steps.package.outputs.ipa_sha256 }}\` |"
+            echo ""
+            echo "### Hướng dẫn Sideload Testing"
+            echo "1. Tải artifact \`TrungTin-iOS-Unsigned-v${{ steps.meta.outputs.app_version }}-b${{ steps.meta.outputs.build_num }}\` và giải nén để lấy file \`.ipa\`."
+            echo "2. Cài đặt lên iPhone/iPad bằng **Sideloadly**, **AltStore**, **SideStore** hoặc **TrollStore**."
+            echo "3. Nếu dùng Apple ID thường (Sideloadly/AltStore), vào **Cài đặt → Cài đặt chung → Quản lý VPN & Thiết bị** trên iPhone để tin cậy chứng chỉ trước khi mở app."
+          } >> "$GITHUB_STEP_SUMMARY"

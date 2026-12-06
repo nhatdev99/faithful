@@ -1,0 +1,73 @@
+{
+  "expo": {
+    "name": "Trung Tín",
+    "slug": "trung-tin",
+    "scheme": "trungtin",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.faithful.trungtin",
+      "infoPlist": {
+        "NSPhotoLibraryUsageDescription": "Ứng dụng cần quyền truy cập thư viện ảnh để bạn chọn ảnh nền hoặc ảnh đại diện.",
+        "NSPhotoLibraryAddUsageDescription": "Ứng dụng cần quyền lưu hình ảnh câu Kinh Thánh vào thư viện ảnh của bạn."
+      }
+    },
+    "android": {
+      "package": "com.faithful.trungtin",
+      "adaptiveIcon": {
+        "backgroundColor": "#f6f6ea",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "plugins": [
+      "expo-router",
+      "expo-sqlite",
+      "expo-font",
+      "expo-sharing",
+      "expo-image",
+      [
+        "expo-asset",
+        {
+          "assets": ["./assets/db/bible_content.db"]
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#f6f6ea",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 180
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Cho phép Trung Tín lưu ảnh câu Kinh Thánh vào thư viện ảnh.",
+          "savePhotosPermission": "Cho phép Trung Tín lưu ảnh câu Kinh Thánh vào thư viện ảnh.",
+          "isAccessMediaLocationEnabled": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Cho phép Trung Tín chọn ảnh từ thư viện để làm ảnh đại diện hoặc nền chia sẻ."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#00003c"
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

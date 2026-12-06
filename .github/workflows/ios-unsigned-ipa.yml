@@ -13,7 +13,7 @@ on:
       create_prerelease:
         description: "Đính kèm file .ipa lên GitHub Pre-release (Draft)"
         type: boolean
-        default: false
+        default: true
   push:
     branches:
       - master
@@ -266,10 +266,12 @@ jobs:
           name: TrungTin-iOS-Unsigned-v${{ steps.meta.outputs.app_version }}-b${{ steps.meta.outputs.build_num }}
           path: ${{ steps.package.outputs.ipa_path }}
           retention-days: 30
+          compression-level: 0
           if-no-files-found: error
 
-      - name: Create Draft GitHub Pre-release (optional)
-        if: ${{ inputs.create_prerelease == true }}
+      - name: Create Draft GitHub Pre-release (fast CDN download)
+        id: prerelease
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.create_prerelease == true }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -283,11 +285,13 @@ jobs:
             echo '- **Kích thước:** ${{ steps.package.outputs.ipa_size }}'
             echo '- **SHA-256:** `${{ steps.package.outputs.ipa_sha256 }}`'
           } > "$NOTES_FILE"
-          gh release create "$TAG" "${{ steps.package.outputs.ipa_path }}" \
+          RELEASE_URL=$(gh release create "$TAG" "${{ steps.package.outputs.ipa_path }}" \
+            --target "${{ github.sha }}" \
             --draft \
             --prerelease \
             --title "Trung Tín iOS Sideload v${{ steps.meta.outputs.app_version }} (Build ${{ steps.meta.outputs.build_num }})" \
-            --notes-file "$NOTES_FILE"
+            --notes-file "$NOTES_FILE")
+          echo "release_url=${RELEASE_URL}" >> "$GITHUB_OUTPUT"
 
       - name: Write build summary
         run: |
@@ -303,9 +307,13 @@ jobs:
             echo "| **Bundle ID** | \`${{ steps.meta.outputs.bundle_id }}\` |"
             echo "| **Kích thước** | \`${{ steps.package.outputs.ipa_size }}\` |"
             echo "| **SHA-256** | \`${{ steps.package.outputs.ipa_sha256 }}\` |"
+            if [ -n "${{ steps.prerelease.outputs.release_url }}" ]; then
+              echo "| **Tải nhanh (.ipa trực tiếp)** | [Draft Pre-release (CDN)](${{ steps.prerelease.outputs.release_url }}) |"
+            fi
             echo ""
             echo "### Hướng dẫn Sideload Testing"
-            echo "1. Tải artifact \`TrungTin-iOS-Unsigned-v${{ steps.meta.outputs.app_version }}-b${{ steps.meta.outputs.build_num }}\` và giải nén để lấy file \`.ipa\`."
+            echo "1. **Khuyên dùng (nhanh hơn):** Mở link **Draft Pre-release (CDN)** ở trên (hoặc tab **Releases**) để tải thẳng file \`.ipa\` không cần giải nén."
+            echo "   - Hoặc tải artifact \`TrungTin-iOS-Unsigned-v${{ steps.meta.outputs.app_version }}-b${{ steps.meta.outputs.build_num }}\` và giải nén để lấy file \`.ipa\`."
             echo "2. Cài đặt lên iPhone/iPad bằng **Sideloadly**, **AltStore**, **SideStore** hoặc **TrollStore**."
             echo "3. Nếu dùng Apple ID thường (Sideloadly/AltStore), vào **Cài đặt → Cài đặt chung → Quản lý VPN & Thiết bị** trên iPhone để tin cậy chứng chỉ trước khi mở app."
           } >> "$GITHUB_STEP_SUMMARY"

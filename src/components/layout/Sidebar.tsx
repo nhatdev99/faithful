@@ -7,6 +7,7 @@ import { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useSession } from '@/components/AuthProvider';
 import { useEffect, useState } from 'react';
+import { FaithfulLogo } from '@/components/ui/FaithfulLogo';
 import supabase from '@/lib/supabase';
 
 type NavItem = {
@@ -16,7 +17,7 @@ type NavItem = {
 };
 
 const navItems: NavItem[] = [
-  { name: 'Trang chủ', href: '/', icon: Home },
+  { name: 'Trang chủ', href: '/app', icon: Home },
   { name: 'Kinh Thánh', href: '/bible', icon: BookOpen },
   { name: 'Thánh ca', href: '/hymns', icon: Music },
   { name: 'Bài giảng', href: '/sermons', icon: ScrollText },
@@ -39,6 +40,7 @@ export function Sidebar() {
 
   useEffect(() => {
     const checkAdmin = async () => {
+      if (!supabase?.auth) return;
       const { data } = await supabase.auth.getUser();
       if (data.user?.role === "admin") {
         setIsAdmin(true);
@@ -48,7 +50,9 @@ export function Sidebar() {
   }, [user]);
 
   const renderNavItem = (item: NavItem) => {
-    const isActive = pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href));
+    const isActive =
+      pathname === item.href ||
+      (item.href !== '/app' && item.href !== '/' && pathname.startsWith(item.href));
     return (
       <Link key={item.name} href={item.href} className="block">
         <div
@@ -73,8 +77,17 @@ export function Sidebar() {
   return (
     <nav className="w-64 bg-surface hidden md:flex flex-col border-r border-outline-variant/30 h-screen sticky top-0">
       <div className="p-6">
-        <h1 className="text-2xl font-bold font-headline text-primary tracking-tight">Trung Tín</h1>
-        <p className="text-xs text-on-surface-variant font-body mb-2">Kết nối cộng đồng Cơ Đốc</p>
+        <Link href="/" className="flex items-center gap-3 group">
+          <FaithfulLogo size={38} className="shrink-0 transition-transform group-hover:scale-105" />
+          <div>
+            <h1 className="text-2xl font-bold font-headline text-primary tracking-tight group-hover:text-secondary transition-colors">
+              Trung Tín
+            </h1>
+            <p className="text-xs text-on-surface-variant font-body">
+              Faithful • Trang giới thiệu
+            </p>
+          </div>
+        </Link>
 
         {user?.email && (
           <div className="mt-4 p-3 bg-primary/5 border border-primary/10 rounded-xl">

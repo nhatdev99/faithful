@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { SearchDialog } from '@/components/bible/SearchDialog';
 import { UserMenu } from '@/components/auth/UserMenu';
 import { useSession } from '@/components/AuthProvider';
+import { FaithfulLogo } from '@/components/ui/FaithfulLogo';
 import Link from 'next/link';
 
 export function TopHeader() {
@@ -14,7 +15,10 @@ export function TopHeader() {
   return (
     <header className="sticky top-0 bg-background/80 backdrop-blur-md border-b border-outline-variant/30 z-40 px-4 py-3 flex items-center justify-between">
       <div className="md:hidden">
-        <h1 className="text-xl font-bold font-headline text-primary">Trung Tín</h1>
+        <Link href="/" className="inline-flex items-center gap-2 text-xl font-bold font-headline text-primary hover:text-secondary transition-colors">
+          <FaithfulLogo size={30} className="shrink-0" />
+          <span>Trung Tín</span>
+        </Link>
       </div>
 
       <div className="hidden md:flex flex-1 max-w-md mx-4">

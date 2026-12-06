@@ -3,18 +3,23 @@ import * as ImagePicker from "expo-image-picker";
 import { useFocusEffect, useRouter } from "expo-router";
 import {
   Bell,
+  BookOpen,
   CalendarDays,
   Camera,
   Check,
   ChevronRight,
   Clock,
+  Compass,
   FolderSync,
   MapPin,
   Minus,
+  Moon,
   Palette,
   PenLine,
   Plus,
+  ShieldCheck,
   Sparkles,
+  Sun,
   X,
 } from "lucide-react-native";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
@@ -29,12 +34,14 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { WelcomeSplashGuide } from "../../components/onboarding/WelcomeSplashGuide";
 import { WeeklyReadingChart } from "../../components/profile/WeeklyReadingChart";
 import { SeasonalGlyph } from "../../components/seasonal/SeasonalMotif";
 import { ArmorBadge } from "../../components/streak/ArmorBadge";
 import { StreakRoadmapModal } from "../../components/streak/StreakRoadmapModal";
 import { AppButton } from "../../components/ui/AppButton";
 import { AppPressable } from "../../components/ui/AppPressable";
+import { BrandLogo } from "../../components/ui/BrandLogo";
 import { HelpIconButton } from "../../components/ui/HelpIconButton";
 import { ScreenHeader } from "../../components/ui/ScreenHeader";
 import { useTheme } from "../../components/ui/ThemeContext";
@@ -53,20 +60,26 @@ import {
 } from "../../constants/theme";
 import { getHighlightsCount } from "../../services/highlight-service";
 import { getNotesCount } from "../../services/note-service";
-import {
-  cancelDailyReadingReminder,
-  scheduleDailyReadingReminder,
-} from "../../services/notification-service";
+import { syncSmartReminders } from "../../services/notification-service";
 import {
   getLocalProfile,
   persistAvatarImage,
   updateLocalProfile,
 } from "../../services/profile-service";
-import { getLast7DaysStats, getStreak } from "../../services/streak-service";
+import {
+  getGraceShieldStatus,
+  getLast7DaysStats,
+  getStreak,
+} from "../../services/streak-service";
 import { getVerseCollectionsCount } from "../../services/verse-collection-service";
 import { useBibleReaderStore } from "../../store/bible-reader-store";
 import { useSettingsStore } from "../../store/settings-store";
-import { DailyReadingStat, LocalProfile, Streak } from "../../types";
+import {
+  DailyReadingStat,
+  GraceShieldStatus,
+  LocalProfile,
+  Streak,
+} from "../../types";
 import { formatMonthYearVi, formatTimeHHmm } from "../../utils/date-format";
 
 const EMPTY_STREAK: Streak = {
@@ -110,13 +123,33 @@ export default function ProfileScreen() {
   const reminderEnabled = useSettingsStore((s) => s.reminderEnabled);
   const reminderHour = useSettingsStore((s) => s.reminderHour);
   const reminderMinute = useSettingsStore((s) => s.reminderMinute);
+  const eveningReminderEnabled = useSettingsStore(
+    (s) => s.eveningReminderEnabled
+  );
+  const eveningReminderHour = useSettingsStore((s) => s.eveningReminderHour);
+  const eveningReminderMinute = useSettingsStore(
+    (s) => s.eveningReminderMinute
+  );
+  const streakWarningEnabled = useSettingsStore((s) => s.streakWarningEnabled);
+  const graceShieldEnabled = useSettingsStore((s) => s.graceShieldEnabled);
   const setReminder = useSettingsStore((s) => s.setReminder);
+  const setEveningReminder = useSettingsStore((s) => s.setEveningReminder);
+  const setStreakWarningEnabled = useSettingsStore(
+    (s) => s.setStreakWarningEnabled
+  );
+  const setGraceShieldEnabled = useSettingsStore(
+    (s) => s.setGraceShieldEnabled
+  );
 
   const [profile, setProfile] = useState<LocalProfile | null>(null);
   const [localStreak, setLocalStreak] = useState<Streak>(EMPTY_STREAK);
+  const [shieldStatus, setShieldStatus] = useState<GraceShieldStatus | null>(
+    null
+  );
   const [chartStats, setChartStats] = useState<DailyReadingStat[]>([]);
   const [counts, setCounts] = useState({ verses: 0, notes: 0, highlights: 0 });
   const [roadmapOpen, setRoadmapOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
 
   // Edit profile modal
   const [editOpen, setEditOpen] = useState(false);
@@ -126,8 +159,11 @@ export default function ProfileScreen() {
   const [draftAvatar, setDraftAvatar] = useState<string | null>(null);
   const [savingProfile, setSavingProfile] = useState(false);
 
-  // Reminder time picker modal
+  // Reminder time picker modal (shared for morning & evening)
   const [timeModalOpen, setTimeModalOpen] = useState(false);
+  const [timePickerTarget, setTimePickerTarget] = useState<
+    "morning" | "evening"
+  >("morning");
   const [draftHour, setDraftHour] = useState(reminderHour);
   const [draftMinute, setDraftMinute] = useState(reminderMinute);
 
@@ -151,22 +187,26 @@ export default function ProfileScreen() {
     Promise.all([
       getLocalProfile(),
       getStreak(),
+      getGraceShieldStatus(graceShieldEnabled),
       getLast7DaysStats(),
       getVerseCollectionsCount(),
       getNotesCount(),
       getHighlightsCount(),
     ])
-      .then(([p, s, stats, versesCount, notesCount, highlightsCount]) => {
-        if (!active) return;
-        setProfile(p);
-        setLocalStreak(s);
-        setChartStats(stats);
-        setCounts({
-          verses: versesCount,
-          notes: notesCount,
-          highlights: highlightsCount,
-        });
-      })
+      .then(
+        ([p, s, shield, stats, versesCount, notesCount, highlightsCount]) => {
+          if (!active) return;
+          setProfile(p);
+          setLocalStreak(s);
+          setShieldStatus(shield);
+          setChartStats(stats);
+          setCounts({
+            verses: versesCount,
+            notes: notesCount,
+            highlights: highlightsCount,
+          });
+        }
+      )
       .catch((error: unknown) => {
         console.error("Không thể tải hồ sơ:", error);
       });
@@ -174,7 +214,7 @@ export default function ProfileScreen() {
     return () => {
       active = false;
     };
-  }, [focusTick, dataRevision]);
+  }, [focusTick, dataRevision, graceShieldEnabled]);
 
   const seasonStatusCaption = useMemo(() => {
     const isAuto = seasonPreference === "auto";
@@ -241,37 +281,98 @@ export default function ProfileScreen() {
     }
   };
 
-  const handleToggleReminder = async (nextValue: boolean) => {
+  const applySmartReminderSync = async (overrides: {
+    morningEnabled?: boolean;
+    morningHour?: number;
+    morningMinute?: number;
+    eveningEnabled?: boolean;
+    eveningHour?: number;
+    eveningMinute?: number;
+    streakWarningEnabled?: boolean;
+  }) => {
+    const nextConfig = {
+      morningEnabled: overrides.morningEnabled ?? reminderEnabled,
+      morningHour: overrides.morningHour ?? reminderHour,
+      morningMinute: overrides.morningMinute ?? reminderMinute,
+      eveningEnabled: overrides.eveningEnabled ?? eveningReminderEnabled,
+      eveningHour: overrides.eveningHour ?? eveningReminderHour,
+      eveningMinute: overrides.eveningMinute ?? eveningReminderMinute,
+      streakWarningEnabled:
+        overrides.streakWarningEnabled ?? streakWarningEnabled,
+      todayReadCompleted: streak.todayReadCompleted,
+      currentStreak: streak.currentStreak,
+    };
+    return syncSmartReminders(nextConfig);
+  };
+
+  const handleToggleMorningReminder = async (nextValue: boolean) => {
+    setReminder(nextValue, reminderHour, reminderMinute);
+    const ok = await applySmartReminderSync({ morningEnabled: nextValue });
     if (nextValue) {
-      const ok = await scheduleDailyReadingReminder(
-        reminderHour,
-        reminderMinute
-      );
       if (!ok) {
-        showToast("Chưa được cấp quyền gửi thông báo", "error");
-        setReminder(false);
+        showToast("Đã lưu giờ nhắc sáng (chỉ gửi thông báo trên điện thoại)", "info");
         return;
       }
-      setReminder(true, reminderHour, reminderMinute);
       showToast(
-        `Đã bật nhắc đọc lúc ${formatTimeHHmm(reminderHour, reminderMinute)}`
+        `Đã bật nhắc đọc sáng lúc ${formatTimeHHmm(reminderHour, reminderMinute)}`
       );
     } else {
-      await cancelDailyReadingReminder();
-      setReminder(false);
-      showToast("Đã tắt nhắc đọc hằng ngày", "info");
+      showToast("Đã tắt nhắc buổi sáng", "info");
     }
+  };
+
+  const handleToggleEveningReminder = async (nextValue: boolean) => {
+    setEveningReminder(nextValue, eveningReminderHour, eveningReminderMinute);
+    const ok = await applySmartReminderSync({ eveningEnabled: nextValue });
+    if (nextValue) {
+      if (!ok) {
+        showToast("Đã lưu giờ nhắc tối thông minh", "info");
+        return;
+      }
+      showToast(
+        `Đã bật nhắc tối thông minh lúc ${formatTimeHHmm(
+          eveningReminderHour,
+          eveningReminderMinute
+        )}`
+      );
+    } else {
+      showToast("Đã tắt nhắc buổi tối", "info");
+    }
+  };
+
+  const handleToggleStreakWarning = async (nextValue: boolean) => {
+    setStreakWarningEnabled(nextValue);
+    await applySmartReminderSync({ streakWarningEnabled: nextValue });
+    showToast(
+      nextValue
+        ? "Đã bật cảnh báo giữ chuỗi cuối ngày"
+        : "Đã tắt cảnh báo giữ chuỗi",
+      "info"
+    );
   };
 
   const handleSaveReminderTime = async () => {
     setTimeModalOpen(false);
-    setReminder(true, draftHour, draftMinute);
-    const ok = await scheduleDailyReadingReminder(draftHour, draftMinute);
-    if (ok) {
-      showToast(`Đã đặt giờ nhắc lúc ${formatTimeHHmm(draftHour, draftMinute)}`);
+    if (timePickerTarget === "morning") {
+      setReminder(true, draftHour, draftMinute);
+      await applySmartReminderSync({
+        morningEnabled: true,
+        morningHour: draftHour,
+        morningMinute: draftMinute,
+      });
+      showToast(
+        `Đã đặt nhắc buổi sáng lúc ${formatTimeHHmm(draftHour, draftMinute)}`
+      );
     } else {
-      setReminder(false);
-      showToast("Chưa được cấp quyền gửi thông báo", "error");
+      setEveningReminder(true, draftHour, draftMinute);
+      await applySmartReminderSync({
+        eveningEnabled: true,
+        eveningHour: draftHour,
+        eveningMinute: draftMinute,
+      });
+      showToast(
+        `Đã đặt nhắc buổi tối lúc ${formatTimeHHmm(draftHour, draftMinute)}`
+      );
     }
   };
 
@@ -536,6 +637,48 @@ export default function ProfileScreen() {
           >
             <WeeklyReadingChart stats={chartStats} />
           </View>
+
+          <View style={styles.journeyLinksCol}>
+            <AppPressable
+              onPress={() => router.push("/journey")}
+              haptic="selection"
+              accessibilityRole="button"
+              accessibilityLabel="Mở lịch nhiệt và nhật ký hành trình"
+              style={[
+                styles.quickNavStrip,
+                {
+                  backgroundColor: theme.card,
+                  borderColor: theme.borderSubtle,
+                },
+              ]}
+            >
+              <CalendarDays size={18} color={theme.secondary} />
+              <Text style={[styles.quickNavTitle, { color: theme.primary }]}>
+                Lịch nhiệt & Nhật ký ngày
+              </Text>
+              <ChevronRight size={17} color={theme.textSubtle} />
+            </AppPressable>
+
+            <AppPressable
+              onPress={() => router.push("/bible-progress")}
+              haptic="selection"
+              accessibilityRole="button"
+              accessibilityLabel="Mở bản đồ tiến độ 66 sách Kinh Thánh"
+              style={[
+                styles.quickNavStrip,
+                {
+                  backgroundColor: theme.card,
+                  borderColor: theme.borderSubtle,
+                },
+              ]}
+            >
+              <BookOpen size={18} color={theme.secondary} />
+              <Text style={[styles.quickNavTitle, { color: theme.primary }]}>
+                Bản đồ tiến độ 66 sách
+              </Text>
+              <ChevronRight size={17} color={theme.textSubtle} />
+            </AppPressable>
+          </View>
         </View>
 
         {/* Clean Grouped Settings */}
@@ -756,52 +899,221 @@ export default function ProfileScreen() {
             style={[styles.divider, { backgroundColor: theme.borderSubtle }]}
           />
 
-          {/* 3. Daily Reading Reminder */}
-          <View style={styles.settingRowBetween}>
-            <View style={styles.settingTitleRowFlex}>
+          {/* 3. Smart Reading Reminders (Morning + Evening auto-skip + Streak Warning) */}
+          <View style={styles.settingBlock}>
+            <View style={styles.settingTitleRow}>
               <Bell size={18} color={theme.secondary} />
               <Text style={[styles.settingLabel, { color: theme.text }]}>
-                Nhắc đọc hằng ngày
+                Nhắc đọc thông minh
               </Text>
               <HelpIconButton
-                title="Nhắc đọc hằng ngày"
+                title="Nhắc đọc thông minh"
                 items={[
                   {
+                    label: "Nhắc buổi sáng",
                     description:
-                      "Điện thoại sẽ gửi lời nhắc nhẹ nhàng đúng khung giờ bạn chọn mỗi ngày mà không cần kết nối mạng.",
+                      "Gửi câu Kinh Thánh khích lệ ngắn vào khung giờ sáng bạn chọn để khởi đầu ngày mới cùng Chúa.",
+                  },
+                  {
+                    label: "Nhắc buổi tối tự tắt",
+                    description:
+                      "Nếu hôm nay bạn đã hoàn thành đọc Kinh Thánh, ứng dụng sẽ tự động bỏ qua lời nhắc tối nay để không làm phiền.",
+                  },
+                  {
+                    label: "Cảnh báo giữ chuỗi",
+                    description:
+                      "Khi bạn đang có chuỗi từ 2 ngày trở lên mà cuối ngày chưa kịp đọc, ứng dụng gửi lời nhắc nhẹ trước giờ nghỉ.",
                   },
                 ]}
               />
             </View>
 
-            <View style={styles.reminderRight}>
-              <AppPressable
-                onPress={() => {
-                  setDraftHour(reminderHour);
-                  setDraftMinute(reminderMinute);
-                  setTimeModalOpen(true);
-                }}
-                haptic="selection"
-                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                accessibilityRole="button"
-                accessibilityLabel="Chọn giờ nhắc đọc hằng ngày"
-                style={[
-                  styles.timePill,
-                  {
-                    backgroundColor: theme.surfaceContainer,
-                    borderColor: theme.borderSubtle,
-                  },
-                ]}
-              >
-                <Clock size={14} color={theme.primary} />
-                <Text style={[styles.timeText, { color: theme.primary }]}>
-                  {formatTimeHHmm(reminderHour, reminderMinute)}
+            {/* Morning reminder row */}
+            <View
+              style={[
+                styles.subSettingRow,
+                {
+                  backgroundColor: theme.surfaceLow,
+                  borderColor: theme.borderSubtle,
+                },
+              ]}
+            >
+              <View style={styles.subSettingLeft}>
+                <Sun size={16} color={theme.secondary} />
+                <View style={styles.subSettingTextCol}>
+                  <Text style={[styles.subSettingLabel, { color: theme.text }]}>
+                    Buổi sáng
+                  </Text>
+                  <Text
+                    style={[styles.subSettingHint, { color: theme.textMuted }]}
+                  >
+                    Lời khích lệ đầu ngày
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.reminderRight}>
+                <AppPressable
+                  onPress={() => {
+                    setTimePickerTarget("morning");
+                    setDraftHour(reminderHour);
+                    setDraftMinute(reminderMinute);
+                    setTimeModalOpen(true);
+                  }}
+                  haptic="selection"
+                  hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Chọn giờ nhắc buổi sáng"
+                  style={[
+                    styles.timePill,
+                    {
+                      backgroundColor: theme.card,
+                      borderColor: theme.borderSubtle,
+                    },
+                  ]}
+                >
+                  <Clock size={13} color={theme.primary} />
+                  <Text style={[styles.timeText, { color: theme.primary }]}>
+                    {formatTimeHHmm(reminderHour, reminderMinute)}
+                  </Text>
+                </AppPressable>
+
+                <Switch
+                  value={reminderEnabled}
+                  onValueChange={(v) => void handleToggleMorningReminder(v)}
+                  trackColor={{
+                    false: theme.surfaceHigh,
+                    true: theme.secondary,
+                  }}
+                  thumbColor={theme.switchThumb}
+                />
+              </View>
+            </View>
+
+            {/* Evening smart reminder row */}
+            <View
+              style={[
+                styles.subSettingRow,
+                {
+                  backgroundColor: theme.surfaceLow,
+                  borderColor: theme.borderSubtle,
+                },
+              ]}
+            >
+              <View style={styles.subSettingLeft}>
+                <Moon size={16} color={theme.secondary} />
+                <View style={styles.subSettingTextCol}>
+                  <Text style={[styles.subSettingLabel, { color: theme.text }]}>
+                    Buổi tối thông minh
+                  </Text>
+                  <Text
+                    style={[styles.subSettingHint, { color: theme.textMuted }]}
+                  >
+                    Tự bỏ qua nếu hôm nay đã đọc
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.reminderRight}>
+                <AppPressable
+                  onPress={() => {
+                    setTimePickerTarget("evening");
+                    setDraftHour(eveningReminderHour);
+                    setDraftMinute(eveningReminderMinute);
+                    setTimeModalOpen(true);
+                  }}
+                  haptic="selection"
+                  hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                  accessibilityRole="button"
+                  accessibilityLabel="Chọn giờ nhắc buổi tối"
+                  style={[
+                    styles.timePill,
+                    {
+                      backgroundColor: theme.card,
+                      borderColor: theme.borderSubtle,
+                    },
+                  ]}
+                >
+                  <Clock size={13} color={theme.primary} />
+                  <Text style={[styles.timeText, { color: theme.primary }]}>
+                    {formatTimeHHmm(eveningReminderHour, eveningReminderMinute)}
+                  </Text>
+                </AppPressable>
+
+                <Switch
+                  value={eveningReminderEnabled}
+                  onValueChange={(v) => void handleToggleEveningReminder(v)}
+                  trackColor={{
+                    false: theme.surfaceHigh,
+                    true: theme.secondary,
+                  }}
+                  thumbColor={theme.switchThumb}
+                />
+              </View>
+            </View>
+
+            {/* Streak warning toggle */}
+            {reminderEnabled || eveningReminderEnabled ? (
+              <View style={styles.compactToggleRow}>
+                <View style={styles.subSettingTextCol}>
+                  <Text
+                    style={[styles.subSettingLabel, { color: theme.text }]}
+                  >
+                    Cảnh báo giữ chuỗi cuối ngày
+                  </Text>
+                  <Text
+                    style={[styles.subSettingHint, { color: theme.textMuted }]}
+                  >
+                    Nhắc nhẹ khi chuỗi từ 2 ngày trở lên chưa đọc
+                  </Text>
+                </View>
+                <Switch
+                  value={streakWarningEnabled}
+                  onValueChange={(v) => void handleToggleStreakWarning(v)}
+                  trackColor={{
+                    false: theme.surfaceHigh,
+                    true: theme.secondary,
+                  }}
+                  thumbColor={theme.switchThumb}
+                />
+              </View>
+            ) : null}
+          </View>
+
+          <View
+            style={[styles.divider, { backgroundColor: theme.borderSubtle }]}
+          />
+
+          {/* 3b. Grace Shield (Khiên Ân Điển) */}
+          <View style={styles.settingBlock}>
+            <View style={styles.settingRowBetween}>
+              <View style={styles.settingTitleRowFlex}>
+                <ShieldCheck size={18} color={theme.secondary} />
+                <Text style={[styles.settingLabel, { color: theme.text }]}>
+                  Khiên Ân Điển
                 </Text>
-              </AppPressable>
+                <HelpIconButton
+                  title="Khiên Ân Điển bảo vệ chuỗi"
+                  items={[
+                    {
+                      description:
+                        "Khi bạn duy trì chuỗi từ 3 ngày trở lên nhưng lỡ bận đột xuất 1 hôm, Khiên Ân Điển sẽ tự động nối cầu giữ chuỗi không đứt (mỗi 14 ngày hồi lại 1 khiên).",
+                    },
+                  ]}
+                />
+              </View>
 
               <Switch
-                value={reminderEnabled}
-                onValueChange={(v) => void handleToggleReminder(v)}
+                value={graceShieldEnabled}
+                onValueChange={(v) => {
+                  setGraceShieldEnabled(v);
+                  showToast(
+                    v
+                      ? "Đã bật Khiên Ân Điển bảo vệ chuỗi"
+                      : "Đã tắt Khiên Ân Điển",
+                    "info"
+                  );
+                }}
                 trackColor={{
                   false: theme.surfaceHigh,
                   true: theme.secondary,
@@ -809,6 +1121,13 @@ export default function ProfileScreen() {
                 thumbColor={theme.switchThumb}
               />
             </View>
+            <Text style={[styles.seasonCaption, { color: theme.textMuted }]}>
+              {graceShieldEnabled
+                ? shieldStatus?.available
+                  ? "Trạng thái: Sẵn sàng bảo vệ (1 lần mỗi 14 ngày)"
+                  : `Trạng thái: Đang hồi lại (còn ${shieldStatus?.cooldownDaysRemaining ?? 0} ngày)`
+                : "Đang tắt — Chuỗi sẽ tính lại từ đầu nếu bỏ lỡ 1 ngày"}
+            </Text>
           </View>
 
           <View
@@ -851,12 +1170,34 @@ export default function ProfileScreen() {
               <ChevronRight size={19} color={theme.textSubtle} />
             </AppPressable>
           </View>
+
+          <View
+            style={[styles.divider, { backgroundColor: theme.borderSubtle }]}
+          />
+
+          {/* 5. Xem lại lời chào & hướng dẫn cho người mới */}
+          <AppPressable
+            onPress={() => setGuideOpen(true)}
+            haptic="selection"
+            accessibilityRole="button"
+            accessibilityLabel="Xem lại lời chào và hướng dẫn sử dụng"
+            style={styles.settingRowBetween}
+          >
+            <View style={styles.settingTitleRow}>
+              <Compass size={18} color={theme.secondary} />
+              <Text style={[styles.settingLabel, { color: theme.text }]}>
+                Lời chào & hướng dẫn người mới
+              </Text>
+            </View>
+            <ChevronRight size={19} color={theme.textSubtle} />
+          </AppPressable>
         </View>
 
         {/* Subtle Sanctuary Quote Footer */}
         <View style={styles.footerBrand}>
+          <BrandLogo size={36} variant="medallion" />
           <Text style={[styles.footerBrandText, { color: theme.textSubtle }]}>
-            Trung Tín
+            Trung Tín • Faithful
           </Text>
         </View>
       </ScrollView>
@@ -1016,7 +1357,9 @@ export default function ProfileScreen() {
             style={[styles.timeDialog, { backgroundColor: theme.card }]}
           >
             <Text style={[styles.timeDialogTitle, { color: theme.primary }]}>
-              Chọn giờ nhắc đọc
+              {timePickerTarget === "morning"
+                ? "Chọn giờ nhắc buổi sáng"
+                : "Chọn giờ nhắc buổi tối"}
             </Text>
 
             <View style={styles.stepperRow}>
@@ -1096,6 +1439,12 @@ export default function ProfileScreen() {
         visible={roadmapOpen}
         onClose={() => setRoadmapOpen(false)}
         streak={streak}
+      />
+
+      <WelcomeSplashGuide
+        visible={guideOpen}
+        isReplay
+        onComplete={() => setGuideOpen(false)}
       />
     </View>
   );
@@ -1371,24 +1720,78 @@ const styles = StyleSheet.create({
   effectModeText: {
     fontSize: 12.5,
   },
-  reminderRight: {
+  journeyLinksCol: {
+    gap: 8,
+  },
+  quickNavStrip: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderRadius: 13,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    gap: 10,
+  },
+  quickNavTitle: {
+    flex: 1,
+    fontFamily: FONT_FAMILY.sansSemiBold,
+    fontSize: 14,
+  },
+  subSettingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    borderRadius: 14,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    gap: 10,
+  },
+  subSettingLeft: {
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
+    flex: 1,
+  },
+  subSettingTextCol: {
+    flex: 1,
+    gap: 2,
+  },
+  subSettingLabel: {
+    fontFamily: FONT_FAMILY.sansSemiBold,
+    fontSize: 13.5,
+  },
+  subSettingHint: {
+    fontFamily: FONT_FAMILY.sansRegular,
+    fontSize: 11.5,
+    lineHeight: 16,
+  },
+  compactToggleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    paddingTop: 4,
+    paddingHorizontal: 4,
+  },
+  reminderRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
   },
   timePill: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    gap: 5,
     borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    minHeight: 38,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    minHeight: 36,
     borderRadius: 10,
   },
   timeText: {
     fontFamily: FONT_FAMILY.sansBold,
-    fontSize: 13,
+    fontSize: 12.5,
   },
   backupMainPress: {
     flexDirection: "row",
@@ -1405,7 +1808,8 @@ const styles = StyleSheet.create({
   },
   footerBrand: {
     alignItems: "center",
-    paddingTop: 6,
+    paddingTop: 8,
+    gap: 8,
   },
   footerBrandText: {
     fontFamily: FONT_FAMILY.sansBold,

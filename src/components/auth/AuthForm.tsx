@@ -52,7 +52,7 @@ export function AuthForm({ type }: AuthFormProps) {
           toast.error(result.error);
         } else {
           toast.success("Đăng nhập thành công!");
-          router.push("/");
+          router.push("/app");
           router.refresh();
         }
       } else {
@@ -63,7 +63,7 @@ export function AuthForm({ type }: AuthFormProps) {
           toast.success("Đăng ký thành công! Chào mừng bạn.");
           // Với Supabase Client SDK và confirm email đã tắt,
           // người dùng đã được đăng nhập ngay lập tức.
-          router.push("/");
+          router.push("/app");
           router.refresh();
         }
       }

@@ -49,6 +49,20 @@ import { useBibleReaderStore } from "../store/bible-reader-store";
 import { createNodeSqliteAdapter } from "./sqlite-test-helper";
 
 vi.mock("expo-sqlite", () => ({}));
+vi.mock("expo-notifications", () => ({
+  AndroidImportance: { DEFAULT: 3 },
+  SchedulableTriggerInputTypes: { DAILY: "daily", DATE: "date" },
+  cancelAllScheduledNotificationsAsync: vi.fn(async () => undefined),
+  cancelScheduledNotificationAsync: vi.fn(async () => undefined),
+  getPermissionsAsync: vi.fn(async () => ({ status: "granted" })),
+  requestPermissionsAsync: vi.fn(async () => ({ status: "granted" })),
+  scheduleNotificationAsync: vi.fn(async () => "notif-id"),
+  setNotificationChannelAsync: vi.fn(async () => undefined),
+  setNotificationHandler: vi.fn(),
+}));
+vi.mock("react-native", () => ({
+  Platform: { OS: "ios" },
+}));
 vi.mock("expo-file-system", () => ({
   File: class {},
   Directory: class {},
@@ -311,6 +325,7 @@ describe("5. Bible Reader State Integrity (ZERO Verse Jump) & SQLite Schema v2",
       scrollOffsetByChapter: {},
       streak: null,
       pendingStreakCelebration: null,
+      pendingCompletedBook: null,
       streakModalBlocked: false,
       revisions: {
         highlights: 0,
@@ -319,6 +334,7 @@ describe("5. Bible Reader State Integrity (ZERO Verse Jump) & SQLite Schema v2",
         sermons: 0,
         streak: 0,
         profile: 0,
+        journal: 0,
       },
       dataRevision: 0,
       shareDraft: null,
@@ -385,10 +401,10 @@ describe("5. Bible Reader State Integrity (ZERO Verse Jump) & SQLite Schema v2",
     expect(store.getState().pendingScrollTarget).toBeNull();
   });
 
-  it("initializes Schema v2 sync_meta, deterministic streak calculation, and v1/v2 backup compatibility", async () => {
+  it("initializes Schema v3 sync_meta, deterministic streak calculation, and v1/v2/v3 backup compatibility", async () => {
     const schemaVer = await getSyncMetaValue(userHandle.adapter, "schema_version");
     const deviceId = await getSyncMetaValue(userHandle.adapter, "device_id");
-    expect(schemaVer).toBe("2");
+    expect(schemaVer).toBe("3");
     expect(deviceId).toMatch(/^dev_/);
 
     // Deterministic streak calculation from reading dates
@@ -401,10 +417,10 @@ describe("5. Bible Reader State Integrity (ZERO Verse Jump) & SQLite Schema v2",
     expect(s.totalReadDays).toBe(5);
     expect(s.todayReadCompleted).toBe(true);
 
-    // Backup v2 exports version=2 with deviceId
-    const v2 = await buildBackupPayload();
-    expect(v2.version).toBe(2);
-    expect(v2.deviceId).toBe(deviceId);
+    // Backup v3 exports version=3 with deviceId
+    const v3 = await buildBackupPayload();
+    expect(v3.version).toBe(3);
+    expect(v3.deviceId).toBe(deviceId);
 
     // Legacy v1 backup still parses & restores cleanly
     const legacyV1 = parseAndValidateBackup(

@@ -233,6 +233,12 @@ export default function BibleReaderScreen() {
     (s) => s.clearVerseHighlights
   );
   const recordReading = useBibleReaderStore((s) => s.recordReading);
+  const pendingCompletedBook = useBibleReaderStore(
+    (s) => s.pendingCompletedBook
+  );
+  const clearPendingCompletedBook = useBibleReaderStore(
+    (s) => s.clearPendingCompletedBook
+  );
   const setShareDraft = useBibleReaderStore((s) => s.setShareDraft);
   const setStreakModalBlocked = useBibleReaderStore(
     (s) => s.setStreakModalBlocked
@@ -476,6 +482,16 @@ export default function BibleReaderScreen() {
       return () => clearTimeout(timer);
     }, [recordReading])
   );
+
+  // Hiện thông báo chúc mừng nhẹ nhàng khi người dùng vừa hoàn thành trọn 1 cuốn sách Kinh Thánh
+  useEffect(() => {
+    if (!pendingCompletedBook) return;
+    showToast(
+      `Chúc mừng bạn đã đọc trọn sách ${pendingCompletedBook}!`,
+      "success"
+    );
+    clearPendingCompletedBook();
+  }, [pendingCompletedBook, clearPendingCompletedBook, showToast]);
 
   const handleScrollEnd = useCallback(
     (e: NativeSyntheticEvent<NativeScrollEvent>) => {

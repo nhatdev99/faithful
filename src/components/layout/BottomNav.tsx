@@ -6,7 +6,7 @@ import { BookOpen, Users, Music, Home, User } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const navItems = [
-  { name: 'Trang chủ', href: '/', icon: Home },
+  { name: 'Trang chủ', href: '/app', icon: Home },
   { name: 'Kinh Thánh', href: '/bible', icon: BookOpen },
   { name: 'Thánh ca', href: '/hymns', icon: Music },
   { name: 'Cộng đồng', href: '/community', icon: Users },
@@ -20,7 +20,9 @@ export function BottomNav() {
     <nav className="md:hidden fixed bottom-0 w-full bg-surface-container px-2 pb-safe pt-2 border-t border-outline-variant/30 z-50">
       <div className="flex justify-around items-center">
         {navItems.map((item) => {
-          const isActive = pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href));
+          const isActive =
+            pathname === item.href ||
+            (item.href !== '/app' && item.href !== '/' && pathname.startsWith(item.href));
           return (
             <Link key={item.name} href={item.href} className="flex-1 flex flex-col items-center p-2 group">
               <div

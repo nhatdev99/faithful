@@ -14,19 +14,29 @@ import React, { useEffect, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { WelcomeSplashGuide } from "../components/onboarding/WelcomeSplashGuide";
 import { StreakCelebrationModal } from "../components/streak/StreakCelebrationModal";
 import { AppButton } from "../components/ui/AppButton";
+import { BrandLogo } from "../components/ui/BrandLogo";
 import { ThemeProvider, useTheme } from "../components/ui/ThemeContext";
 import { ToastProvider } from "../components/ui/ToastContext";
 import { FONT_FAMILY } from "../constants/theme";
 import { getContentDb } from "../db/content-db";
 import { getUserDb } from "../db/user-db";
 import { configureNotificationsHandler } from "../services/notification-service";
+import { useSettingsStore } from "../store/settings-store";
 
 void SplashScreen.preventAutoHideAsync();
 
 function AppNavigator() {
   const { theme } = useTheme();
+  const hasHydrated = useSettingsStore((s) => s.hasHydrated);
+  const hasCompletedOnboarding = useSettingsStore(
+    (s) => s.hasCompletedOnboarding
+  );
+  const setHasCompletedOnboarding = useSettingsStore(
+    (s) => s.setHasCompletedOnboarding
+  );
 
   return (
     <>
@@ -53,8 +63,14 @@ function AppNavigator() {
           options={{ presentation: "modal", animation: "slide_from_bottom" }}
         />
         <Stack.Screen name="backup" />
+        <Stack.Screen name="journey" />
+        <Stack.Screen name="bible-progress" />
       </Stack>
       <StreakCelebrationModal />
+      <WelcomeSplashGuide
+        visible={hasHydrated && !hasCompletedOnboarding}
+        onComplete={() => setHasCompletedOnboarding(true)}
+      />
     </>
   );
 }
@@ -130,7 +146,7 @@ export default function RootLayout() {
   if (!appReady) {
     return (
       <View style={styles.splashContainer}>
-        <ActivityIndicator size="large" color="#00003c" />
+        <BrandLogo size={108} variant="medallion" />
         <Text
           style={[
             styles.splashTitle,
@@ -139,6 +155,14 @@ export default function RootLayout() {
         >
           Trung Tín
         </Text>
+        <Text style={styles.splashMotto}>
+          Mỗi buổi sáng sự thành tín Ngài lại mới luôn
+        </Text>
+        <ActivityIndicator
+          size="small"
+          color="#a8812f"
+          style={styles.splashSpinner}
+        />
       </View>
     );
   }
@@ -179,10 +203,20 @@ const styles = StyleSheet.create({
     backgroundColor: "#f6f6ea",
     alignItems: "center",
     justifyContent: "center",
-    gap: 14,
+    paddingHorizontal: 28,
+    gap: 12,
   },
   splashTitle: {
-    fontSize: 18,
+    fontSize: 24,
     color: "#00003c",
+    marginTop: 4,
+  },
+  splashMotto: {
+    fontSize: 13.5,
+    color: "#7d5912",
+    textAlign: "center",
+  },
+  splashSpinner: {
+    marginTop: 8,
   },
 });

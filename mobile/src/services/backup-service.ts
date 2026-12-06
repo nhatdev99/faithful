@@ -5,11 +5,13 @@ import { getSyncMetaValue } from "../db/migrations";
 import { getUserDb } from "../db/user-db";
 import { BackupPayload } from "../types";
 import { getLocalDateKey } from "../utils/date-format";
+import { getAllDevotionCheckins } from "./devotion-journal-service";
 import { getAllHighlights } from "./highlight-service";
 import { getNotes } from "./note-service";
 import { getLocalProfile } from "./profile-service";
 import { getSermons } from "./sermon-service";
 import {
+  getGraceDays,
   getReadingHistory,
   getStreak,
   recalculateStreakFromHistory,
@@ -23,10 +25,12 @@ export interface RestoreSummary {
   collections: number;
   sermons: number;
   highlights: number;
+  checkins: number;
 }
 
 /**
- * Thu thập toàn bộ dữ liệu cá nhân trong user_data.db thành gói sao lưu v2 (không giới hạn số dòng lịch sử đọc).
+ * Thu thập toàn bộ dữ liệu cá nhân trong user_data.db thành gói sao lưu v3
+ * (bao gồm nhật ký check-in hằng ngày và lịch sử Khiên Ân Điển).
  */
 export async function buildBackupPayload(): Promise<BackupPayload> {
   const db = await getUserDb();
@@ -39,20 +43,24 @@ export async function buildBackupPayload(): Promise<BackupPayload> {
     notes,
     verseCollections,
     sermons,
+    devotionCheckins,
+    graceDays,
   ] = await Promise.all([
     getSyncMetaValue(db, "device_id"),
     getLocalProfile(),
     getStreak(),
-    getReadingHistory(), // Toàn bộ lịch sử đọc, bỏ giới hạn 500 dòng
+    getReadingHistory(),
     getAllHighlights(),
     getNotes(),
     getVerseCollections(),
     getSermons(),
+    getAllDevotionCheckins(),
+    getGraceDays(),
   ]);
 
   return {
     app: "trung-tin-offline",
-    version: 2,
+    version: 3,
     exportedAt: new Date().toISOString(),
     deviceId: deviceId ?? undefined,
     data: {
@@ -63,12 +71,14 @@ export async function buildBackupPayload(): Promise<BackupPayload> {
       notes,
       verseCollections,
       sermons,
+      devotionCheckins,
+      graceDays,
     },
   };
 }
 
 /**
- * Kiểm tra tính hợp lệ của dữ liệu đọc từ tệp sao lưu (tương thích cả v1 lẫn v2).
+ * Kiểm tra tính hợp lệ của dữ liệu đọc từ tệp sao lưu (tương thích ngược v1, v2 và v3).
  */
 export function parseAndValidateBackup(rawText: string): BackupPayload {
   let parsed: unknown;
@@ -83,7 +93,9 @@ export function parseAndValidateBackup(rawText: string): BackupPayload {
     !candidate ||
     typeof candidate !== "object" ||
     candidate.app !== "trung-tin-offline" ||
-    (candidate.version !== 1 && candidate.version !== 2) ||
+    (candidate.version !== 1 &&
+      candidate.version !== 2 &&
+      candidate.version !== 3) ||
     !candidate.data
   ) {
     throw new Error("Tệp này không phải bản sao lưu của ứng dụng Trung Tín.");
@@ -108,13 +120,16 @@ export function parseAndValidateBackup(rawText: string): BackupPayload {
         ? data.verseCollections
         : [],
       sermons: Array.isArray(data.sermons) ? data.sermons : [],
+      devotionCheckins: Array.isArray(data.devotionCheckins)
+        ? data.devotionCheckins
+        : [],
+      graceDays: Array.isArray(data.graceDays) ? data.graceDays : [],
     },
   };
 }
 
 /**
  * Áp dụng gói sao lưu vào user_data.db theo chế độ Gộp thêm (merge) hoặc Thay thế toàn bộ (replace).
- * Tự động tính lại Streak quyết định từ reading_history sau khi gộp/khôi phục.
  */
 export async function applyBackupPayload(
   payload: BackupPayload,
@@ -123,6 +138,8 @@ export async function applyBackupPayload(
   const db = await getUserDb();
   const { data } = payload;
   const nowIso = new Date().toISOString();
+  const checkins = data.devotionCheckins ?? [];
+  const graceDays = data.graceDays ?? [];
 
   await db.withTransactionAsync(async () => {
     if (mode === "replace") {
@@ -132,6 +149,8 @@ export async function applyBackupPayload(
         DELETE FROM notes;
         DELETE FROM verse_collections;
         DELETE FROM sermons;
+        DELETE FROM devotion_checkins;
+        DELETE FROM grace_days;
       `);
     }
 
@@ -228,17 +247,60 @@ export async function applyBackupPayload(
         sermon.updatedAt
       );
     }
+
+    for (const chk of checkins) {
+      await db.runAsync(
+        `INSERT INTO devotion_checkins (
+           id, checkin_date, mood, gratitude_text,
+           verse_book_id, verse_chapter, verse_number, verse_text,
+           created_at, updated_at, deleted_at
+         )
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
+         ON CONFLICT(checkin_date) DO UPDATE SET
+           mood = excluded.mood,
+           gratitude_text = excluded.gratitude_text,
+           verse_book_id = excluded.verse_book_id,
+           verse_chapter = excluded.verse_chapter,
+           verse_number = excluded.verse_number,
+           verse_text = excluded.verse_text,
+           updated_at = excluded.updated_at,
+           deleted_at = NULL`,
+        chk.id,
+        chk.checkinDate,
+        chk.mood,
+        chk.gratitudeText ?? "",
+        chk.verseBookId ?? null,
+        chk.verseChapter ?? null,
+        chk.verseNumber ?? null,
+        chk.verseText ?? null,
+        chk.createdAt,
+        chk.updatedAt ?? chk.createdAt
+      );
+    }
+
+    for (const gd of graceDays) {
+      await db.runAsync(
+        `INSERT OR IGNORE INTO grace_days (id, grace_date, reason, created_at, updated_at, deleted_at)
+         VALUES (?, ?, ?, ?, ?, NULL)`,
+        gd.id,
+        gd.graceDate,
+        gd.reason || "auto_shield",
+        gd.createdAt,
+        gd.updatedAt ?? gd.createdAt
+      );
+    }
   });
 
-  // Tính lại Streak quyết định từ lịch sử đọc sau khi khôi phục/gộp
   if (data.readingHistory.length > 0 || mode === "replace") {
     const preservedLongest =
       mode === "merge"
-        ? Math.max((await getStreak()).longestStreak, data.streak?.longestStreak ?? 0)
+        ? Math.max(
+            (await getStreak()).longestStreak,
+            data.streak?.longestStreak ?? 0
+          )
         : (data.streak?.longestStreak ?? 0);
     await recalculateStreakFromHistory(new Date(), preservedLongest);
   } else if (data.streak) {
-    // Fallback cho bản sao lưu cũ không có readingHistory
     await db.runAsync(
       `UPDATE streak
        SET longest_streak = MAX(longest_streak, ?),
@@ -256,12 +318,10 @@ export async function applyBackupPayload(
     collections: data.verseCollections.length,
     sermons: data.sermons.length,
     highlights: data.highlights.length,
+    checkins: checkins.length,
   };
 }
 
-/**
- * Xuất toàn bộ dữ liệu cá nhân ra tệp và mở hộp thoại chia sẻ/lưu tệp hệ thống.
- */
 export async function exportBackupFile(): Promise<{ fileName: string }> {
   const payload = await buildBackupPayload();
   const dateCompact = getLocalDateKey().replace(/-/g, "");
@@ -284,9 +344,6 @@ export async function exportBackupFile(): Promise<{ fileName: string }> {
   return { fileName };
 }
 
-/**
- * Mở trình chọn tệp của thiết bị để đọc và kiểm tra bản sao lưu trước khi khôi phục.
- */
 export async function pickBackupFile(): Promise<{
   fileName: string;
   payload: BackupPayload;

@@ -1,37 +1,27 @@
 import type { Metadata } from "next";
 import "./globals.css";
-import { Sidebar } from "@/components/layout/Sidebar";
-import { BottomNav } from "@/components/layout/BottomNav";
-import { TopHeader } from "@/components/layout/TopHeader";
 import { Providers } from "@/components/Providers";
-import { Toaster } from "sonner";
 
 export const metadata: Metadata = {
   title: {
-    template: "%s | Trung Tín | Faithful",
-    default: "Trung Tín | Faithful - Thờ phượng và Học Kinh Thánh",
+    template: "%s | Faithful — Trung Tín",
+    default: "Faithful — Trung Tín | Đọc Kinh Thánh & Đồng Hành Cùng Chúa Mỗi Ngày",
   },
   description:
-    "Ứng dụng đọc Kinh Thánh, ca hát Thánh Ca, ghi chú bài giảng và kết nối cộng đồng tín hữu Cơ Đốc Giáo tại Việt Nam.",
+    "Faithful — Trung Tín là không gian tĩnh nguyện và học Kinh Thánh cá nhân giúp bạn sống trung tín, bền đỗ, trông cậy và nương tựa nơi Đức Chúa Trời — Đấng che chở, quyền năng, an ủi, tâm vấn và hướng dẫn mỗi ngày.",
   keywords: [
     "Faithful",
-    "Faithful App",
-    "Faithful App - Trung Tín",
-    "Faithful App - Thờ phượng và Học Kinh Thánh",
-    "Faithful App - Ứng dụng đọc Kinh Thánh",
-    "Faithful App - Ứng dụng đọc Kinh Thánh và học lời Chúa",
-    "Kinh Thánh",
     "Trung Tín",
-    "Thánh Ca",
+    "Kinh Thánh",
+    "Đọc Kinh Thánh offline",
+    "Nhật ký thuộc linh",
+    "Tĩnh nguyện hằng ngày",
     "Lời Chúa",
-    "Cầu nguyện",
     "Cơ Đốc Giáo",
-    "Học Kinh Thánh",
-    "Faithful App",
+    "Thánh Ca",
+    "Faithful iOS",
   ],
-  authors: [{ name: "Roncodes" }],
-  creator: "Roncodes",
-  publisher: "Roncodes",
+  authors: [{ name: "Faithful — Trung Tín" }],
   icons: {
     icon: "/icon.png",
   },
@@ -39,26 +29,18 @@ export const metadata: Metadata = {
     type: "website",
     locale: "vi_VN",
     url: "https://faithful.roncodes.site",
-    siteName: "Trung Tín | Faithful",
-    title: "Trung Tín | Faithful - Thờ phượng và Học Kinh Thánh",
+    siteName: "Faithful — Trung Tín",
+    title: "Faithful — Trung Tín | Trung Tín Mỗi Ngày, Bền Đỗ Trong Ơn Chúa",
     description:
-      "Ứng dụng đọc Kinh Thánh và học lời CHúa.",
+      "Ứng dụng Kinh Thánh và Nhật ký thuộc linh cá nhân 100% offline. Trông cậy, nương tựa và bước đi dưới sự che chở, quyền năng, an ủi và hướng dẫn của Chúa.",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Trung Tín | Faithful - Thờ phượng và Học Kinh Thánh",
+    title: "Faithful — Trung Tín | Đọc Kinh Thánh & Nhật Ký Thuộc Linh",
     description:
-      "Ứng dụng đọc Kinh Thánh và cộng đồng Cơ Đốc giáo.",
+      "Trung tín mỗi ngày, bền đỗ trong Lời Chúa. Cài đặt iOS offline hoặc trải nghiệm trên web.",
   },
 };
-
-// Manually adding Google Fonts for Material Symbols in layout
-const MaterialSymbols = () => (
-  <link
-    href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap"
-    rel="stylesheet"
-  />
-);
 
 export default function RootLayout({
   children,
@@ -66,30 +48,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="vi" className="antialiased">
-      <head>
-        <MaterialSymbols />
-      </head>
-      <body className="flex h-screen overflow-hidden bg-surface font-body">
-        <Providers>
-          <Sidebar />
-          <div className="flex-1 flex flex-col h-full overflow-hidden">
-            <TopHeader />
-            <main className="flex-1 overflow-y-auto pb-16 md:pb-0">
-              {children}
-
-              <footer className="border-t border-outline-variant/20 text-center pb-16 md:pb-0">
-                <p className="mt-2 text-xs font-bold uppercase tracking-[0.3em] text-on-surface-variant">Trung Tín | Faithful - 2026 © All rights reserved.</p>
-              </footer>
-            </main>
-
-          </div>
-          <BottomNav />
-          <Toaster position="top-center" richColors />
-        </Providers>
-
+    <html lang="vi" className="antialiased scroll-smooth">
+      <body className="min-h-screen bg-background text-foreground font-body">
+        <Providers>{children}</Providers>
       </body>
-
     </html>
   );
 }

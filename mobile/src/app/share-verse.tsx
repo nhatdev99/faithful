@@ -9,6 +9,7 @@ import {
   Download,
   ImagePlus,
   Share2,
+  Sparkles,
   Tag,
 } from "lucide-react-native";
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -43,6 +44,7 @@ import {
 } from "../services/share-image-service";
 import { useBibleReaderStore } from "../store/bible-reader-store";
 import {
+  SeasonalThemeId,
   ShareDateFormat,
   ShareFontScale,
   ShareRatio,
@@ -67,14 +69,21 @@ export default function ShareVerseScreen() {
 
   const shareDraft = useBibleReaderStore((s) => s.shareDraft);
 
+  const hasActiveSeason = activeSeason !== "default";
+  const [useSeasonalTheme, setUseSeasonalTheme] =
+    useState<boolean>(hasActiveSeason);
+
+  const effectiveSeasonId: SeasonalThemeId =
+    hasActiveSeason && useSeasonalTheme ? activeSeason : "default";
+
   const templates = useMemo(
-    () => getShareTemplatesForSeason(activeSeason),
-    [activeSeason]
+    () => getShareTemplatesForSeason(effectiveSeasonId),
+    [effectiveSeasonId]
   );
 
-  // Nếu đang trong kỳ lễ Tin Lành, ưu tiên chọn mẫu mùa lễ ở vị trí đầu tiên
+  // Nếu đang trong kỳ lễ Tin Lành và đang bật mùa lễ, ưu tiên chọn mẫu mùa lễ ở vị trí đầu tiên
   const [templateId, setTemplateId] = useState<ShareTemplateId>(
-    activeSeason !== "default" ? "seasonal" : "ivory"
+    hasActiveSeason ? "seasonal" : "ivory"
   );
   const [sourcePhoto, setSourcePhoto] = useState<SelectedSourcePhoto | null>(
     null
@@ -193,6 +202,16 @@ export default function ShareVerseScreen() {
     setCropModalOpen(false);
   };
 
+  const handleToggleSeasonalTheme = () => {
+    const next = !useSeasonalTheme;
+    setUseSeasonalTheme(next);
+    if (!next && templateId === "seasonal") {
+      setTemplateId("ivory");
+    } else if (next) {
+      setTemplateId("seasonal");
+    }
+  };
+
   const handleExport = async (mode: "share" | "save") => {
     if (busyAction) return;
     setBusyAction(mode);
@@ -238,19 +257,19 @@ export default function ShareVerseScreen() {
               "Mỗi ảnh luôn tự động đi kèm câu gốc, địa chỉ Kinh Thánh tiếng Việt chuẩn và thời gian chia sẻ.",
           },
           {
-            label: "Mẫu nền & Cắt ảnh riêng",
+            label: "Mẫu nền & Bật/tắt Mùa lễ",
             description:
-              "Chọn màu nền có sẵn (gồm mẫu theo mùa lễ Tin Lành) hoặc chọn ảnh từ thư viện rồi cắt bằng trình cắt riêng theo tỷ lệ 1:1, 4:5, 9:16, 3:4, 16:9 hoặc Tự do (kèm xoay, lật và xem trước khung chữ).",
+              "Bạn có thể bật hoặc tắt nút Mùa lễ ngay tại đây để tạo thiệp trung tính dùng quanh năm mà không thay đổi giao diện chung của ứng dụng.",
+          },
+          {
+            label: "Cắt ảnh riêng từ máy",
+            description:
+              "Chọn ảnh từ thư viện rồi cắt bằng trình cắt riêng theo tỷ lệ 1:1, 4:5, 9:16, 3:4, 16:9 hoặc Tự do (kèm xoay, lật và xem trước khung chữ).",
           },
           {
             label: "Khung ảnh",
             description:
               "Vuông 1:1 phù hợp gửi tin nhắn, 4:5 đẹp khi đăng bài, 9:16 vừa trọn màn hình dọc.",
-          },
-          {
-            label: "Lưu ảnh & Chia sẻ",
-            description:
-              "Lưu trực tiếp vào thư viện ảnh hoặc gửi ngay sang ứng dụng nhắn tin và mạng xã hội.",
           },
         ]}
       />
@@ -274,7 +293,7 @@ export default function ShareVerseScreen() {
               ref={cardRef}
               payload={shareDraft}
               templateId={templateId}
-              seasonId={activeSeason}
+              seasonId={effectiveSeasonId}
               customPhotoUri={customPhotoUri}
               ratio={ratio}
               fontScale={fontScale}
@@ -554,8 +573,8 @@ export default function ShareVerseScreen() {
             </View>
           </View>
 
-          {/* 4. Timestamp Format & Brand Toggle */}
-          <View style={styles.rowGap8}>
+          {/* 4. Timestamp Format, Brand & Seasonal Toggle */}
+          <View style={styles.toggleRow}>
             <AppPressable
               onPress={() =>
                 setDateFormat((prev) =>
@@ -563,6 +582,8 @@ export default function ShareVerseScreen() {
                 )
               }
               haptic="selection"
+              accessibilityRole="button"
+              accessibilityLabel="Đổi định dạng thời gian chia sẻ"
               style={[
                 styles.toggleChip,
                 { backgroundColor: theme.surfaceContainer },
@@ -580,6 +601,9 @@ export default function ShareVerseScreen() {
             <AppPressable
               onPress={() => setShowBrand((prev) => !prev)}
               haptic="selection"
+              accessibilityRole="button"
+              accessibilityState={{ selected: showBrand }}
+              accessibilityLabel="Bật hoặc tắt nhãn Trung Tín trên ảnh"
               style={[
                 styles.toggleChip,
                 {
@@ -603,6 +627,42 @@ export default function ShareVerseScreen() {
                 Nhãn Trung Tín
               </Text>
             </AppPressable>
+
+            {hasActiveSeason ? (
+              <AppPressable
+                onPress={handleToggleSeasonalTheme}
+                haptic="selection"
+                accessibilityRole="button"
+                accessibilityState={{ selected: useSeasonalTheme }}
+                accessibilityLabel="Bật hoặc tắt giao diện mùa lễ trên ảnh chia sẻ"
+                style={[
+                  styles.toggleChip,
+                  {
+                    backgroundColor: useSeasonalTheme
+                      ? theme.secondarySoft
+                      : theme.surfaceContainer,
+                  },
+                ]}
+              >
+                <Sparkles
+                  size={15}
+                  color={useSeasonalTheme ? theme.secondary : theme.textSubtle}
+                />
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.toggleLabel,
+                    {
+                      color: useSeasonalTheme
+                        ? theme.primary
+                        : theme.textMuted,
+                    },
+                  ]}
+                >
+                  Mùa lễ
+                </Text>
+              </AppPressable>
+            ) : null}
           </View>
         </View>
       </ScrollView>
@@ -796,8 +856,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  toggleRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
   toggleChip: {
-    flex: 1,
+    flexGrow: 1,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",

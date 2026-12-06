@@ -19,6 +19,13 @@ export interface SettingsState {
   reminderEnabled: boolean;
   reminderHour: number;
   reminderMinute: number;
+  eveningReminderEnabled: boolean;
+  eveningReminderHour: number;
+  eveningReminderMinute: number;
+  streakWarningEnabled: boolean;
+  graceShieldEnabled: boolean;
+  hasCompletedOnboarding: boolean;
+  hasHydrated: boolean;
 
   setThemeMode: (mode: ThemeMode) => void;
   setSeasonThemeMode: (mode: SeasonalThemePreference) => void;
@@ -28,6 +35,11 @@ export interface SettingsState {
   setLineHeightMultiplier: (multiplier: number) => void;
   setReadingLayout: (layout: ReadingLayoutMode) => void;
   setReminder: (enabled: boolean, hour?: number, minute?: number) => void;
+  setEveningReminder: (enabled: boolean, hour?: number, minute?: number) => void;
+  setStreakWarningEnabled: (enabled: boolean) => void;
+  setGraceShieldEnabled: (enabled: boolean) => void;
+  setHasCompletedOnboarding: (completed: boolean) => void;
+  setHasHydrated: (hydrated: boolean) => void;
 }
 
 export const useSettingsStore = create<SettingsState>()(
@@ -43,6 +55,13 @@ export const useSettingsStore = create<SettingsState>()(
       reminderEnabled: false,
       reminderHour: 7,
       reminderMinute: 0,
+      eveningReminderEnabled: false,
+      eveningReminderHour: 21,
+      eveningReminderMinute: 0,
+      streakWarningEnabled: true,
+      graceShieldEnabled: true,
+      hasCompletedOnboarding: false,
+      hasHydrated: false,
 
       setThemeMode: (themeMode) => set({ themeMode }),
       setSeasonThemeMode: (seasonThemeMode) => set({ seasonThemeMode }),
@@ -72,10 +91,44 @@ export const useSettingsStore = create<SettingsState>()(
           reminderHour: hour ?? state.reminderHour,
           reminderMinute: minute ?? state.reminderMinute,
         })),
+      setEveningReminder: (enabled, hour, minute) =>
+        set((state) => ({
+          eveningReminderEnabled: enabled,
+          eveningReminderHour: hour ?? state.eveningReminderHour,
+          eveningReminderMinute: minute ?? state.eveningReminderMinute,
+        })),
+      setStreakWarningEnabled: (streakWarningEnabled) =>
+        set({ streakWarningEnabled }),
+      setGraceShieldEnabled: (graceShieldEnabled) =>
+        set({ graceShieldEnabled }),
+      setHasCompletedOnboarding: (hasCompletedOnboarding) =>
+        set({ hasCompletedOnboarding }),
+      setHasHydrated: (hasHydrated) => set({ hasHydrated }),
     }),
     {
       name: "trung-tin-settings-v1",
       storage: createJSONStorage(() => AsyncStorage),
+      partialize: (state) => ({
+        themeMode: state.themeMode,
+        seasonThemeMode: state.seasonThemeMode,
+        seasonEffectsEnabled: state.seasonEffectsEnabled,
+        seasonEffectIntensity: state.seasonEffectIntensity,
+        fontSize: state.fontSize,
+        lineHeightMultiplier: state.lineHeightMultiplier,
+        readingLayout: state.readingLayout,
+        reminderEnabled: state.reminderEnabled,
+        reminderHour: state.reminderHour,
+        reminderMinute: state.reminderMinute,
+        eveningReminderEnabled: state.eveningReminderEnabled,
+        eveningReminderHour: state.eveningReminderHour,
+        eveningReminderMinute: state.eveningReminderMinute,
+        streakWarningEnabled: state.streakWarningEnabled,
+        graceShieldEnabled: state.graceShieldEnabled,
+        hasCompletedOnboarding: state.hasCompletedOnboarding,
+      }),
+      onRehydrateStorage: () => (state) => {
+        state?.setHasHydrated(true);
+      },
       merge: (persistedState, currentState) => {
         const persisted = (persistedState ?? {}) as Partial<SettingsState>;
         const merged: SettingsState = {

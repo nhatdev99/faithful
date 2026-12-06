@@ -13,10 +13,12 @@ import {
   removeHighlightsForVerses,
   upsertHighlights,
 } from "../services/highlight-service";
+import { syncSmartReminders } from "../services/notification-service";
 import {
   getStreak,
   recordReadingSessionWithOutcome,
 } from "../services/streak-service";
+import { useSettingsStore } from "./settings-store";
 import {
   Chapter,
   DataDomainRevisions,
@@ -24,6 +26,7 @@ import {
   HighlightColorId,
   PendingScrollTarget,
   ReadingPosition,
+  RecordReadingResult,
   ShareVersePayload,
   Streak,
   StreakCelebrationEvent,
@@ -42,6 +45,7 @@ const INITIAL_REVISIONS: DataDomainRevisions = {
   sermons: 0,
   streak: 0,
   profile: 0,
+  journal: 0,
 };
 
 let nextScrollRequestId = 1;
@@ -74,6 +78,7 @@ export interface BibleReaderState {
   /** Nguồn duy nhất cho chuỗi ngày đọc (dùng chung toàn app) */
   streak: Streak | null;
   pendingStreakCelebration: StreakCelebrationEvent | null;
+  pendingCompletedBook: string | null;
   streakModalBlocked: boolean;
   /** Biến đếm tách theo từng miền dữ liệu (thay thế dataRevision toàn cục gây nhảy câu) */
   revisions: DataDomainRevisions;
@@ -99,9 +104,10 @@ export interface BibleReaderState {
   /** Gỡ đánh dấu màu TẠI CHỖ (KHÔNG bật isLoading, KHÔNG đổi vị trí cuộn) */
   clearVerseHighlights: (verseNumbers: number[]) => Promise<void>;
   loadStreak: () => Promise<void>;
-  recordReading: () => Promise<void>;
+  recordReading: () => Promise<RecordReadingResult>;
   setStreakModalBlocked: (blocked: boolean) => void;
   dismissStreakCelebration: () => void;
+  clearPendingCompletedBook: () => void;
   bumpDomain: (domain: keyof DataDomainRevisions) => void;
   bumpAllDomains: () => void;
   setShareDraft: (payload: ShareVersePayload | null) => void;
@@ -118,6 +124,7 @@ export const useBibleReaderStore = create<BibleReaderState>()(
       scrollOffsetByChapter: {},
       streak: null,
       pendingStreakCelebration: null,
+      pendingCompletedBook: null,
       streakModalBlocked: false,
       revisions: INITIAL_REVISIONS,
       dataRevision: 0,
@@ -326,9 +333,15 @@ export const useBibleReaderStore = create<BibleReaderState>()(
         set((state) => ({
           streak: outcome.streak,
           revisions: changed
-            ? { ...state.revisions, streak: state.revisions.streak + 1 }
+            ? {
+                ...state.revisions,
+                streak: state.revisions.streak + 1,
+                journal: state.revisions.journal + 1,
+              }
             : state.revisions,
           dataRevision: changed ? state.dataRevision + 1 : state.dataRevision,
+          pendingCompletedBook:
+            outcome.completedBookName ?? state.pendingCompletedBook,
           pendingStreakCelebration: outcome.didIncrementToday
             ? {
                 previousStreak: outcome.previousStreak,
@@ -341,11 +354,31 @@ export const useBibleReaderStore = create<BibleReaderState>()(
               }
             : state.pendingStreakCelebration,
         }));
+
+        // Tự động đồng bộ nhắc nhở thông minh để hủy nhắc tối & cảnh báo giữ chuỗi hôm nay khi đã hoàn thành đọc
+        const settings = useSettingsStore.getState();
+        if (settings.reminderEnabled || settings.eveningReminderEnabled) {
+          void syncSmartReminders({
+            morningEnabled: settings.reminderEnabled,
+            morningHour: settings.reminderHour,
+            morningMinute: settings.reminderMinute,
+            eveningEnabled: settings.eveningReminderEnabled,
+            eveningHour: settings.eveningReminderHour,
+            eveningMinute: settings.eveningReminderMinute,
+            streakWarningEnabled: settings.streakWarningEnabled,
+            todayReadCompleted: outcome.streak.todayReadCompleted,
+            currentStreak: outcome.streak.currentStreak,
+          });
+        }
+
+        return outcome;
       },
 
       setStreakModalBlocked: (streakModalBlocked) => set({ streakModalBlocked }),
 
       dismissStreakCelebration: () => set({ pendingStreakCelebration: null }),
+
+      clearPendingCompletedBook: () => set({ pendingCompletedBook: null }),
 
       bumpDomain: (domain) =>
         set((state) => ({
@@ -365,6 +398,7 @@ export const useBibleReaderStore = create<BibleReaderState>()(
             sermons: state.revisions.sermons + 1,
             streak: state.revisions.streak + 1,
             profile: state.revisions.profile + 1,
+            journal: state.revisions.journal + 1,
           },
           dataRevision: state.dataRevision + 1,
         })),

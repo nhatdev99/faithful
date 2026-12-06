@@ -66,12 +66,34 @@ export function formatShareTimestamp(
 }
 
 /**
+ * Chuyển đổi an toàn khóa ngày YYYY-MM-DD thành Date theo giờ địa phương (tránh lệch 1 ngày do UTC).
+ */
+export function parseLocalDateKey(dateKey: string): Date {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateKey);
+  if (match) {
+    return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  }
+  return new Date(dateKey);
+}
+
+/**
  * Định dạng ngày ngắn tiếng Việt cho ghi chú / bài giảng / lịch sử.
  */
 export function formatShortDateVi(isoOrDate: string | Date): string {
-  const date = typeof isoOrDate === "string" ? new Date(isoOrDate) : isoOrDate;
+  const date =
+    typeof isoOrDate === "string" ? parseLocalDateKey(isoOrDate) : isoOrDate;
   if (Number.isNaN(date.getTime())) return "";
   return `${pad2(date.getDate())}/${pad2(date.getMonth() + 1)}/${date.getFullYear()}`;
+}
+
+/**
+ * Định dạng ngày đầy đủ có thứ tiếng Việt (VD: "Chủ Nhật, 06/12/2026").
+ */
+export function formatDateKeyFullVi(dateKey: string): string {
+  const date = parseLocalDateKey(dateKey);
+  if (Number.isNaN(date.getTime())) return dateKey;
+  const weekday = FULL_WEEKDAY_VI[date.getDay()] ?? "";
+  return `${weekday}, ${pad2(date.getDate())}/${pad2(date.getMonth() + 1)}/${date.getFullYear()}`;
 }
 
 /**

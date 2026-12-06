@@ -31,6 +31,7 @@ export default function BackupScreen() {
     notes: 0,
     sermons: 0,
     highlights: 0,
+    checkins: 0,
     readDays: 0,
   });
   const [working, setWorking] = useState<"export" | "import" | null>(null);
@@ -46,6 +47,7 @@ export default function BackupScreen() {
       notes: payload.data.notes.length,
       sermons: payload.data.sermons.length,
       highlights: payload.data.highlights.length,
+      checkins: payload.data.devotionCheckins?.length ?? 0,
       readDays: payload.data.streak?.totalReadDays ?? 0,
     });
   }, []);
@@ -147,6 +149,7 @@ export default function BackupScreen() {
               { label: "Ghi chú", value: stats.notes },
               { label: "Bài giảng cá nhân", value: stats.sermons },
               { label: "Câu đánh dấu màu", value: stats.highlights },
+              { label: "Check-in & Nhật ký", value: stats.checkins },
               { label: "Tổng số ngày đọc", value: stats.readDays },
             ].map((row) => (
               <View
@@ -235,6 +238,9 @@ export default function BackupScreen() {
                   {" • "}
                   {pendingRestore.payload.data.notes.length} ghi chú{" • "}
                   {pendingRestore.payload.data.sermons.length} bài giảng
+                  {pendingRestore.payload.data.devotionCheckins?.length
+                    ? ` • ${pendingRestore.payload.data.devotionCheckins.length} check-in`
+                    : ""}
                 </Text>
               </View>
             ) : null}

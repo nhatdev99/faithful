@@ -190,6 +190,7 @@ export interface RecordReadingResult {
   previousStreak: number;
   isNewRecord: boolean;
   unlockedTier: ArmorTier | null;
+  completedBookName?: string | null;
 }
 
 export interface DailyReadingStat {
@@ -234,6 +235,93 @@ export type SeasonalMotifKind =
   | "wheat"
   | "star_snow";
 
+export type DevotionMoodId =
+  | "peaceful"
+  | "grateful"
+  | "tired"
+  | "anxious"
+  | "seeking";
+
+export interface DevotionCheckin {
+  id: string;
+  checkinDate: string; // YYYY-MM-DD
+  mood: DevotionMoodId;
+  gratitudeText: string;
+  verseBookId?: string | null;
+  verseChapter?: number | null;
+  verseNumber?: number | null;
+  verseText?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt?: string | null;
+}
+
+export interface GraceDayEntry {
+  id: string;
+  graceDate: string; // YYYY-MM-DD
+  reason: string;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt?: string | null;
+}
+
+export interface GraceShieldStatus {
+  enabled: boolean;
+  available: boolean;
+  cooldownDaysRemaining: number;
+  lastUsedDate: string | null;
+  totalUsed: number;
+}
+
+export interface HeatmapDayCell {
+  dateKey: string;
+  level: 0 | 1 | 2 | 3;
+  chaptersCount: number;
+  hasCheckin: boolean;
+  notesCount: number;
+  highlightsCount: number;
+  sermonsCount: number;
+  isGraceDay: boolean;
+  isToday: boolean;
+}
+
+export interface DailyDiarySnapshot {
+  dateKey: string;
+  checkin: DevotionCheckin | null;
+  chaptersRead: ReadingHistoryEntry[];
+  highlights: Highlight[];
+  notes: Note[];
+  sermons: Sermon[];
+  hasGraceShield: boolean;
+}
+
+export interface BookReadingProgress {
+  bookId: string;
+  bookName: string;
+  shortName: string;
+  testament: "old" | "new";
+  order: number;
+  totalChapters: number;
+  readChapters: number[];
+  completedCount: number;
+  percent: number;
+  isCompleted: boolean;
+  nextUnreadChapter: number;
+}
+
+export interface FaithfulMemory {
+  id: string;
+  kind: "checkin" | "note" | "highlight" | "sermon";
+  dateKey: string;
+  relativeLabel: string;
+  title: string;
+  excerpt: string;
+  reference?: string | null;
+  bookId?: string | null;
+  chapter?: number | null;
+  verse?: number | null;
+}
+
 export type ShareRatio = "1:1" | "4:5" | "9:16";
 export type ShareTemplateId =
   | "seasonal"
@@ -266,11 +354,12 @@ export interface DataDomainRevisions {
   sermons: number;
   streak: number;
   profile: number;
+  journal: number;
 }
 
 export interface BackupPayload {
   app: "trung-tin-offline";
-  version: 1 | 2;
+  version: 1 | 2 | 3;
   exportedAt: string;
   deviceId?: string;
   data: {
@@ -281,5 +370,7 @@ export interface BackupPayload {
     notes: Note[];
     verseCollections: VerseCollection[];
     sermons: Sermon[];
+    devotionCheckins?: DevotionCheckin[];
+    graceDays?: GraceDayEntry[];
   };
 }

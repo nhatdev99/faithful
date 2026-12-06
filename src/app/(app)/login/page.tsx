@@ -42,7 +42,7 @@ export default function LoginPage() {
         toast.error(result.error);
       } else {
         toast.success("Đăng nhập thành công!");
-        router.push("/");
+        router.push("/app");
         router.refresh();
       }
     } catch (error) {

@@ -1,9 +1,12 @@
-﻿import { syncProfile } from "@/actions/auth";
+import { syncProfile } from "@/actions/auth";
 import { createClient } from "@/lib/supabase-client";
 
 export async function register(data: { name: string; email: string; password: string }) {
   try {
     const supabase = createClient();
+    if (!supabase) {
+      return { error: "Hệ thống đăng ký trực tuyến chưa được cấu hình." };
+    }
 
     // Dang ky tai khoan qua Supabase Client SDK.
     const { data: authData, error } = await supabase.auth.signUp({

@@ -51,7 +51,7 @@ export default function RegisterPage() {
         toast.success("Đăng ký thành công! Chào mừng bạn.");
         // Với Supabase Client SDK và confirm email đã tắt,
         // người dùng đã được đăng nhập ngay lập tức.
-        await router.push("/");
+        await router.push("/app");
         router.refresh();
       }
     } catch (error) {

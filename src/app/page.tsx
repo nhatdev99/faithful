@@ -1,491 +1,621 @@
-"use client";
-
-import { useCallback, useEffect, useMemo, useState } from "react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import {
+  Anchor,
   ArrowRight,
-  Book,
-  Bookmark,
-  Calendar,
-  CheckCircle,
-  Clock,
-  MessageCircle,
-  Music,
-  PenTool,
-  Plus,
-  Share,
+  BookOpen,
+  CalendarDays,
+  Compass,
+  Download,
+  Flame,
+  Heart,
+  History,
+  Image as ImageIcon,
+  Layers,
+  Lock,
+  Shield,
+  ShieldCheck,
+  Sparkles,
+  Sun,
 } from "lucide-react";
-import { toast } from "sonner";
-import { useSession } from "@/components/AuthProvider";
-import { getStreak } from "@/services/streak-service";
-import { Streak } from "@/types/streak";
+import { FaithfulLogo } from "@/components/ui/FaithfulLogo";
+import {
+  CLOSING_BENEDICTION,
+  FAITH_WALK_PILLARS,
+  GITHUB_RELEASES_URL,
+  GITHUB_REPO_URL,
+  GODS_CARE_PILLARS,
+  HERO_SCRIPTURES,
+} from "@/data/landing-scriptures";
 
-type HomeVerse = {
-  id: string;
-  text: string;
-  book_id: string;
-  chapter: number;
-  verse: number;
+export const metadata: Metadata = {
+  title: "Faithful — Trung Tín | Trung Tín Mỗi Ngày, Bền Đỗ Trong Ơn Chúa",
+  description:
+    "Faithful — Trung Tín là ứng dụng Kinh Thánh và Nhật ký thuộc linh cá nhân 100% offline, giúp bạn sống trung tín, bền đỗ, trông cậy và nương tựa nơi Chúa.",
 };
 
-type HomeNote = {
-  id: string;
-  title: string | null;
-  content: string;
-  book_id: string;
-  chapter: number;
-  verse: number;
-  updated_at: string;
-};
+const WALK_ICONS = [Anchor, Flame, Sun, Shield] as const;
+const CARE_ICONS = [ShieldCheck, Sparkles, Heart, Compass] as const;
 
-type VerseOfDay = {
-  dateKey: string;
-  bookId: string;
-  bookName: string;
-  chapter: number;
-  verse: number;
-  text: string;
-  reference: string;
-};
+const APP_FEATURES = [
+  {
+    icon: BookOpen,
+    title: "Kinh Thánh 100% Offline & Tra cứu FTS5",
+    description:
+      "Trọn bộ 66 sách (1.189 chương) Bản Truyền Thống 1925 lưu cục bộ trên máy. Hỗ trợ chế độ đọc Liền mạch hoặc Từng câu, đánh dấu 5 màu, ghi chú và tra cứu từ khóa tức thì không cần mạng.",
+  },
+  {
+    icon: CalendarDays,
+    title: "Nhật Ký Hành Trình & Lịch Nhiệt Cả Năm",
+    description:
+      "Lưu lại mọi dấu ấn trung tín theo từng ngày trong năm. Chạm vào bất kỳ ô ngày nào trên lịch nhiệt để xem trọn vẹn check-in cảm tạ, các chương đã đọc, câu đánh dấu, ghi chú và bài giảng.",
+  },
+  {
+    icon: Heart,
+    title: "Góc Check-in “Hôm Nay Với Chúa”",
+    description:
+      "Mỗi ngày chọn trạng thái lòng mình (Bình an, Biết ơn, Mệt mỏi, Lo âu, Cần soi sáng) để nhận ngay lời Kinh Thánh an ủi, khích lệ phù hợp và viết một dòng tạ ơn ngắn.",
+  },
+  {
+    icon: Layers,
+    title: "Bản Đồ 66 Sách & 9 Cấp Khí Giới",
+    description:
+      "Theo dõi trực quan số chương đã đọc của từng cuốn Cựu Ước & Tân Ước, 1 chạm nhảy tới chương chưa đọc kế tiếp và đồng hành cùng 9 món Khí giới Đức Chúa Trời (Ê-phê-sô 6:10–18).",
+  },
+  {
+    icon: ShieldCheck,
+    title: "Nhắc Nhở Thông Minh & Khiên Ân Điển",
+    description:
+      "Hỗ trợ nhắc sáng và nhắc tối tự động bỏ qua nếu hôm nay bạn đã đọc xong. Khiên Ân Điển tự nối cầu giữ chuỗi nếu bạn lỡ bận đột xuất 1 ngày (hồi lại sau 14 ngày).",
+  },
+  {
+    icon: ImageIcon,
+    title: "Chia Sẻ Ảnh Lời Chúa & 7 Kỳ Lễ Tin Lành",
+    description:
+      "Tạo thiệp câu Kinh Thánh với trình cắt ảnh riêng nhiều tỷ lệ (1:1, 4:5, 9:16, 3:4, 16:9, Tự do), bật/tắt giao diện mùa lễ ngay khi chia sẻ và 7 sắc thái kỳ lễ Skia GPU trang nhã.",
+  },
+  {
+    icon: History,
+    title: "Ký Ức Thành Tín",
+    description:
+      "Nhẹ nhàng gợi lại những dòng suy ngẫm, lời cầu nguyện và câu Kinh Thánh bạn từng lưu 1 tháng hoặc 1 năm trước để thấy rõ bàn tay thành tín của Chúa qua thời gian.",
+  },
+  {
+    icon: Lock,
+    title: "Riêng Tư Tuyệt Đối & Sao Lưu JSON",
+    description:
+      "Không quảng cáo, không theo dõi, không cần tài khoản. Toàn bộ nhật ký và ghi chú thuộc linh thuộc toàn quyền sở hữu của bạn với tính năng xuất/nhập tệp sao lưu an toàn.",
+  },
+];
 
-const DEFAULT_VERSE_OF_DAY: VerseOfDay = {
-  dateKey: "default",
-  bookId: "thi",
-  bookName: "Thi-thien",
-  chapter: 23,
-  verse: 1,
-  text: "Chúa là Đấng chăn giữ tôi, tôi sẽ chẳng thiếu thốn gì.",
-  reference: "Thi thiên 23:1",
-};
-
-const WEEK_LABELS = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
-
-function normalizeStreak(data: Streak | null) {
-  const source = (data || {}) as Record<string, unknown>;
-  return {
-    currentStreak:
-      (typeof source.currentStreak === "number" ? source.currentStreak : null) ??
-      (typeof source.current_streak === "number" ? source.current_streak : null) ??
-      0,
-    totalReadDays:
-      (typeof source.totalReadDays === "number" ? source.totalReadDays : null) ??
-      (typeof source.total_read_days === "number" ? source.total_read_days : null) ??
-      0,
-    todayReadCompleted:
-      (typeof source.todayReadCompleted === "boolean" ? source.todayReadCompleted : null) ??
-      (typeof source.today_read_completed === "boolean" ? source.today_read_completed : null) ??
-      false,
-  };
-}
-
-function truncate(text: string, max = 120) {
-  if (text.length <= max) return text;
-  return `${text.slice(0, max)}...`;
-}
-
-function formatRef(bookId: string, chapter: number, verse: number) {
-  return `${bookId.toUpperCase()} ${chapter}:${verse}`;
-}
-
-export default function Home() {
-  const { user } = useSession();
-  const [streak, setStreak] = useState<Streak | null>(null);
-  const [favoriteVerses, setFavoriteVerses] = useState<HomeVerse[]>([]);
-  const [recentNotes, setRecentNotes] = useState<HomeNote[]>([]);
-  const [verseOfDay, setVerseOfDay] = useState<VerseOfDay>(DEFAULT_VERSE_OF_DAY);
-
-  useEffect(() => {
-    const loadVerseOfDay = async () => {
-      try {
-        const response = await fetch("/api/verse-of-day", { cache: "no-store" });
-        const data = await response.json();
-        if (!response.ok) {
-          throw new Error(data?.error || "Không thể tải câu gốc trong ngày");
-        }
-        setVerseOfDay(data as VerseOfDay);
-      } catch (error) {
-        console.error("Không thể tải câu gốc trong ngày", error);
-        setVerseOfDay(DEFAULT_VERSE_OF_DAY);
-      }
-    };
-
-    void loadVerseOfDay();
-  }, []);
-
-  const loadHomeData = useCallback(async () => {
-    if (!user?.id) {
-      setStreak(null);
-      setFavoriteVerses([]);
-      setRecentNotes([]);
-      return;
-    }
-
-    try {
-      const [streakData, versesRes, notesRes] = await Promise.all([
-        getStreak(user.id),
-        fetch("/api/verse-collections", { cache: "no-store" }),
-        fetch("/api/notes", { cache: "no-store" }),
-      ]);
-
-      setStreak(streakData);
-
-      if (versesRes.ok) {
-        const verses = (await versesRes.json()) as HomeVerse[];
-        setFavoriteVerses(Array.isArray(verses) ? verses.slice(0, 2) : []);
-      } else {
-        setFavoriteVerses([]);
-      }
-
-      if (notesRes.ok) {
-        const notes = (await notesRes.json()) as HomeNote[];
-        setRecentNotes(Array.isArray(notes) ? notes.slice(0, 2) : []);
-      } else {
-        setRecentNotes([]);
-      }
-    } catch (error) {
-      console.error("Không thể tải dữ liệu trang chủ", error);
-      setFavoriteVerses([]);
-      setRecentNotes([]);
-    }
-  }, [user?.id]);
-
-  useEffect(() => {
-    void loadHomeData();
-  }, [loadHomeData]);
-
-  const streakView = useMemo(() => normalizeStreak(streak), [streak]);
-  const progressPercent = Math.min(100, Math.round((streakView.totalReadDays / 365) * 100));
-  const circumference = 351.8;
-  const progressOffset = circumference - (progressPercent / 100) * circumference;
-  const weeklyStreakTiles = useMemo(() => {
-    const completedOffsets = new Set<number>();
-    const streakDays = Math.max(0, Math.floor(streakView.currentStreak));
-    const startOffset = streakView.todayReadCompleted ? 0 : 1;
-
-    for (let i = 0; i < streakDays; i += 1) {
-      const offset = startOffset + i;
-      if (offset <= 6) {
-        completedOffsets.add(offset);
-      }
-    }
-
-    return Array.from({ length: 7 }, (_, index) => {
-      const offset = 6 - index;
-      const date = new Date();
-      date.setDate(date.getDate() - offset);
-      const dayLabel = WEEK_LABELS[date.getDay()] || "N/A";
-
-      return {
-        key: `${date.toISOString().slice(0, 10)}-${offset}`,
-        label: offset === 0 ? "Nay" : dayLabel,
-        isToday: offset === 0,
-        isCompleted: completedOffsets.has(offset),
-      };
-    });
-  }, [streakView.currentStreak, streakView.todayReadCompleted]);
-
-  const onShareVerseOfDay = async () => {
-    if (!user) {
-      toast.error("Vui lòng đăng nhập để chia sẻ câu gốc");
-      return;
-    }
-
-    const content = [
-      "## Câu gốc trong ngày",
-      "",
-      `> "${verseOfDay.text}"`,
-      "",
-      `- ${verseOfDay.reference}`,
-    ].join("\n");
-
-    try {
-      const response = await fetch("/api/posts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          content,
-          communityId: null,
-        }),
-      });
-
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data?.error || "Không thể đăng bài vào cộng đồng");
-      }
-
-      toast.success("Đã chia sẻ câu gốc vào cộng đồng");
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Không thể chia sẻ lúc này");
-    }
-  };
-
-  const onSaveVerseOfDay = async () => {
-    if (!user) {
-      toast.error("Vui lòng đăng nhập để lưu câu gốc");
-      return;
-    }
-
-    try {
-      const response = await fetch("/api/verse-collections", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          bookId: verseOfDay.bookId,
-          chapter: verseOfDay.chapter,
-          verse: verseOfDay.verse,
-          text: verseOfDay.text,
-          collectionName: "Yêu thích",
-        }),
-      });
-
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data?.error || "Không thể lưu câu gốc");
-      }
-
-      toast.success("Đã lưu câu gốc vào bộ sưu tập");
-      await loadHomeData();
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Không thể lưu câu gốc");
-    }
-  };
-
+export default function LandingPage() {
   return (
-    <div className="min-h-screen pb-24 lg:pb-12">
-      <section className="mx-auto mb-12 max-w-7xl px-4 pt-8 md:px-8">
-        <div className="relative min-h-[320px] items-center overflow-hidden rounded-xl bg-surface shadow-sm">
-          <div
-            className="absolute inset-0 z-0 bg-surface-container"
-            style={{
-              backgroundImage: "url('https://i.postimg.cc/hj1TCnnR/pngtree-grass-plant-earth-leaves-picture-image-2383232.png')",
-              backgroundSize: "cover",
-              backgroundPosition: "center",
-              backgroundRepeat: "no-repeat",
-            }}
+    <div className="min-h-screen bg-[#f6f6ea] text-[#1b1d0e] selection:bg-[#a8812f]/20 selection:text-[#00003c]">
+      {/* Sticky Minimal Sanctuary Navigation */}
+      <header className="sticky top-0 z-50 border-b border-[#c6c5d5]/45 bg-[#f6f6ea]/90 backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-3.5 sm:px-8">
+          <Link href="/" className="flex items-center gap-2.5 group">
+            <FaithfulLogo
+              size={40}
+              className="shrink-0 drop-shadow-xs transition-transform group-hover:scale-105"
+            />
+            <div className="flex flex-col leading-none">
+              <span className="font-headline text-lg font-bold tracking-tight text-[#00003c]">
+                Trung Tín
+              </span>
+              <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#7d5912]">
+                Faithful
+              </span>
+            </div>
+          </Link>
+
+          <nav
+            aria-label="Điều hướng chính"
+            className="hidden items-center gap-7 text-sm font-semibold text-[#464653] md:flex"
           >
-            <div className="absolute inset-0 z-10 bg-gradient-to-r from-surface via-surface/40 to-transparent" />
+            <a
+              href="#nen-tang"
+              className="transition-colors hover:text-[#00003c]"
+            >
+              Nền tảng đức tin
+            </a>
+            <a
+              href="#che-cho"
+              className="transition-colors hover:text-[#00003c]"
+            >
+              Sự che chở &amp; An ủi
+            </a>
+            <a
+              href="#tinh-nang"
+              className="transition-colors hover:text-[#00003c]"
+            >
+              Tính năng
+            </a>
+            <Link
+              href="/install"
+              className="transition-colors hover:text-[#00003c]"
+            >
+              Cài đặt iOS
+            </Link>
+          </nav>
+
+          <div className="flex items-center gap-2.5">
+            <Link
+              href="/app"
+              className="hidden rounded-full border border-[#c6c5d5] bg-white/75 px-4 py-2 text-xs font-bold text-[#00003c] transition-colors hover:bg-[#efefd7] sm:inline-flex"
+            >
+              Mở bản Web
+            </Link>
+            <Link
+              href="/install"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#00003c] px-4 py-2 text-xs font-bold text-white shadow-sm transition-all hover:bg-[#14145c]"
+            >
+              <Download className="h-3.5 w-3.5 text-[#e9c176]" />
+              <span>Tải iOS (.ipa)</span>
+            </Link>
           </div>
-          <div className="relative z-10 max-w-2xl p-8 md:p-16">
-            <span className="mb-4 block text-xs font-bold uppercase tracking-widest text-secondary">Câu Gốc Trong Ngày</span>
-            <h2 className="mb-6 text-3xl font-bold italic leading-tight text-primary md:text-4xl">{verseOfDay.text}</h2>
-            <p className="mb-8 font-medium text-on-surface/70">- {verseOfDay.reference}</p>
-            <div className="flex gap-4">
-              <button
-                type="button"
-                onClick={onShareVerseOfDay}
-                className="flex items-center gap-2 rounded-xl bg-primary px-6 py-3 font-semibold text-white shadow-sm transition-all active:scale-95 hover:bg-primary/90"
-              >
-                <Share size={18} /> Chia sẻ
-              </button>
-              <button
-                type="button"
-                onClick={onSaveVerseOfDay}
-                className="rounded-xl border border-primary/20 px-6 py-3 font-semibold text-primary transition-all active:scale-95 hover:bg-primary/5"
-              >
-                Lưu lại
-              </button>
+        </div>
+      </header>
+
+      {/* Hero Section */}
+      <section className="relative overflow-hidden border-b border-[#c6c5d5]/40">
+        {/* Subtle parchment radial glow */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-[520px] bg-[radial-gradient(ellipse_at_top,rgba(168,129,47,0.13),transparent_68%)]"
+        />
+
+        <div className="relative mx-auto max-w-6xl px-5 pb-20 pt-14 sm:px-8 sm:pt-20 lg:pb-24 lg:pt-24">
+          <div className="grid items-center gap-12 lg:grid-cols-12 lg:gap-10">
+            {/* Hero Left Copy */}
+            <div className="lg:col-span-7">
+              <div className="inline-flex items-center gap-2 rounded-full border border-[#a8812f]/35 bg-[#f5f5dc] px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-[#7d5912]">
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>Faithful — Trung Tín • Sống Với Lời Chúa Mỗi Ngày</span>
+              </div>
+
+              <h1 className="mt-6 font-headline text-4xl font-bold leading-[1.18] tracking-tight text-[#00003c] sm:text-5xl lg:text-[3.35rem]">
+                Trung tín từng buổi sáng,{" "}
+                <span className="text-[#7d5912]">bền đỗ</span> trong sự trông
+                cậy nơi Chúa.
+              </h1>
+
+              <p className="mt-6 max-w-2xl text-base leading-relaxed text-[#464653] sm:text-lg sm:leading-8">
+                <strong>Faithful — Trung Tín</strong> là không gian tĩnh nguyện
+                và học Kinh Thánh cá nhân dành cho những tấm lòng muốn bước đi
+                cách lặng lẽ mà kiên định với Đức Chúa Trời — học biết{" "}
+                <strong className="font-semibold text-[#00003c]">
+                  nương tựa trọn vẹn
+                </strong>{" "}
+                vào Ngài để nếm trải{" "}
+                <strong className="font-semibold text-[#00003c]">
+                  sự che chở, quyền năng, an ủi, tâm vấn và hướng dẫn
+                </strong>{" "}
+                của Đấng Thành Tín trong từng chặng đường đời.
+              </p>
+
+              <div className="mt-8 flex flex-wrap items-center gap-3.5">
+                <Link
+                  href="/install"
+                  className="inline-flex items-center gap-2 rounded-full bg-[#00003c] px-6 py-3.5 text-sm font-bold text-white shadow-md shadow-[#00003c]/15 transition-all hover:bg-[#13135a]"
+                >
+                  <Download className="h-4 w-4 text-[#e9c176]" />
+                  <span>Hướng dẫn cài iOS (.ipa)</span>
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+
+                <Link
+                  href="/app"
+                  className="inline-flex items-center gap-2 rounded-full border border-[#00003c]/20 bg-white px-6 py-3.5 text-sm font-bold text-[#00003c] transition-colors hover:bg-[#efefd7]"
+                >
+                  <BookOpen className="h-4 w-4 text-[#a8812f]" />
+                  <span>Trải nghiệm bản Web</span>
+                </Link>
+              </div>
+
+              {/* Quiet trust strip */}
+              <div className="mt-10 grid max-w-xl grid-cols-3 gap-4 border-t border-[#c6c5d5]/60 pt-6">
+                <div>
+                  <p className="font-headline text-xl font-bold text-[#00003c] sm:text-2xl">
+                    66 Sách
+                  </p>
+                  <p className="mt-0.5 text-xs font-medium text-[#464653]">
+                    1.189 chương offline
+                  </p>
+                </div>
+                <div>
+                  <p className="font-headline text-xl font-bold text-[#00003c] sm:text-2xl">
+                    100% Riêng tư
+                  </p>
+                  <p className="mt-0.5 text-xs font-medium text-[#464653]">
+                    Lưu cục bộ, không quảng cáo
+                  </p>
+                </div>
+                <div>
+                  <p className="font-headline text-xl font-bold text-[#00003c] sm:text-2xl">
+                    Mỗi ngày
+                  </p>
+                  <p className="mt-0.5 text-xs font-medium text-[#464653]">
+                    Nhật ký &amp; Lịch nhiệt năm
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Hero Right Featured Scripture Card */}
+            <div className="lg:col-span-5">
+              <div className="relative overflow-hidden rounded-3xl border border-[#c6c5d5]/70 bg-white p-7 shadow-xl shadow-[#00003c]/6 sm:p-9">
+                <div
+                  aria-hidden="true"
+                  className="absolute bottom-0 left-0 top-0 w-1.5 bg-[#a8812f]"
+                />
+                <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#7d5912]">
+                  Lời Hứa Nền Tảng
+                </p>
+
+                <blockquote className="mt-4 font-headline text-xl italic leading-9 text-[#00003c] sm:text-[1.42rem] sm:leading-10">
+                  “{HERO_SCRIPTURES.lead.text}”
+                </blockquote>
+                <p className="mt-4 text-sm font-bold text-[#7d5912]">
+                  — {HERO_SCRIPTURES.lead.reference}
+                </p>
+
+                <div className="my-6 h-px bg-[#c6c5d5]/50" />
+
+                <div className="rounded-2xl bg-[#f5f5dc]/80 p-4.5">
+                  <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#7d5912]">
+                    Đấng Làm Cho Bền Vững
+                  </p>
+                  <p className="mt-2 font-headline text-sm italic leading-6 text-[#00003c]">
+                    “{HERO_SCRIPTURES.anchor.text}”
+                  </p>
+                  <p className="mt-2 text-xs font-bold text-[#464653]">
+                    — {HERO_SCRIPTURES.anchor.reference}
+                  </p>
+                </div>
+              </div>
             </div>
           </div>
         </div>
       </section>
 
-      <section className="mx-auto grid max-w-7xl grid-cols-1 gap-8 px-4 md:grid-cols-12 md:px-8">
-        <div className="space-y-8 md:col-span-8">
-          <div className="rounded-xl bg-surface-container-low p-8 shadow-sm">
-            <div className="mb-8 flex items-end justify-between">
-              <div>
-                <h3 className="mb-1 text-2xl font-bold text-primary">Hành trình hàng ngày</h3>
-                <p className="text-sm font-medium text-on-surface/60">
-                  {user
-                    ? `Bạn đã duy trì thói quen ${streakView.currentStreak} ngày liên tiếp!`
-                    : "Đăng nhập để theo dõi hành trình đọc Kinh Thánh"}
-                </p>
-              </div>
-              <div className="text-right">
-                <span className="text-4xl font-bold text-secondary">{streakView.currentStreak}</span>
-                <p className="text-[10px] font-bold uppercase tracking-widest text-secondary">Ngày</p>
-              </div>
-            </div>
+      {/* Section 1: 4 Pillars of Walking with God */}
+      <section id="nen-tang" className="mx-auto max-w-6xl px-5 py-20 sm:px-8 lg:py-24">
+        <div className="max-w-3xl">
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#7d5912]">
+            Bốn Nền Tảng Bước Đi Cùng Chúa
+          </p>
+          <h2 className="mt-3 font-headline text-3xl font-bold leading-tight text-[#00003c] sm:text-4xl">
+            Trung tín, bền đỗ, trông cậy và nương tựa trọn vẹn nơi Ngài
+          </h2>
+          <p className="mt-4 text-base leading-7 text-[#464653]">
+            Đời sống đức tin không phải một cuộc chạy nước rút nhất thời, nhưng
+            là hành trình từng ngày quay về với Lời Đức Chúa Trời — để đức tin
+            được bén rễ sâu và đứng vững trước mọi biến thiên của cuộc sống.
+          </p>
+        </div>
 
-            <div className="flex justify-between gap-2 overflow-x-auto pb-2">
-              {weeklyStreakTiles.map((tile) => (
-                <div
-                  key={tile.key}
-                  className={`flex aspect-square min-w-[40px] flex-1 flex-col items-center justify-center rounded-lg border ${tile.isCompleted
-                    ? "border-secondary/10 bg-surface-container-highest"
-                    : tile.isToday
-                      ? "border-secondary/30 bg-secondary-container shadow-sm"
-                      : "border-outline-variant/15 bg-surface opacity-50"
-                    }`}
-                >
-                  <span
-                    className={`mb-1 text-[10px] font-bold ${tile.isToday ? "text-on-secondary-container" : "text-on-surface/40"
-                      }`}
-                  >
-                    {tile.label}
-                  </span>
-                  {tile.isCompleted ? (
-                    <CheckCircle size={16} className="text-secondary" fill="currentColor" stroke="white" />
-                  ) : tile.isToday ? (
-                    <Clock size={16} className="text-secondary" />
-                  ) : null}
-                </div>
-              ))}
-            </div>
-          </div>
+        <div className="mt-12 grid gap-6 md:grid-cols-2">
+          {FAITH_WALK_PILLARS.map((pillar, idx) => {
+            const Icon = WALK_ICONS[idx % WALK_ICONS.length];
+            return (
+              <article
+                key={pillar.id}
+                className="flex flex-col justify-between rounded-3xl border border-[#c6c5d5]/65 bg-white p-6 shadow-sm transition-shadow hover:shadow-md sm:p-8"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-4">
+                    <div className="inline-flex items-center gap-2.5">
+                      <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#f5f5dc] text-[#7d5912]">
+                        <Icon className="h-5 w-5" strokeWidth={1.9} />
+                      </span>
+                      <span className="text-xs font-bold uppercase tracking-[0.18em] text-[#7d5912]">
+                        0{idx + 1}
+                      </span>
+                    </div>
+                  </div>
 
-          <div className="relative flex flex-col items-center justify-between gap-6 overflow-hidden rounded-xl bg-primary p-8 text-on-primary shadow-sm md:flex-row">
-            <div className="absolute right-0 top-0 p-4 opacity-10">
-              <Book size={120} strokeWidth={1} />
-            </div>
-            <div className="z-10 text-center md:text-left">
-              <h3 className="mb-2 text-xl font-bold">Tiếp tục đọc</h3>
-              <p className="text-sm font-medium text-on-primary">Mở trình đọc để tiếp tục hành trình của bạn.</p>
-            </div>
-            <Link
-              href="/bible"
-              className="z-10 flex items-center gap-3 rounded-xl bg-surface px-8 py-4 font-bold text-primary shadow-lg shadow-black/20 transition-all hover:bg-secondary/90 hover:text-surface active:scale-95"
-            >
-              Mở ngày <ArrowRight size={20} />
-            </Link>
-          </div>
+                  <h3 className="mt-5 font-headline text-2xl font-bold text-[#00003c]">
+                    {pillar.keyword}
+                  </h3>
+                  <p className="mt-1.5 text-sm font-semibold text-[#7d5912]">
+                    {pillar.subtitle}
+                  </p>
+                  <p className="mt-3 text-sm leading-6 text-[#464653]">
+                    {pillar.reflection}
+                  </p>
 
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-            <Link href="/bible" className="group flex flex-col items-center rounded-xl bg-surface-container-high p-6 text-center shadow-sm transition-all hover:bg-surface-container-highest">
-              <Book className="mb-3 text-primary transition-transform group-hover:scale-110" size={28} />
-              <span className="text-xs font-bold uppercase tracking-widest text-on-surface/80">Kinh Thánh</span>
-            </Link>
-            <Link href="/hymns" className="group flex flex-col items-center rounded-xl bg-surface-container-high p-6 text-center shadow-sm transition-all hover:bg-surface-container-highest">
-              <Music className="mb-3 text-primary transition-transform group-hover:scale-110" size={28} />
-              <span className="text-xs font-bold uppercase tracking-widest text-on-surface/80">Thánh ca</span>
-            </Link>
-            <Link href="/notes" className="group flex flex-col items-center rounded-xl bg-surface-container-high p-6 text-center shadow-sm transition-all hover:bg-surface-container-highest">
-              <PenTool className="mb-3 text-primary transition-transform group-hover:scale-110" size={28} />
-              <span className="text-xs font-bold uppercase tracking-widest text-on-surface/80">Ghi Chú</span>
-            </Link>
-            <Link href="/community" className="group flex flex-col items-center rounded-xl bg-surface-container-high p-6 text-center shadow-sm transition-all hover:bg-surface-container-highest">
-              <MessageCircle className="mb-3 text-primary transition-transform group-hover:scale-110" size={28} />
-              <span className="text-xs font-bold uppercase tracking-widest text-on-surface/80">Cộng Đồng</span>
-            </Link>
-          </div>
-
-          <div className="space-y-6 pt-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-2xl font-bold text-primary">Lời Chúa Yêu Thích</h3>
-              <Link href="/verse-collections" className="text-xs font-bold text-secondary hover:underline">
-                Xem tất cả
-              </Link>
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              {(favoriteVerses.length > 0
-                ? favoriteVerses
-                : [
-                  {
-                    id: "fallback-1",
-                    text: "Phước cho những kẻ nhu mì, vì sẽ hưởng được đất.",
-                    book_id: "mat",
-                    chapter: 5,
-                    verse: 5,
-                  },
-                  {
-                    id: "fallback-2",
-                    text: "Đức Giê-hô-va là Đấng chân thật giữ tôi; tôi sẽ không thiếu thốn gì.",
-                    book_id: "thi",
-                    chapter: 23,
-                    verse: 1,
-                  },
-                ]
-              ).map((verse) => (
-                <div key={verse.id} className="rounded-xl border-l-4 border-secondary bg-surface-container-lowest p-6 shadow-sm">
-                  <p className="text-lg italic leading-relaxed text-primary">{truncate(verse.text, 140)}</p>
-                  <div className="mt-4 flex items-center justify-between">
-                    <span className="text-xs font-bold uppercase tracking-wider text-on-surface-variant">
-                      {formatRef(verse.book_id, verse.chapter, verse.verse)}
-                    </span>
-                    <Bookmark className="text-secondary" size={16} fill="currentColor" />
+                  {/* Primary Verbatim Quote */}
+                  <div className="mt-5 rounded-2xl border-l-[3px] border-[#a8812f] bg-[#f6f6ea] px-4 py-4">
+                    <blockquote className="font-headline text-[15px] italic leading-7 text-[#00003c]">
+                      “{pillar.primaryVerse.text}”
+                    </blockquote>
+                    <p className="mt-2 text-xs font-bold text-[#7d5912]">
+                      — {pillar.primaryVerse.reference}
+                    </p>
                   </div>
                 </div>
-              ))}
-            </div>
+
+                {/* Supporting Verses */}
+                <div className="mt-4 space-y-3 border-t border-[#c6c5d5]/45 pt-4">
+                  {pillar.supportingVerses.map((quote) => (
+                    <div key={quote.reference} className="text-xs leading-5.5 text-[#464653]">
+                      <span className="font-headline italic text-[#1b1d0e]">
+                        “{quote.text}”
+                      </span>{" "}
+                      <span className="whitespace-nowrap font-bold text-[#7d5912]">
+                        ({quote.reference})
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Section 2: God's Protection, Power, Comfort, Counsel & Guidance (Royal Navy Sanctuary Band) */}
+      <section
+        id="che-cho"
+        className="relative overflow-hidden bg-[#00003c] text-[#f6f6ea]"
+      >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_15%,rgba(233,193,118,0.14),transparent_48%),radial-gradient(circle_at_85%_85%,rgba(233,193,118,0.1),transparent_45%)]"
+        />
+
+        <div className="relative mx-auto max-w-6xl px-5 py-20 sm:px-8 lg:py-24">
+          <div className="max-w-3xl">
+            <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#e9c176]">
+              Nơi Nương Náu Trong Đấng Toàn Năng
+            </p>
+            <h2 className="mt-3 font-headline text-3xl font-bold leading-tight text-white sm:text-4xl">
+              Sự che chở, quyền năng, an ủi, tâm vấn và hướng dẫn của Chúa
+            </h2>
+            <p className="mt-4 text-base leading-7 text-[#d4d5e8]">
+              Trong mọi mùa của đời sống — lúc bình an cũng như giữa cơn trũng
+              tối — Đức Chúa Trời đích thân làm Đấng gìn giữ, Đấng ban sức mới,
+              Đấng yên ủi và là Đấng Mưu Luận dẫn dắt con cái Ngài từng bước.
+            </p>
+          </div>
+
+          <div className="mt-12 grid gap-6 md:grid-cols-2">
+            {GODS_CARE_PILLARS.map((pillar, idx) => {
+              const Icon = CARE_ICONS[idx % CARE_ICONS.length];
+              return (
+                <article
+                  key={pillar.id}
+                  className="flex flex-col justify-between rounded-3xl border border-[#e9c176]/22 bg-white/[0.045] p-6 backdrop-blur-sm sm:p-8"
+                >
+                  <div>
+                    <div className="flex items-center gap-3">
+                      <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#e9c176]/15 text-[#e9c176]">
+                        <Icon className="h-5 w-5" strokeWidth={1.9} />
+                      </span>
+                      <div>
+                        <h3 className="font-headline text-xl font-bold text-white sm:text-2xl">
+                          {pillar.keyword}
+                        </h3>
+                        <p className="text-xs font-semibold text-[#e9c176]">
+                          {pillar.subtitle}
+                        </p>
+                      </div>
+                    </div>
+
+                    <p className="mt-4 text-sm leading-6 text-[#d4d5e8]">
+                      {pillar.reflection}
+                    </p>
+
+                    {/* Primary Verbatim Quote */}
+                    <div className="mt-5 rounded-2xl border-l-[3px] border-[#e9c176] bg-[#09094a]/90 px-4 py-4">
+                      <blockquote className="font-headline text-[15px] italic leading-7 text-[#fdfdf5]">
+                        “{pillar.primaryVerse.text}”
+                      </blockquote>
+                      <p className="mt-2 text-xs font-bold text-[#e9c176]">
+                        — {pillar.primaryVerse.reference}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Supporting Verses */}
+                  <div className="mt-5 space-y-3 border-t border-white/10 pt-4">
+                    {pillar.supportingVerses.map((quote) => (
+                      <div
+                        key={quote.reference}
+                        className="text-xs leading-5.5 text-[#c9cbe0]"
+                      >
+                        <span className="font-headline italic text-[#f6f6ea]">
+                          “{quote.text}”
+                        </span>{" "}
+                        <span className="whitespace-nowrap font-bold text-[#e9c176]">
+                          ({quote.reference})
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </article>
+              );
+            })}
           </div>
         </div>
+      </section>
 
-        <div className="space-y-8 md:col-span-4">
-          <div className="relative flex flex-col items-center overflow-hidden rounded-xl border-l-4 border-secondary bg-surface-container-lowest p-8 shadow-sm">
-            <h4 className="mb-6 w-full text-left text-lg font-bold text-primary">Tiến độ đọc Kinh Thánh</h4>
-            <div className="relative mb-6 h-32 w-32">
-              <svg className="h-full w-full -rotate-90 transform">
-                <circle className="text-surface-container-high" cx="64" cy="64" fill="transparent" r="56" stroke="currentColor" strokeWidth="8" />
-                <circle
-                  className="text-secondary"
-                  cx="64"
-                  cy="64"
-                  fill="transparent"
-                  r="56"
-                  stroke="currentColor"
-                  strokeDasharray={circumference}
-                  strokeDashoffset={progressOffset}
-                  strokeWidth="8"
-                  strokeLinecap="round"
-                />
-              </svg>
-              <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="text-2xl font-bold text-primary">{progressPercent}%</span>
-                <span className="mt-1 text-[10px] font-bold uppercase tracking-widest text-on-surface/40">Hoan tat</span>
+      {/* Section 3: Personal Companion App Features */}
+      <section
+        id="tinh-nang"
+        className="mx-auto max-w-6xl px-5 py-20 sm:px-8 lg:py-24"
+      >
+        <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
+          <div className="max-w-2xl">
+            <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#7d5912]">
+              Thiết Kế Cho Đời Sống Tĩnh Nguyện Cá Nhân
+            </p>
+            <h2 className="mt-3 font-headline text-3xl font-bold leading-tight text-[#00003c] sm:text-4xl">
+              Mọi công cụ cần thiết, gọn nhẹ và 100% offline
+            </h2>
+            <p className="mt-4 text-base leading-7 text-[#464653]">
+              Không bảng tin gây xao nhãng, không thông báo ồn ào. Trung Tín tập
+              trung giúp bạn đọc Lời Chúa sâu sắc, lưu giữ nhật ký thuộc linh cá
+              nhân và duy trì nhịp bước trung tín suốt cả năm.
+            </p>
+          </div>
+          <Link
+            href="/install"
+            className="inline-flex shrink-0 items-center gap-2 self-start rounded-full border border-[#00003c]/20 bg-white px-5 py-2.5 text-sm font-bold text-[#00003c] transition-colors hover:bg-[#efefd7] md:self-auto"
+          >
+            <span>Xem cách cài lên iPhone</span>
+            <ArrowRight className="h-4 w-4 text-[#a8812f]" />
+          </Link>
+        </div>
+
+        <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          {APP_FEATURES.map((feat) => {
+            const Icon = feat.icon;
+            return (
+              <div
+                key={feat.title}
+                className="rounded-2xl border border-[#c6c5d5]/60 bg-white p-6 transition-shadow hover:shadow-md"
+              >
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#f5f5dc] text-[#00003c]">
+                  <Icon className="h-5 w-5 text-[#7d5912]" strokeWidth={1.9} />
+                </span>
+                <h3 className="mt-4 font-headline text-base font-bold leading-snug text-[#00003c]">
+                  {feat.title}
+                </h3>
+                <p className="mt-2.5 text-sm leading-6 text-[#464653]">
+                  {feat.description}
+                </p>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Section 4: Install Unsigned IPA Quick Overview */}
+      <section
+        id="cai-dat"
+        className="border-y border-[#c6c5d5]/50 bg-[#efefd7]/65"
+      >
+        <div className="mx-auto max-w-6xl px-5 py-20 sm:px-8">
+          <div className="grid items-center gap-10 lg:grid-cols-12">
+            <div className="lg:col-span-5">
+              <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#7d5912]">
+                Bản Cài Đặt iOS Pre-release
+              </p>
+              <h2 className="mt-3 font-headline text-3xl font-bold leading-tight text-[#00003c]">
+                Cài đặt tệp{" "}
+                <code className="rounded-lg bg-white px-2 py-0.5 font-mono text-2xl text-[#7d5912]">
+                  .ipa
+                </code>{" "}
+                unsigned trên iPhone
+              </h2>
+              <p className="mt-4 text-sm leading-7 text-[#464653]">
+                Trong giai đoạn phát hành sớm trước khi lên App Store, mỗi bản
+                cập nhật mới của ứng dụng iOS <strong>Trung Tín</strong> được
+                đóng gói tự động thành tệp <code>.ipa</code> chưa ký (unsigned)
+                trên GitHub Pre-releases để bạn tải trực tiếp và cài đặt an toàn
+                bằng công cụ sideload.
+              </p>
+              <div className="mt-6 flex flex-wrap gap-3">
+                <Link
+                  href="/install"
+                  className="inline-flex items-center gap-2 rounded-full bg-[#00003c] px-6 py-3 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#14145c]"
+                >
+                  <span>Xem hướng dẫn chi tiết</span>
+                  <ArrowRight className="h-4 w-4 text-[#e9c176]" />
+                </Link>
+                <a
+                  href={GITHUB_RELEASES_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 rounded-full border border-[#c6c5d5] bg-white px-5 py-3 text-sm font-bold text-[#00003c] transition-colors hover:bg-[#f6f6ea]"
+                >
+                  <Download className="h-4 w-4 text-[#7d5912]" />
+                  <span>GitHub Releases</span>
+                </a>
               </div>
             </div>
-            <p className="mb-6 text-center text-sm font-medium italic text-on-surface/60">Đang phát triển tiến độ cá nhân, nơi bạn có thể theo dõi sự tiến bộ của mình trong việc đọc Kinh Thánh.</p>
-            <Link href="/profile" className="w-full text-center text-xs font-bold uppercase tracking-widest text-secondary transition-opacity hover:opacity-70">
-              Đang phát triển
-            </Link>
-          </div>
 
-          <div className="rounded-xl bg-surface-container-low p-6 shadow-sm">
-            <h4 className="mb-6 flex items-center justify-between text-lg font-bold text-primary">
-              Ghi chu moi nhat
-              <Link href="/notes" className="flex h-8 w-8 items-center justify-center rounded-full bg-surface-container text-secondary transition-colors hover:text-secondary/80">
-                <Plus size={18} />
-              </Link>
-            </h4>
-            <div className="space-y-4">
-              {recentNotes.length === 0 && (
-                <p className="text-center text-sm text-on-surface/50">Bạn chưa có ghi chú nào.</p>
-              )}
-              {recentNotes.map((note) => (
-                <Link
-                  key={note.id}
-                  href="/notes"
-                  className="block rounded-lg border border-outline-variant/10 bg-surface p-4 shadow-sm transition-colors hover:bg-surface-container"
+            <div className="grid gap-4 sm:grid-cols-3 lg:col-span-7">
+              {[
+                {
+                  step: "Bước 01",
+                  title: "Tải tệp .ipa mới nhất",
+                  desc: "Mở mục Releases (Pre-release) trên GitHub và tải trực tiếp tệp TrungTin-*-unsigned.ipa qua CDN.",
+                },
+                {
+                  step: "Bước 02",
+                  title: "Ký & cài lên iPhone",
+                  desc: "Dùng Sideloadly (Windows/macOS), SideStore (gia hạn không dây), AltStore hoặc TrollStore.",
+                },
+                {
+                  step: "Bước 03",
+                  title: "Bật Developer Mode",
+                  desc: "Bật Chế độ Nhà phát triển & Tin cậy chứng chỉ trong Cài đặt iPhone, rồi mở app dùng 100% offline.",
+                },
+              ].map((item) => (
+                <div
+                  key={item.step}
+                  className="rounded-2xl border border-[#c6c5d5]/70 bg-white p-5 shadow-xs"
                 >
-                  <p className="mb-1 text-sm font-bold text-primary transition-colors hover:text-secondary">{note.title || formatRef(note.book_id, note.chapter, note.verse)}</p>
-                  <p className="line-clamp-2 text-xs text-on-surface/50">{truncate(note.content, 120)}</p>
-                </Link>
+                  <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#7d5912]">
+                    {item.step}
+                  </span>
+                  <h3 className="mt-2 font-headline text-base font-bold text-[#00003c]">
+                    {item.title}
+                  </h3>
+                  <p className="mt-2 text-xs leading-6 text-[#464653]">
+                    {item.desc}
+                  </p>
+                </div>
               ))}
-            </div>
-          </div>
-
-          <div className="rounded-xl bg-surface-container-low p-6 shadow-sm">
-            <h4 className="mb-3 flex items-center gap-2 text-lg font-bold text-primary">
-              <Calendar size={18} /> Hành động nhanh
-            </h4>
-            <div className="space-y-2 text-sm">
-              <Link href="/community" className="block rounded-lg bg-surface px-4 py-2 hover:bg-surface-container">
-                Vào cộng đồng
-              </Link>
-              <Link href="/sermons" className="block rounded-lg bg-surface px-4 py-2 hover:bg-surface-container">
-                Xem bài giảng
-              </Link>
-              <Link href="/hymns" className="block rounded-lg bg-surface px-4 py-2 hover:bg-surface-container">
-                Mở thư viện Thánh ca
-              </Link>
-              <Link href="/profile" className="block rounded-lg bg-surface px-4 py-2 hover:bg-surface-container">
-                Xem trang cá nhân
-              </Link>
             </div>
           </div>
         </div>
       </section>
+
+      {/* Closing Benediction & Footer */}
+      <footer className="bg-[#f6f6ea]">
+        <div className="mx-auto max-w-4xl px-5 py-16 text-center sm:px-8">
+          <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#7d5912]">
+            Lời Chúc Phước
+          </p>
+          <blockquote className="mt-4 font-headline text-lg italic leading-8 text-[#00003c] sm:text-xl sm:leading-9">
+            “{CLOSING_BENEDICTION.text}”
+          </blockquote>
+          <p className="mt-3 text-xs font-bold uppercase tracking-[0.16em] text-[#7d5912]">
+            — {CLOSING_BENEDICTION.reference}
+          </p>
+        </div>
+
+        <div className="border-t border-[#c6c5d5]/55">
+          <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-5 py-7 text-xs text-[#464653] sm:flex-row sm:px-8">
+            <p className="font-semibold text-[#00003c]">
+              Faithful — Trung Tín • 2026
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-5 font-semibold">
+              <Link href="/install" className="hover:text-[#00003c]">
+                Hướng dẫn cài .ipa
+              </Link>
+              <Link href="/app" className="hover:text-[#00003c]">
+                Bản Web
+              </Link>
+              <Link href="/bible" className="hover:text-[#00003c]">
+                Đọc Kinh Thánh
+              </Link>
+              <a
+                href={GITHUB_REPO_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:text-[#00003c]"
+              >
+                GitHub
+              </a>
+            </div>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }

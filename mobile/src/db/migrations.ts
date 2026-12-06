@@ -1,7 +1,7 @@
 import { generateLocalId } from "../utils/id";
 import { SqlAdapter } from "./types";
 
-export const USER_DB_SCHEMA_VERSION = 2;
+export const USER_DB_SCHEMA_VERSION = 3;
 
 async function hasColumn(
   db: SqlAdapter,
@@ -175,12 +175,48 @@ export async function runUserDbMigrations(db: SqlAdapter): Promise<void> {
       `INSERT OR IGNORE INTO sync_meta (key, value) VALUES ('device_id', ?)`,
       generateLocalId("dev")
     );
-    await db.runAsync(
-      `INSERT OR REPLACE INTO sync_meta (key, value) VALUES ('schema_version', ?)`,
-      String(USER_DB_SCHEMA_VERSION)
-    );
   }
 
+  // Schema v3: Nhật ký tâm trạng & cảm tạ hằng ngày (devotion_checkins) + Khiên Ân Điển (grace_days)
+  if (currentVersion < 3) {
+    await db.execAsync(`
+      CREATE TABLE IF NOT EXISTS devotion_checkins (
+        id TEXT PRIMARY KEY,
+        checkin_date TEXT NOT NULL,
+        mood TEXT NOT NULL,
+        gratitude_text TEXT NOT NULL DEFAULT '',
+        verse_book_id TEXT,
+        verse_chapter INTEGER,
+        verse_number INTEGER,
+        verse_text TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        deleted_at TEXT
+      );
+
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_devotion_checkins_unique_date
+        ON devotion_checkins(checkin_date);
+      CREATE INDEX IF NOT EXISTS idx_devotion_checkins_date_desc
+        ON devotion_checkins(checkin_date DESC);
+
+      CREATE TABLE IF NOT EXISTS grace_days (
+        id TEXT PRIMARY KEY,
+        grace_date TEXT NOT NULL UNIQUE,
+        reason TEXT NOT NULL DEFAULT 'auto_shield',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        deleted_at TEXT
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_grace_days_date_desc
+        ON grace_days(grace_date DESC);
+    `);
+  }
+
+  await db.runAsync(
+    `INSERT OR REPLACE INTO sync_meta (key, value) VALUES ('schema_version', ?)`,
+    String(USER_DB_SCHEMA_VERSION)
+  );
   await db.execAsync(`PRAGMA user_version = ${USER_DB_SCHEMA_VERSION};`);
 }
 

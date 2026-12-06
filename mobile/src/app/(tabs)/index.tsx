@@ -4,6 +4,7 @@ import {
   ArrowRight,
   Bookmark,
   BookOpen,
+  CalendarDays,
   Check,
   ChevronRight,
   Clock,
@@ -26,6 +27,8 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BibleSearchModal } from "../../components/bible/BibleSearchModal";
+import { DailyCheckinCard } from "../../components/home/DailyCheckinCard";
+import { FaithfulMemoryCard } from "../../components/home/FaithfulMemoryCard";
 import { ProgressRing } from "../../components/profile/ProgressRing";
 import { SeasonalBannerCard } from "../../components/seasonal/SeasonalMotif";
 import { SkiaCardSnowCap } from "../../components/seasonal/SkiaCardSnowCap";
@@ -37,6 +40,7 @@ import {
 import { ArmorBadge } from "../../components/streak/ArmorBadge";
 import { StreakRoadmapModal } from "../../components/streak/StreakRoadmapModal";
 import { AppPressable } from "../../components/ui/AppPressable";
+import { BrandLogo } from "../../components/ui/BrandLogo";
 import { HelpIconButton } from "../../components/ui/HelpIconButton";
 import { useTheme } from "../../components/ui/ThemeContext";
 import { useToast } from "../../components/ui/ToastContext";
@@ -46,9 +50,14 @@ import {
 } from "../../constants/book-index";
 import { getArmorProgress } from "../../constants/streak-tiers";
 import { BUTTON_PADDING, FONT_FAMILY, TOUCH_TARGET } from "../../constants/theme";
-import { getNotes } from "../../services/note-service";
 import {
-  getStreak,
+  getFaithfulMemory,
+  getTodayCheckin,
+} from "../../services/devotion-journal-service";
+import { getNotes } from "../../services/note-service";
+import { syncSmartReminders } from "../../services/notification-service";
+import {
+  evaluateAndApplyGraceShield,
   getUniqueChaptersReadCount,
 } from "../../services/streak-service";
 import {
@@ -60,8 +69,17 @@ import {
   getVerseOfDay,
 } from "../../services/verse-of-day-service";
 import { useBibleReaderStore } from "../../store/bible-reader-store";
-import { Note, Streak, VerseCollection, VerseOfDay } from "../../types";
+import { useSettingsStore } from "../../store/settings-store";
 import {
+  DevotionCheckin,
+  FaithfulMemory,
+  Note,
+  Streak,
+  VerseCollection,
+  VerseOfDay,
+} from "../../types";
+import {
+  getLocalDateKey,
   getLocalDateKeyOffset,
   WEEK_LABELS_VI,
 } from "../../utils/date-format";
@@ -85,11 +103,14 @@ export default function HomeScreen() {
   const currentPosition = useBibleReaderStore((s) => s.currentPosition);
   const storeStreak = useBibleReaderStore((s) => s.streak);
   const goTo = useBibleReaderStore((s) => s.goTo);
+  const loadStreak = useBibleReaderStore((s) => s.loadStreak);
   const setShareDraft = useBibleReaderStore((s) => s.setShareDraft);
   const bumpDomain = useBibleReaderStore((s) => s.bumpDomain);
   const versesRev = useBibleReaderStore((s) => s.revisions.verses);
   const notesRev = useBibleReaderStore((s) => s.revisions.notes);
   const streakRev = useBibleReaderStore((s) => s.revisions.streak);
+  const journalRev = useBibleReaderStore((s) => s.revisions.journal);
+  const graceShieldEnabled = useSettingsStore((s) => s.graceShieldEnabled);
 
   const [verseOfDay, setVerseOfDay] = useState<VerseOfDay>(
     FALLBACK_VERSE_OF_DAY
@@ -98,6 +119,15 @@ export default function HomeScreen() {
   const [uniqueChapters, setUniqueChapters] = useState(0);
   const [favoriteVerses, setFavoriteVerses] = useState<VerseCollection[]>([]);
   const [recentNotes, setRecentNotes] = useState<Note[]>([]);
+  const [todayCheckin, setTodayCheckin] = useState<DevotionCheckin | null>(
+    null
+  );
+  const [faithfulMemory, setFaithfulMemory] = useState<FaithfulMemory | null>(
+    null
+  );
+  const [dismissedMemoryDate, setDismissedMemoryDate] = useState<string | null>(
+    null
+  );
   const [searchOpen, setSearchOpen] = useState(false);
   const [roadmapOpen, setRoadmapOpen] = useState(false);
 
@@ -163,19 +193,56 @@ export default function HomeScreen() {
     let active = true;
     Promise.all([
       getVerseOfDay(),
-      getStreak(),
+      evaluateAndApplyGraceShield(graceShieldEnabled),
       getUniqueChaptersReadCount(),
       getVerseCollections(2),
       getNotes(2),
+      getTodayCheckin(),
+      getFaithfulMemory(),
     ])
-      .then(([votd, streakData, readChapters, verses, notes]) => {
-        if (!active) return;
-        setVerseOfDay(votd);
-        setLocalStreak(streakData);
-        setUniqueChapters(readChapters);
-        setFavoriteVerses(verses);
-        setRecentNotes(notes);
-      })
+      .then(
+        ([
+          votd,
+          shieldOutcome,
+          readChapters,
+          verses,
+          notes,
+          checkin,
+          memory,
+        ]) => {
+          if (!active) return;
+          setVerseOfDay(votd);
+          setLocalStreak(shieldOutcome.streak);
+          setUniqueChapters(readChapters);
+          setFavoriteVerses(verses);
+          setRecentNotes(notes);
+          setTodayCheckin(checkin);
+          setFaithfulMemory(memory);
+
+          if (shieldOutcome.applied) {
+            void loadStreak();
+            showToast(
+              "Khiên Ân Điển đã bảo vệ chuỗi ngày đọc của bạn hôm qua!",
+              "info"
+            );
+          }
+
+          const settings = useSettingsStore.getState();
+          if (settings.reminderEnabled || settings.eveningReminderEnabled) {
+            void syncSmartReminders({
+              morningEnabled: settings.reminderEnabled,
+              morningHour: settings.reminderHour,
+              morningMinute: settings.reminderMinute,
+              eveningEnabled: settings.eveningReminderEnabled,
+              eveningHour: settings.eveningReminderHour,
+              eveningMinute: settings.eveningReminderMinute,
+              streakWarningEnabled: settings.streakWarningEnabled,
+              todayReadCompleted: shieldOutcome.streak.todayReadCompleted,
+              currentStreak: shieldOutcome.streak.currentStreak,
+            });
+          }
+        }
+      )
       .catch((error: unknown) => {
         console.error("Không thể tải trang chủ:", error);
       });
@@ -183,7 +250,16 @@ export default function HomeScreen() {
     return () => {
       active = false;
     };
-  }, [focusTick, versesRev, notesRev, streakRev]);
+  }, [
+    focusTick,
+    versesRev,
+    notesRev,
+    streakRev,
+    journalRev,
+    graceShieldEnabled,
+    loadStreak,
+    showToast,
+  ]);
 
   const streak = storeStreak ?? localStreak;
 
@@ -297,9 +373,12 @@ export default function HomeScreen() {
           },
         ]}
       >
-        <Text style={[styles.brandTitle, { color: theme.primary }]}>
-          Trung Tín
-        </Text>
+        <View style={styles.brandRow}>
+          <BrandLogo size={32} variant="medallion" />
+          <Text style={[styles.brandTitle, { color: theme.primary }]}>
+            Trung Tín
+          </Text>
+        </View>
 
         <AppPressable
           onPress={() => setSearchOpen(true)}
@@ -586,6 +665,37 @@ export default function HomeScreen() {
           })}
         </View>
 
+        {/* Góc Check-in nhanh "Hôm nay với Chúa" */}
+        <DailyCheckinCard
+          checkin={todayCheckin}
+          onSaved={(saved) => {
+            setTodayCheckin(saved);
+            bumpDomain("journal");
+            showToast("Đã lưu check-in vào nhật ký hôm nay");
+          }}
+          onOpenVerse={(bId, ch, v) => void handleOpenVerse(bId, ch, v)}
+          onShareVerse={(bId, bName, ch, v, txt) => {
+            setShareDraft({
+              bookId: bId,
+              bookName: bName,
+              chapter: ch,
+              verses: [{ verse: v, text: txt }],
+            });
+            router.push("/share-verse");
+          }}
+        />
+
+        {/* Ký ức Thành Tín ("Ngày này tháng trước / năm xưa") */}
+        <FaithfulMemoryCard
+          memory={
+            dismissedMemoryDate === getLocalDateKey() ? null : faithfulMemory
+          }
+          onOpenDiary={(dateKey) =>
+            router.push({ pathname: "/journey", params: { date: dateKey } })
+          }
+          onDismiss={() => setDismissedMemoryDate(getLocalDateKey())}
+        />
+
         {/* Daily Reading Habit (Streak & Armor of God) + Progress */}
         <View
           style={[
@@ -613,6 +723,11 @@ export default function HomeScreen() {
                     label: "Khí giới Đức Chúa Trời",
                     description:
                       "Duy trì chuỗi ngày đọc liên tiếp để trang bị đủ 9 món Khí giới theo Ê-phê-sô 6:10–18. Chạm vào thẻ cấp bậc bên dưới để xem toàn bộ lộ trình.",
+                  },
+                  {
+                    label: "Lịch nhiệt & Khiên Ân Điển",
+                    description:
+                      "Chạm Lịch & Nhật ký để xem bản đồ trung tín cả năm, xem lại dấu ấn từng ngày và trạng thái Khiên Ân Điển bảo vệ chuỗi.",
                   },
                 ]}
               />
@@ -761,10 +876,45 @@ export default function HomeScreen() {
             })}
           </View>
 
-          {/* Compact progress strip */}
+          {/* Quick link to Yearly Heatmap & Daily Diary */}
           <AppPressable
-            onPress={() => router.navigate("/(tabs)/profile")}
+            onPress={() => router.push("/journey")}
             haptic="selection"
+            accessibilityRole="button"
+            accessibilityLabel="Mở lịch nhiệt cả năm và nhật ký hành trình"
+            style={[
+              styles.journeyLinkStrip,
+              {
+                backgroundColor: theme.card,
+                borderColor: theme.borderSubtle,
+              },
+            ]}
+          >
+            <View
+              style={[
+                styles.journeyIconBox,
+                { backgroundColor: theme.secondarySoft },
+              ]}
+            >
+              <CalendarDays size={18} color={theme.secondary} />
+            </View>
+            <View style={styles.progressTextCol}>
+              <Text style={[styles.progressTitle, { color: theme.primary }]}>
+                Lịch nhiệt & Nhật ký ngày
+              </Text>
+              <Text style={[styles.progressSub, { color: theme.textMuted }]}>
+                Xem lại dấu ấn với Chúa cả năm & Khiên Ân Điển
+              </Text>
+            </View>
+            <ChevronRight size={18} color={theme.textSubtle} />
+          </AppPressable>
+
+          {/* Compact progress strip -> 66-book progress map */}
+          <AppPressable
+            onPress={() => router.push("/bible-progress")}
+            haptic="selection"
+            accessibilityRole="button"
+            accessibilityLabel="Mở bản đồ tiến độ 66 sách Kinh Thánh"
             style={[
               styles.progressStrip,
               {
@@ -781,10 +931,10 @@ export default function HomeScreen() {
             />
             <View style={styles.progressTextCol}>
               <Text style={[styles.progressTitle, { color: theme.primary }]}>
-                Tiến độ Kinh Thánh
+                Bản đồ 66 sách Kinh Thánh
               </Text>
               <Text style={[styles.progressSub, { color: theme.textMuted }]}>
-                {uniqueChapters} / {TOTAL_BIBLE_CHAPTERS} chương
+                {uniqueChapters} / {TOTAL_BIBLE_CHAPTERS} chương đã đọc
               </Text>
             </View>
             <ArrowRight size={18} color={theme.textSubtle} />
@@ -988,6 +1138,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     zIndex: 2,
+  },
+  brandRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
   },
   brandTitle: {
     fontFamily: FONT_FAMILY.serifBold,
@@ -1218,6 +1373,22 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
+  },
+  journeyLinkStrip: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderWidth: 1,
+    gap: 12,
+  },
+  journeyIconBox: {
+    width: 38,
+    height: 38,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
   },
   progressStrip: {
     flexDirection: "row",

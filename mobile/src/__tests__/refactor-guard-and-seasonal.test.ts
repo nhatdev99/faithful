@@ -12,6 +12,15 @@ import {
   resolveActiveLiturgicalSeason,
 } from "../constants/liturgical-calendar";
 import {
+  buildFourPointStarPath,
+  buildIciclePath,
+  buildSnowCapPathString,
+  buildSnowflakeCrystalPath,
+  generateSeasonalParticles,
+  getSeasonalParticleKind,
+  getSnowCapPalette,
+} from "../constants/seasonal-effects";
+import {
   SEASONAL_THEME_LIST,
   SEASONAL_THEMES,
 } from "../constants/seasonal-themes";
@@ -427,3 +436,74 @@ describe("5. Bible Reader State Integrity (ZERO Verse Jump) & SQLite Schema v2",
     expect(legacyV1.version).toBe(1);
   });
 });
+
+describe("6. Shopify Skia Seasonal Floating Effects & Geometry Guards", () => {
+  it("enforces zero particles in Passion and Default seasons and scales 3-depth Christmas snow by intensity", () => {
+    for (const intensity of ["off", "subtle", "festive"] as const) {
+      expect(generateSeasonalParticles("default", intensity)).toHaveLength(0);
+      expect(generateSeasonalParticles("passion", intensity)).toHaveLength(0);
+    }
+
+    expect(getSeasonalParticleKind("christmas")).toBe("snow");
+    expect(generateSeasonalParticles("christmas", "off")).toHaveLength(0);
+
+    const subtle = generateSeasonalParticles("christmas", "subtle");
+    const festive = generateSeasonalParticles("christmas", "festive");
+    expect(subtle.length).toBeGreaterThan(0);
+    expect(festive.length).toBeGreaterThan(subtle.length);
+
+    // Must cover all 3 depth layers (0: far bokeh, 1: mid soft, 2: near crystalline)
+    const layers = new Set(festive.map((p) => p.layer));
+    expect(layers).toEqual(new Set([0, 1, 2]));
+  });
+
+  it("builds valid finite corner-hugging Snow Cap, icicle, star, and snowflake paths across 375/393/430px", () => {
+    for (const cardWidth of [335, 353, 390]) {
+      const cap = buildSnowCapPathString(cardWidth, 20);
+      expect(cap.startsWith("M ")).toBe(true);
+      expect(cap.endsWith("Z")).toBe(true);
+      expect(cap).not.toContain("NaN");
+    }
+
+    const crystal = buildSnowflakeCrystalPath(6.5);
+    expect(crystal.startsWith("M ")).toBe(true);
+    expect(crystal).not.toContain("NaN");
+
+    const star = buildFourPointStarPath(44, 13, 8.2, 2.2);
+    expect(star.endsWith("Z")).toBe(true);
+    expect(star).not.toContain("NaN");
+
+    const icicle = buildIciclePath(100, 15, 2.2, 8);
+    expect(icicle.endsWith("Z")).toBe(true);
+    expect(icicle).not.toContain("NaN");
+
+    for (const mode of THEME_MODE_LIST) {
+      for (const variant of ["lightCard", "darkCard"] as const) {
+        const pal = getSnowCapPalette(mode, variant);
+        expect(pal.gradTop).toBeTruthy();
+        expect(pal.outerShadow).toBeTruthy();
+        expect(pal.innerFrost).toBeTruthy();
+      }
+    }
+  });
+
+  it("keeps Bible reader 100% distraction-free without importing any Skia seasonal overlays", () => {
+    const bibleSource = fs.readFileSync(
+      path.join(MOBILE_ROOT, "src", "app", "(tabs)", "bible.tsx"),
+      "utf8"
+    );
+    expect(bibleSource).not.toMatch(/@shopify\/react-native-skia/);
+    expect(bibleSource).not.toMatch(/SkiaSeasonal|SkiaCardSnowCap/);
+
+    const homeSource = fs.readFileSync(
+      path.join(MOBILE_ROOT, "src", "app", "(tabs)", "index.tsx"),
+      "utf8"
+    );
+    expect(homeSource).toContain("SkiaCardSnowCap");
+    expect(homeSource).toContain("SkiaSeasonalCornerArt");
+    expect(homeSource).toContain("SkiaSeasonalParticlesOverlay");
+    // User explicitly requested NO hanging ornaments below the Home header
+    expect(homeSource).not.toMatch(/HangingOrnaments|SeasonalHeaderDecor/i);
+  });
+});
+

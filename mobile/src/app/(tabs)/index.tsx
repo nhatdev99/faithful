@@ -14,11 +14,26 @@ import {
   Search,
 } from "lucide-react-native";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { AppState, StyleSheet, Text, View } from "react-native";
+import Animated, {
+  cancelAnimation,
+  Easing,
+  useAnimatedScrollHandler,
+  useReducedMotion,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BibleSearchModal } from "../../components/bible/BibleSearchModal";
 import { ProgressRing } from "../../components/profile/ProgressRing";
 import { SeasonalBannerCard } from "../../components/seasonal/SeasonalMotif";
+import { SkiaCardSnowCap } from "../../components/seasonal/SkiaCardSnowCap";
+import { SkiaSeasonalCornerArt } from "../../components/seasonal/SkiaSeasonalCornerArt";
+import {
+  SkiaSeasonalParticlesOverlay,
+  SkiaSeasonalSkyBackdrop,
+} from "../../components/seasonal/SkiaSeasonalStage";
 import { ArmorBadge } from "../../components/streak/ArmorBadge";
 import { StreakRoadmapModal } from "../../components/streak/StreakRoadmapModal";
 import { AppPressable } from "../../components/ui/AppPressable";
@@ -61,10 +76,11 @@ const EMPTY_STREAK: Streak = {
 };
 
 export default function HomeScreen() {
-  const { theme } = useTheme();
+  const { theme, mode, activeSeason, seasonEffectIntensity } = useTheme();
   const { showToast } = useToast();
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const reducedMotion = Boolean(useReducedMotion());
 
   const currentPosition = useBibleReaderStore((s) => s.currentPosition);
   const storeStreak = useBibleReaderStore((s) => s.streak);
@@ -86,12 +102,62 @@ export default function HomeScreen() {
   const [roadmapOpen, setRoadmapOpen] = useState(false);
 
   const [focusTick, setFocusTick] = useState(0);
+  const [isScreenFocused, setIsScreenFocused] = useState(true);
+  const [isAppActive, setIsAppActive] = useState(true);
 
   useFocusEffect(
     useCallback(() => {
       setFocusTick((t) => t + 1);
+      setIsScreenFocused(true);
+      return () => {
+        setIsScreenFocused(false);
+      };
     }, [])
   );
+
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (nextState) => {
+      setIsAppActive(nextState === "active");
+    });
+    return () => sub.remove();
+  }, []);
+
+  const showSeasonalEffects =
+    activeSeason !== "default" && seasonEffectIntensity !== "off";
+  const showChristmasSnowCaps =
+    showSeasonalEffects && activeSeason === "christmas";
+  const shouldRunSkiaClock =
+    showSeasonalEffects &&
+    isScreenFocused &&
+    isAppActive &&
+    !reducedMotion &&
+    activeSeason !== "passion";
+
+  const skiaClock = useSharedValue(0);
+  const scrollY = useSharedValue(0);
+
+  useEffect(() => {
+    if (shouldRunSkiaClock) {
+      skiaClock.set(
+        withRepeat(
+          withTiming(3600, { duration: 3600_000, easing: Easing.linear }),
+          -1,
+          false
+        )
+      );
+    } else {
+      cancelAnimation(skiaClock);
+    }
+    return () => {
+      cancelAnimation(skiaClock);
+    };
+  }, [shouldRunSkiaClock, skiaClock]);
+
+  const handleHomeScroll = useAnimatedScrollHandler({
+    onScroll: (event) => {
+      scrollY.set(event.contentOffset.y);
+    },
+  });
 
   useEffect(() => {
     let active = true;
@@ -210,13 +276,24 @@ export default function HomeScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.background }]}>
-      {/* Fixed Safe-Area Top Bar (ngăn chữ Trung Tín trượt lên StatusBar khi cuộn hoặc mở modal) */}
+      {/* Layer 0: Ánh sáng khí quyển dịu nhẹ sau vùng đầu màn hình */}
+      <SkiaSeasonalSkyBackdrop
+        season={activeSeason}
+        mode={mode}
+        visible={showSeasonalEffects}
+        clock={skiaClock}
+        reducedMotion={reducedMotion}
+      />
+
+      {/* Fixed Safe-Area Top Bar (giữ thoáng sạch, không gắn trái châu che tiêu đề) */}
       <View
         style={[
           styles.topBar,
           {
             paddingTop: insets.top + 8,
-            backgroundColor: theme.background,
+            backgroundColor: showSeasonalEffects
+              ? "transparent"
+              : theme.background,
           },
         ]}
       >
@@ -242,8 +319,11 @@ export default function HomeScreen() {
         </AppPressable>
       </View>
 
-      <ScrollView
+      <Animated.ScrollView
+        style={styles.scrollFlex}
         showsVerticalScrollIndicator={false}
+        onScroll={handleHomeScroll}
+        scrollEventThrottle={16}
         contentContainerStyle={styles.scrollContent}
       >
         {/* Seasonal Holiday Banner (chỉ hiện tinh tế khi đang trong kỳ lễ Tin Lành) */}
@@ -251,157 +331,193 @@ export default function HomeScreen() {
           onOpenSeasonVerse={(bId, ch, v) => void handleOpenVerse(bId, ch, v)}
         />
 
-        {/* Hero: Verse of the Day */}
-        <View
-          style={[
-            styles.votdOuter,
-            {
-              backgroundColor: theme.card,
-              borderColor: theme.borderSubtle,
-            },
-          ]}
-        >
-          <LinearGradient
-            colors={
-              theme.isDark
-                ? ["#2c2f21", "#23251a"]
-                : theme.mode === "sepia"
-                  ? ["#faf2e4", "#eedec4"]
-                  : ["#ffffff", "#f5f4de"]
-            }
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.votdGradient}
-          >
-            {/* Signature Sacred Grace vertical accent bar */}
-            <View
-              style={[
-                styles.votdLeftBar,
-                { backgroundColor: theme.secondary },
-              ]}
-            />
-
-            <View style={styles.rowBetween}>
-              <Text style={[styles.votdKicker, { color: theme.secondary }]}>
-                Câu gốc hôm nay
-              </Text>
-              <HelpIconButton
-                title="Câu gốc hôm nay"
-                items={[
-                  {
-                    label: "Đổi mỗi ngày",
-                    description:
-                      "Mỗi ngày ứng dụng tự chọn một câu Kinh Thánh khích lệ ngay trên máy mà không cần mạng.",
-                  },
-                  {
-                    label: "Chia sẻ",
-                    description:
-                      "Tạo hình ảnh đẹp có kèm địa chỉ Kinh Thánh và thời gian chia sẻ để gửi cho người thân.",
-                  },
-                  {
-                    label: "Lưu",
-                    description:
-                      "Giữ lại câu gốc này trong mục Câu gốc của bạn.",
-                  },
-                ]}
-              />
-            </View>
-
-            <AppPressable
-              pressedScale={0.99}
-              onPress={() =>
-                void handleOpenVerse(
-                  verseOfDay.bookId,
-                  verseOfDay.chapter,
-                  verseOfDay.verse
-                )
-              }
-            >
-              <Text style={[styles.votdText, { color: theme.primary }]}>
-                “{verseOfDay.text}”
-              </Text>
-              <Text style={[styles.votdRef, { color: theme.textMuted }]}>
-                — {verseOfDay.reference}
-              </Text>
-            </AppPressable>
-
-            <View style={styles.votdActions}>
-              <AppPressable
-                onPress={handleShareVerseOfDay}
-                haptic="light"
-                accessibilityRole="button"
-                accessibilityLabel="Chia sẻ hình ảnh câu gốc hôm nay"
-                style={[
-                  styles.ctaBtn,
-                  { backgroundColor: theme.primary },
-                ]}
-              >
-                <ImageIcon size={16} color={theme.onPrimary} />
-                <Text style={[styles.ctaBtnText, { color: theme.onPrimary }]}>
-                  Chia sẻ
-                </Text>
-              </AppPressable>
-
-              <AppPressable
-                onPress={() => void handleSaveVerseOfDay()}
-                haptic="light"
-                accessibilityRole="button"
-                accessibilityLabel="Lưu câu gốc hôm nay"
-                style={[
-                  styles.ctaBtn,
-                  {
-                    backgroundColor: theme.surfaceContainer,
-                    borderWidth: 1,
-                    borderColor: theme.borderSubtle,
-                  },
-                ]}
-              >
-                <Bookmark size={16} color={theme.primary} />
-                <Text style={[styles.ctaBtnText, { color: theme.primary }]}>
-                  Lưu
-                </Text>
-              </AppPressable>
-            </View>
-          </LinearGradient>
-        </View>
-
-        {/* Continue Reading Featured Card (WCAG AAA across all 21 palettes) */}
-        <AppPressable
-          onPress={() => router.navigate("/(tabs)/bible")}
-          haptic="light"
-          accessibilityRole="button"
-          accessibilityLabel={`Tiếp tục đọc ${currentBookName} chương ${currentPosition.chapter}`}
-          style={[
-            styles.continueCard,
-            { backgroundColor: theme.featuredCard },
-          ]}
-        >
-          <View style={styles.continueTextCol}>
-            <Text
-              style={[
-                styles.continueKicker,
-                { color: theme.onFeaturedCardAccent },
-              ]}
-            >
-              Tiếp tục đọc
-            </Text>
-            <Text
-              numberOfLines={1}
-              style={[styles.continueTitle, { color: theme.onFeaturedCard }]}
-            >
-              {currentBookName} • Chương {currentPosition.chapter}
-            </Text>
-          </View>
-
+        {/* Hero: Verse of the Day + Tuyết phủ 3D ôm bo góc (Mùa Giáng Sinh) */}
+        <View style={styles.snowCapAnchor}>
+          <SkiaCardSnowCap
+            visible={showChristmasSnowCaps}
+            variant="lightCard"
+            cornerRadius={20}
+            mode={mode}
+            clock={skiaClock}
+            scrollY={scrollY}
+            reducedMotion={reducedMotion}
+          />
           <View
             style={[
-              styles.continueArrowBox,
-              { backgroundColor: theme.featuredActionBg },
+              styles.votdOuter,
+              {
+                backgroundColor: theme.card,
+                borderColor: theme.borderSubtle,
+              },
             ]}
           >
-            <ArrowRight size={20} color={theme.onFeaturedAction} />
+            <LinearGradient
+              colors={
+                theme.isDark
+                  ? ["#2c2f21", "#23251a"]
+                  : theme.mode === "sepia"
+                    ? ["#faf2e4", "#eedec4"]
+                    : ["#ffffff", "#f5f4de"]
+              }
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.votdGradient}
+            >
+              {/* Signature Sacred Grace vertical accent bar */}
+              <View
+                style={[
+                  styles.votdLeftBar,
+                  { backgroundColor: theme.secondary },
+                ]}
+              />
+
+              <View style={styles.rowBetween}>
+                <Text style={[styles.votdKicker, { color: theme.secondary }]}>
+                  Câu gốc hôm nay
+                </Text>
+                <HelpIconButton
+                  title="Câu gốc hôm nay"
+                  items={[
+                    {
+                      label: "Đổi mỗi ngày",
+                      description:
+                        "Mỗi ngày ứng dụng tự chọn một câu Kinh Thánh khích lệ ngay trên máy mà không cần mạng.",
+                    },
+                    {
+                      label: "Chia sẻ",
+                      description:
+                        "Tạo hình ảnh đẹp có kèm địa chỉ Kinh Thánh và thời gian chia sẻ để gửi cho người thân.",
+                    },
+                    {
+                      label: "Lưu",
+                      description:
+                        "Giữ lại câu gốc này trong mục Câu gốc của bạn.",
+                    },
+                  ]}
+                />
+              </View>
+
+              <AppPressable
+                pressedScale={0.99}
+                onPress={() =>
+                  void handleOpenVerse(
+                    verseOfDay.bookId,
+                    verseOfDay.chapter,
+                    verseOfDay.verse
+                  )
+                }
+              >
+                <Text style={[styles.votdText, { color: theme.primary }]}>
+                  “{verseOfDay.text}”
+                </Text>
+                <Text style={[styles.votdRef, { color: theme.textMuted }]}>
+                  — {verseOfDay.reference}
+                </Text>
+              </AppPressable>
+
+              <View style={styles.votdActions}>
+                <AppPressable
+                  onPress={handleShareVerseOfDay}
+                  haptic="light"
+                  accessibilityRole="button"
+                  accessibilityLabel="Chia sẻ hình ảnh câu gốc hôm nay"
+                  style={[
+                    styles.ctaBtn,
+                    { backgroundColor: theme.primary },
+                  ]}
+                >
+                  <ImageIcon size={16} color={theme.onPrimary} />
+                  <Text style={[styles.ctaBtnText, { color: theme.onPrimary }]}>
+                    Chia sẻ
+                  </Text>
+                </AppPressable>
+
+                <AppPressable
+                  onPress={() => void handleSaveVerseOfDay()}
+                  haptic="light"
+                  accessibilityRole="button"
+                  accessibilityLabel="Lưu câu gốc hôm nay"
+                  style={[
+                    styles.ctaBtn,
+                    {
+                      backgroundColor: theme.surfaceContainer,
+                      borderWidth: 1,
+                      borderColor: theme.borderSubtle,
+                    },
+                  ]}
+                >
+                  <Bookmark size={16} color={theme.primary} />
+                  <Text style={[styles.ctaBtnText, { color: theme.primary }]}>
+                    Lưu
+                  </Text>
+                </AppPressable>
+              </View>
+            </LinearGradient>
           </View>
-        </AppPressable>
+        </View>
+
+        {/* Continue Reading Featured Card + Tuyết phủ 3D + Cây thông Giáng Sinh phát sáng */}
+        <View style={styles.snowCapAnchor}>
+          <SkiaCardSnowCap
+            visible={showChristmasSnowCaps}
+            variant="darkCard"
+            cornerRadius={18}
+            mode={mode}
+            clock={skiaClock}
+            scrollY={scrollY}
+            reducedMotion={reducedMotion}
+          />
+          <AppPressable
+            onPress={() => router.navigate("/(tabs)/bible")}
+            haptic="light"
+            accessibilityRole="button"
+            accessibilityLabel={`Tiếp tục đọc ${currentBookName} chương ${currentPosition.chapter}`}
+            style={[
+              styles.continueCard,
+              { backgroundColor: theme.featuredCard },
+            ]}
+          >
+            <View
+              style={[
+                styles.continueTextCol,
+                showSeasonalEffects ? styles.continueTextColWithArt : null,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.continueKicker,
+                  { color: theme.onFeaturedCardAccent },
+                ]}
+              >
+                Tiếp tục đọc
+              </Text>
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.84}
+                style={[styles.continueTitle, { color: theme.onFeaturedCard }]}
+              >
+                {currentBookName} • Chương {currentPosition.chapter}
+              </Text>
+            </View>
+
+            <SkiaSeasonalCornerArt
+              season={activeSeason}
+              visible={showSeasonalEffects}
+              clock={skiaClock}
+              reducedMotion={reducedMotion}
+            />
+
+            <View
+              style={[
+                styles.continueArrowBox,
+                { backgroundColor: theme.featuredActionBg },
+              ]}
+            >
+              <ArrowRight size={20} color={theme.onFeaturedAction} />
+            </View>
+          </AppPressable>
+        </View>
 
         {/* 4 Quick Shortcuts (1 row, smart font scaling for 375px screens) */}
         <View style={styles.quickRow}>
@@ -824,7 +940,18 @@ export default function HomeScreen() {
             </View>
           )}
         </View>
-      </ScrollView>
+      </Animated.ScrollView>
+
+      {/* Layer 4: Tuyết rơi 3 tầng bokeh / Hạt nổi GPU toàn màn Trang chủ (pointerEvents="none") */}
+      <SkiaSeasonalParticlesOverlay
+        season={activeSeason}
+        mode={mode}
+        intensity={seasonEffectIntensity}
+        active={shouldRunSkiaClock}
+        clock={skiaClock}
+        scrollY={scrollY}
+        reducedMotion={reducedMotion}
+      />
 
       <BibleSearchModal
         visible={searchOpen}
@@ -847,12 +974,20 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
   },
+  scrollFlex: {
+    flex: 1,
+  },
+  snowCapAnchor: {
+    position: "relative",
+    overflow: "visible",
+  },
   topBar: {
     paddingHorizontal: 20,
     paddingBottom: 10,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    zIndex: 2,
   },
   brandTitle: {
     fontFamily: FONT_FAMILY.serifBold,
@@ -869,7 +1004,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: 20,
-    paddingTop: 8,
+    paddingTop: 10,
     paddingBottom: 32,
     gap: 18,
   },
@@ -942,10 +1077,15 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     gap: 12,
+    overflow: "hidden",
   },
   continueTextCol: {
     flex: 1,
     gap: 4,
+    zIndex: 3,
+  },
+  continueTextColWithArt: {
+    paddingRight: 54,
   },
   continueKicker: {
     fontFamily: FONT_FAMILY.sansBold,
@@ -955,7 +1095,7 @@ const styles = StyleSheet.create({
   },
   continueTitle: {
     fontFamily: FONT_FAMILY.serifBold,
-    fontSize: 20,
+    fontSize: 18.5,
   },
   continueArrowBox: {
     width: 44,
@@ -963,6 +1103,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
+    zIndex: 3,
   },
   quickRow: {
     flexDirection: "row",

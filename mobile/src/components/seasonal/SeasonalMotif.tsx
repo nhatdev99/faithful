@@ -1,16 +1,6 @@
 import { ArrowRight } from "lucide-react-native";
-import React, { useEffect } from "react";
+import React from "react";
 import { StyleSheet, Text, View } from "react-native";
-import Animated, {
-  Easing,
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withDelay,
-  withRepeat,
-  withSequence,
-  withTiming,
-} from "react-native-reanimated";
 import Svg, { Circle, Line, Path } from "react-native-svg";
 import { FONT_FAMILY } from "../../constants/theme";
 import { SeasonalMotifKind } from "../../types";
@@ -142,95 +132,6 @@ export function SeasonalGlyph({ motif, size = 20, color }: SeasonalGlyphProps) {
   }
 }
 
-interface AmbientMoteProps {
-  leftPct: number;
-  size: number;
-  delay: number;
-  duration: number;
-  color: string;
-  isDrifting: boolean;
-}
-
-function AmbientMote({
-  leftPct,
-  size,
-  delay,
-  duration,
-  color,
-  isDrifting,
-}: AmbientMoteProps) {
-  const progress = useSharedValue(0);
-
-  useEffect(() => {
-    if (isDrifting) {
-      progress.value = withDelay(
-        delay,
-        withRepeat(
-          withTiming(1, { duration, easing: Easing.inOut(Easing.sin) }),
-          -1,
-          false
-        )
-      );
-    } else {
-      progress.value = withDelay(
-        delay,
-        withRepeat(
-          withSequence(
-            withTiming(1, { duration: duration * 0.5, easing: Easing.inOut(Easing.ease) }),
-            withTiming(0, { duration: duration * 0.5, easing: Easing.inOut(Easing.ease) })
-          ),
-          -1,
-          false
-        )
-      );
-    }
-  }, [delay, duration, isDrifting, progress]);
-
-  const animStyle = useAnimatedStyle(() => {
-    if (isDrifting) {
-      const p = progress.value;
-      const opacity = p < 0.2 ? (p / 0.2) * 0.28 : (1 - p) * 0.28;
-      return {
-        opacity,
-        transform: [
-          { translateY: -6 + p * 72 },
-          { translateX: Math.sin(p * Math.PI * 2) * 6 },
-        ],
-      };
-    }
-    return {
-      opacity: 0.08 + progress.value * 0.22,
-      transform: [{ scale: 0.85 + progress.value * 0.25 }],
-    };
-  });
-
-  return (
-    <Animated.View
-      pointerEvents="none"
-      style={[
-        {
-          position: "absolute",
-          top: isDrifting ? 0 : 12 + (leftPct % 42),
-          left: `${leftPct}%`,
-          width: size,
-          height: size,
-          borderRadius: size / 2,
-          backgroundColor: color,
-        },
-        animStyle,
-      ]}
-    />
-  );
-}
-
-const MOTES = [
-  { leftPct: 12, size: 5, delay: 0, duration: 5200 },
-  { leftPct: 31, size: 4, delay: 900, duration: 6100 },
-  { leftPct: 54, size: 6, delay: 1800, duration: 5600 },
-  { leftPct: 76, size: 4, delay: 400, duration: 6400 },
-  { leftPct: 89, size: 5, delay: 1400, duration: 5800 },
-];
-
 interface SeasonalBannerCardProps {
   onOpenSeasonVerse: (bookId: string, chapter: number, verse: number) => void;
 }
@@ -242,18 +143,11 @@ interface SeasonalBannerCardProps {
 export function SeasonalBannerCard({
   onOpenSeasonVerse,
 }: SeasonalBannerCardProps) {
-  const { theme, activeSeason, seasonMeta, seasonEffectsEnabled } = useTheme();
-  const reducedMotion = useReducedMotion();
+  const { theme, activeSeason, seasonMeta } = useTheme();
 
   if (activeSeason === "default") {
     return null;
   }
-
-  // Mùa Thương Khó luôn tĩnh lặng, không chạy hạt bay
-  const showAmbient =
-    seasonEffectsEnabled && !reducedMotion && seasonMeta.motif !== "cross";
-  const isDrifting =
-    seasonMeta.motif === "star_snow" || seasonMeta.motif === "blossom";
 
   return (
     <AppPressable
@@ -274,21 +168,6 @@ export function SeasonalBannerCard({
         },
       ]}
     >
-      {showAmbient ? (
-        <View style={StyleSheet.absoluteFill} pointerEvents="none">
-          {MOTES.map((mote, i) => (
-            <AmbientMote
-              key={i}
-              leftPct={mote.leftPct}
-              size={mote.size}
-              delay={mote.delay}
-              duration={mote.duration}
-              color={theme.secondary}
-              isDrifting={isDrifting}
-            />
-          ))}
-        </View>
-      ) : null}
 
       <View
         style={[

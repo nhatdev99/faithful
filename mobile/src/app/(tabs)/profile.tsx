@@ -97,9 +97,9 @@ export default function ProfileScreen() {
     seasonPreference,
     activeSeason,
     liturgicalResolution,
-    seasonEffectsEnabled,
+    seasonEffectIntensity,
     setSeasonThemeMode,
-    setSeasonEffectsEnabled,
+    setSeasonEffectIntensity,
   } = useTheme();
   const { showToast } = useToast();
   const insets = useSafeAreaInsets();
@@ -699,19 +699,56 @@ export default function ProfileScreen() {
               })}
             </ScrollView>
 
-            <View style={styles.effectToggleRow}>
+            <View style={styles.effectBlock}>
               <Text style={[styles.effectLabel, { color: theme.textMuted }]}>
-                Hiệu ứng trang trí nhẹ ở Trang chủ
+                Hiệu ứng nổi theo mùa ở Trang chủ
               </Text>
-              <Switch
-                value={seasonEffectsEnabled}
-                onValueChange={setSeasonEffectsEnabled}
-                trackColor={{
-                  false: theme.surfaceHigh,
-                  true: theme.secondary,
-                }}
-                thumbColor={theme.switchThumb}
-              />
+              <View style={styles.effectModeRow}>
+                {(
+                  [
+                    { id: "off", label: "Tắt" },
+                    { id: "subtle", label: "Tinh tế" },
+                    { id: "festive", label: "Sinh động" },
+                  ] as const
+                ).map((opt) => {
+                  const active = seasonEffectIntensity === opt.id;
+                  return (
+                    <AppPressable
+                      key={opt.id}
+                      onPress={() => setSeasonEffectIntensity(opt.id)}
+                      haptic="selection"
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                      accessibilityLabel={`Mức hiệu ứng ${opt.label}`}
+                      style={[
+                        styles.effectModeChip,
+                        {
+                          backgroundColor: active
+                            ? theme.secondarySoft
+                            : theme.surfaceLow,
+                          borderColor: active
+                            ? theme.secondary
+                            : theme.borderSubtle,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.effectModeText,
+                          {
+                            fontFamily: active
+                              ? FONT_FAMILY.sansBold
+                              : FONT_FAMILY.sansMedium,
+                            color: active ? theme.primary : theme.textMuted,
+                          },
+                        ]}
+                      >
+                        {opt.label}
+                      </Text>
+                    </AppPressable>
+                  );
+                })}
+              </View>
             </View>
           </View>
 
@@ -1309,17 +1346,30 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     textAlign: "center",
   },
-  effectToggleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingTop: 2,
-    gap: 10,
+  effectBlock: {
+    gap: 8,
+    paddingTop: 4,
   },
   effectLabel: {
     fontFamily: FONT_FAMILY.sansMedium,
-    fontSize: 13.5,
+    fontSize: 13,
+  },
+  effectModeRow: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  effectModeChip: {
     flex: 1,
+    minHeight: 38,
+    borderRadius: 11,
+    borderWidth: 1.5,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 8,
+    paddingVertical: 8,
+  },
+  effectModeText: {
+    fontSize: 12.5,
   },
   reminderRight: {
     flexDirection: "row",

@@ -23,6 +23,7 @@ import { useSettingsStore } from "../../store/settings-store";
 import {
   SeasonalThemeId,
   SeasonalThemePreference,
+  SeasonEffectIntensity,
   ThemeMode,
 } from "../../types";
 
@@ -35,8 +36,10 @@ interface ThemeContextValue {
   liturgicalResolution: ActiveLiturgicalResolution;
   seasonMeta: SeasonalThemeDefinition;
   seasonEffectsEnabled: boolean;
+  seasonEffectIntensity: SeasonEffectIntensity;
   setSeasonThemeMode: (mode: SeasonalThemePreference) => void;
   setSeasonEffectsEnabled: (enabled: boolean) => void;
+  setSeasonEffectIntensity: (intensity: SeasonEffectIntensity) => void;
 }
 
 const DEFAULT_RESOLUTION = resolveActiveLiturgicalSeason(new Date());
@@ -50,8 +53,10 @@ const ThemeContext = createContext<ThemeContextValue>({
   liturgicalResolution: DEFAULT_RESOLUTION,
   seasonMeta: SEASONAL_THEMES.default,
   seasonEffectsEnabled: true,
+  seasonEffectIntensity: "festive",
   setSeasonThemeMode: () => {},
   setSeasonEffectsEnabled: () => {},
+  setSeasonEffectIntensity: () => {},
 });
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
@@ -62,6 +67,12 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const seasonEffectsEnabled = useSettingsStore((s) => s.seasonEffectsEnabled);
   const setSeasonEffectsEnabled = useSettingsStore(
     (s) => s.setSeasonEffectsEnabled
+  );
+  const seasonEffectIntensity = useSettingsStore(
+    (s) => s.seasonEffectIntensity
+  );
+  const setSeasonEffectIntensity = useSettingsStore(
+    (s) => s.setSeasonEffectIntensity
   );
 
   // Tự tính lại ngày lễ khi ứng dụng quay lại foreground sang ngày mới
@@ -115,8 +126,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       liturgicalResolution,
       seasonMeta,
       seasonEffectsEnabled,
+      seasonEffectIntensity,
       setSeasonThemeMode,
       setSeasonEffectsEnabled,
+      setSeasonEffectIntensity,
     }),
     [
       theme,
@@ -127,8 +140,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       liturgicalResolution,
       seasonMeta,
       seasonEffectsEnabled,
+      seasonEffectIntensity,
       setSeasonThemeMode,
       setSeasonEffectsEnabled,
+      setSeasonEffectIntensity,
     ]
   );
 

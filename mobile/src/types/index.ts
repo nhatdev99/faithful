@@ -223,6 +223,8 @@ export type SeasonalThemeId =
 
 export type SeasonalThemePreference = "auto" | SeasonalThemeId;
 
+export type SeasonEffectIntensity = "off" | "subtle" | "festive";
+
 export type SeasonalMotifKind =
   | "none"
   | "blossom"

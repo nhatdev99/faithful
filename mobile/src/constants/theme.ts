@@ -15,7 +15,7 @@ export interface ThemePalette {
   surfaceHighest: string;
   card: string;
 
-  // Brand & Accents
+  // Brand & Accents (verified >= 4.5:1 AA against all paired surfaces)
   primary: string;
   primaryContainer: string;
   onPrimary: string;
@@ -24,19 +24,28 @@ export interface ThemePalette {
   onSecondary: string;
   tertiary: string;
 
-  // Text (verified >= 4.5:1 contrast against surfaces)
+  // Featured high-emphasis cards (e.g. "Tiếp tục đọc", "Đi thẳng tới đoạn")
+  // Always guaranteed dark-on-light or light-on-dark with >= 7:1 AAA legibility
+  featuredCard: string;
+  onFeaturedCard: string;
+  onFeaturedCardAccent: string;
+  featuredActionBg: string;
+  onFeaturedAction: string;
+
+  // Text (verified >= 4.5:1 AA; body text >= 7:1 AAA)
   text: string;
   textMuted: string;
   textSubtle: string;
 
-  // Borders & Semantic
+  // Borders, Controls & Semantic
   border: string;
   borderSubtle: string;
+  switchThumb: string;
   destructive: string;
   destructiveSoft: string;
   scrim: string;
 
-  // Highlight swatches adapted per theme so scripture text stays crisp
+  // Highlight swatches adapted per theme so scripture text & verse numbers stay crisp
   highlights: Record<HighlightColorId, { bg: string; swatch: string; label: string }>;
 }
 
@@ -58,20 +67,27 @@ export const THEME_PALETTES: Record<ThemeMode, ThemePalette> = {
     primary: "#00003c",
     primaryContainer: "#181d5c",
     onPrimary: "#ffffff",
-    secondary: "#8c671c",
+    secondary: "#7d5912",
     secondarySoft: "#f3e6c8",
     onSecondary: "#ffffff",
-    tertiary: "#436b38",
+    tertiary: "#3b6131",
+
+    featuredCard: "#00003c",
+    onFeaturedCard: "#ffffff",
+    onFeaturedCardAccent: "#f2cf84",
+    featuredActionBg: "#ffffff",
+    onFeaturedAction: "#00003c",
 
     text: "#1b1d0e",
     textMuted: "#4a4b3f",
-    textSubtle: "#6a6b5c",
+    textSubtle: "#626354",
 
-    border: "rgba(198, 197, 213, 0.45)",
-    borderSubtle: "rgba(198, 197, 213, 0.24)",
+    border: "rgba(130, 129, 148, 0.34)",
+    borderSubtle: "rgba(130, 129, 148, 0.20)",
+    switchThumb: "#ffffff",
     destructive: "#b3261e",
     destructiveSoft: "#fbe9e7",
-    scrim: "rgba(27, 29, 14, 0.45)",
+    scrim: "rgba(27, 29, 14, 0.48)",
 
     highlights: {
       gold: { bg: "rgba(233, 193, 118, 0.38)", swatch: "#e9c176", label: "Vàng ấm" },
@@ -98,20 +114,27 @@ export const THEME_PALETTES: Record<ThemeMode, ThemePalette> = {
     primary: "#2e2014",
     primaryContainer: "#4a3320",
     onPrimary: "#faf2e4",
-    secondary: "#8f611b",
+    secondary: "#754b0c",
     secondarySoft: "#e7d3b0",
     onSecondary: "#faf2e4",
-    tertiary: "#48683a",
+    tertiary: "#3f5d32",
+
+    featuredCard: "#2e2014",
+    onFeaturedCard: "#faf2e4",
+    onFeaturedCardAccent: "#f0cc85",
+    featuredActionBg: "#faf2e4",
+    onFeaturedAction: "#2e2014",
 
     text: "#2f2317",
-    textMuted: "#5c4a38",
-    textSubtle: "#77634d",
+    textMuted: "#574534",
+    textSubtle: "#66523d",
 
-    border: "rgba(143, 97, 27, 0.24)",
-    borderSubtle: "rgba(143, 97, 27, 0.14)",
-    destructive: "#a52a22",
+    border: "rgba(117, 75, 12, 0.28)",
+    borderSubtle: "rgba(117, 75, 12, 0.16)",
+    switchThumb: "#ffffff",
+    destructive: "#9e251d",
     destructiveSoft: "#f3dedb",
-    scrim: "rgba(47, 35, 23, 0.48)",
+    scrim: "rgba(47, 35, 23, 0.50)",
 
     highlights: {
       gold: { bg: "rgba(224, 178, 86, 0.40)", swatch: "#dfb154", label: "Vàng ấm" },
@@ -136,22 +159,29 @@ export const THEME_PALETTES: Record<ThemeMode, ThemePalette> = {
     card: "#282b1e",
 
     primary: "#e8e6cf",
-    primaryContainer: "#3b3f66",
+    primaryContainer: "#2b3054",
     onPrimary: "#1c1e15",
     secondary: "#e9c176",
     secondarySoft: "rgba(233, 193, 118, 0.18)",
     onSecondary: "#1c1e15",
     tertiary: "#97c687",
 
-    text: "#efefd7",
-    textMuted: "#c5c5b0",
-    textSubtle: "#9e9f8b",
+    featuredCard: "#2b3054",
+    onFeaturedCard: "#efefd7",
+    onFeaturedCardAccent: "#e9c176",
+    featuredActionBg: "#e9c176",
+    onFeaturedAction: "#1c1e15",
 
-    border: "rgba(239, 239, 215, 0.16)",
-    borderSubtle: "rgba(239, 239, 215, 0.09)",
+    text: "#efefd7",
+    textMuted: "#c8c8b4",
+    textSubtle: "#a6a792",
+
+    border: "rgba(239, 239, 215, 0.20)",
+    borderSubtle: "rgba(239, 239, 215, 0.12)",
+    switchThumb: "#f6f6ea",
     destructive: "#f28b82",
-    destructiveSoft: "rgba(242, 139, 130, 0.16)",
-    scrim: "rgba(0, 0, 0, 0.68)",
+    destructiveSoft: "rgba(242, 139, 130, 0.18)",
+    scrim: "rgba(0, 0, 0, 0.72)",
 
     highlights: {
       gold: { bg: "rgba(233, 193, 118, 0.28)", swatch: "#e9c176", label: "Vàng ấm" },
@@ -172,6 +202,55 @@ export const FONT_FAMILY = {
   sansMedium: "Manrope_500Medium",
   sansSemiBold: "Manrope_600SemiBold",
   sansBold: "Manrope_700Bold",
+} as const;
+
+export const TOUCH_TARGET = {
+  min: 44,
+  comfortable: 48,
+  actionTile: 56,
+  quickTile: 78,
+} as const;
+
+export const BUTTON_PADDING = {
+  quickTile: {
+    paddingVertical: 14,
+    paddingHorizontal: 8,
+    minHeight: TOUCH_TARGET.quickTile,
+    borderRadius: 16,
+    gap: 8,
+  },
+  selectionBar: {
+    margin: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderRadius: 22,
+    gap: 14,
+  },
+  selectionAction: {
+    minHeight: TOUCH_TARGET.actionTile,
+    paddingVertical: 10,
+    paddingHorizontal: 8,
+    borderRadius: 14,
+    gap: 6,
+  },
+  cta: {
+    minHeight: TOUCH_TARGET.comfortable,
+    paddingVertical: 12,
+    paddingHorizontal: 18,
+    borderRadius: 14,
+    gap: 8,
+  },
+  compact: {
+    minHeight: TOUCH_TARGET.min,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    gap: 6,
+  },
+  settingRow: {
+    minHeight: TOUCH_TARGET.comfortable,
+    paddingVertical: 8,
+  },
 } as const;
 
 export const HIGHLIGHT_COLOR_LIST: HighlightColorId[] = [

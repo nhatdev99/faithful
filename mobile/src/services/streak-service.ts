@@ -1,6 +1,12 @@
 import { getBookName } from "../constants/book-index";
+import { getNewlyUnlockedArmorTier } from "../constants/streak-tiers";
 import { getUserDb } from "../db/user-db";
-import { DailyReadingStat, ReadingHistoryEntry, Streak } from "../types";
+import {
+  DailyReadingStat,
+  ReadingHistoryEntry,
+  RecordReadingResult,
+  Streak,
+} from "../types";
 import {
   getLocalDateKey,
   getLocalDateKeyOffset,
@@ -72,15 +78,14 @@ export async function getStreak(now: Date = new Date()): Promise<Streak> {
 }
 
 /**
- * Ghi nhận một phiên đọc hợp lệ (đọc >= 30 giây hoặc chuyển chương):
- * - Luôn lưu lịch sử chương đọc (chống trùng lặp liên tiếp cùng ngày/chương).
- * - Mỗi ngày cộng tối đa 1 chuỗi ngày đọc.
+ * Ghi nhận một phiên đọc hợp lệ (đọc >= 30 giây hoặc chuyển chương) và trả về
+ * thông tin chi tiết để kích hoạt modal chúc mừng & mở khóa Khí giới (tối đa 1 lần/ngày).
  */
-export async function recordReadingSession(
+export async function recordReadingSessionWithOutcome(
   bookId: string,
   chapter: number,
   now: Date = new Date()
-): Promise<Streak> {
+): Promise<RecordReadingResult> {
   const db = await getUserDb();
   const todayKey = getLocalDateKey(now);
   const yesterdayKey = getLocalDateKeyOffset(-1, now);
@@ -120,31 +125,46 @@ export async function recordReadingSession(
        VALUES (1, 1, 1, 1, ?, 1)`,
       todayKey
     );
-    return {
+    const streak: Streak = {
       currentStreak: 1,
       longestStreak: 1,
       totalReadDays: 1,
       lastReadDate: todayKey,
       todayReadCompleted: true,
     };
+    return {
+      streak,
+      didIncrementToday: true,
+      previousStreak: 0,
+      isNewRecord: true,
+      unlockedTier: getNewlyUnlockedArmorTier(0, 1),
+    };
   }
 
-  // Hôm nay đã tính rồi → giữ nguyên chuỗi ngày
+  // Hôm nay đã tính rồi → giữ nguyên chuỗi ngày, không bật lại modal chúc mừng
   if (row.last_read_date === todayKey) {
     if (row.today_read_completed !== 1) {
       await db.runAsync("UPDATE streak SET today_read_completed = 1 WHERE id = 1");
     }
     return {
-      currentStreak: row.current_streak,
-      longestStreak: row.longest_streak,
-      totalReadDays: row.total_read_days,
-      lastReadDate: todayKey,
-      todayReadCompleted: true,
+      streak: {
+        currentStreak: row.current_streak,
+        longestStreak: row.longest_streak,
+        totalReadDays: row.total_read_days,
+        lastReadDate: todayKey,
+        todayReadCompleted: true,
+      },
+      didIncrementToday: false,
+      previousStreak: row.current_streak,
+      isNewRecord: false,
+      unlockedTier: null,
     };
   }
 
-  const nextStreak =
-    row.last_read_date === yesterdayKey ? row.current_streak + 1 : 1;
+  const isConsecutive = row.last_read_date === yesterdayKey;
+  const previousStreak = isConsecutive ? row.current_streak : 0;
+  const nextStreak = previousStreak + 1;
+  const isNewRecord = nextStreak > row.longest_streak;
   const nextLongest = Math.max(row.longest_streak, nextStreak);
   const nextTotalDays = row.total_read_days + 1;
 
@@ -163,12 +183,30 @@ export async function recordReadingSession(
   );
 
   return {
-    currentStreak: nextStreak,
-    longestStreak: nextLongest,
-    totalReadDays: nextTotalDays,
-    lastReadDate: todayKey,
-    todayReadCompleted: true,
+    streak: {
+      currentStreak: nextStreak,
+      longestStreak: nextLongest,
+      totalReadDays: nextTotalDays,
+      lastReadDate: todayKey,
+      todayReadCompleted: true,
+    },
+    didIncrementToday: true,
+    previousStreak,
+    isNewRecord,
+    unlockedTier: getNewlyUnlockedArmorTier(previousStreak, nextStreak),
   };
+}
+
+/**
+ * Ghi nhận một phiên đọc hợp lệ và trả về trạng thái Streak.
+ */
+export async function recordReadingSession(
+  bookId: string,
+  chapter: number,
+  now: Date = new Date()
+): Promise<Streak> {
+  const result = await recordReadingSessionWithOutcome(bookId, chapter, now);
+  return result.streak;
 }
 
 /**

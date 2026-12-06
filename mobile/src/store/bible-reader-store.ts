@@ -6,13 +6,17 @@ import {
   getNextChapterPosition,
   getPrevChapterPosition,
 } from "../constants/book-index";
+import { getArmorProgress } from "../constants/streak-tiers";
 import { getChapter } from "../services/bible-service";
 import {
   getHighlightsByChapter,
   removeHighlightsForVerses,
   upsertHighlights,
 } from "../services/highlight-service";
-import { getStreak, recordReadingSession } from "../services/streak-service";
+import {
+  getStreak,
+  recordReadingSessionWithOutcome,
+} from "../services/streak-service";
 import {
   Chapter,
   Highlight,
@@ -20,6 +24,7 @@ import {
   ReadingPosition,
   ShareVersePayload,
   Streak,
+  StreakCelebrationEvent,
 } from "../types";
 
 const DEFAULT_POSITION: ReadingPosition = {
@@ -34,6 +39,10 @@ export interface BibleReaderState {
   chapterHighlights: Record<number, Highlight>;
   isLoading: boolean;
   streak: Streak | null;
+  /** Sự kiện chúc mừng chuỗi ngày đọc chờ hiển thị (tối đa 1 lần/ngày) */
+  pendingStreakCelebration: StreakCelebrationEvent | null;
+  /** Tạm trì hoãn bật modal chúc mừng khi người dùng đang chọn câu hoặc mở hộp thoại khác */
+  streakModalBlocked: boolean;
   /** Tăng mỗi khi dữ liệu cá nhân thay đổi để các tab tự làm mới đồng bộ */
   dataRevision: number;
   /** Payload câu Kinh Thánh đang mở trong màn hình Tạo ảnh chia sẻ */
@@ -51,6 +60,8 @@ export interface BibleReaderState {
   clearVerseHighlights: (verseNumbers: number[]) => Promise<void>;
   loadStreak: () => Promise<void>;
   recordReading: () => Promise<void>;
+  setStreakModalBlocked: (blocked: boolean) => void;
+  dismissStreakCelebration: () => void;
   bumpDataRevision: () => void;
   setShareDraft: (payload: ShareVersePayload | null) => void;
 }
@@ -71,6 +82,8 @@ export const useBibleReaderStore = create<BibleReaderState>()(
       chapterHighlights: {},
       isLoading: false,
       streak: null,
+      pendingStreakCelebration: null,
+      streakModalBlocked: false,
       dataRevision: 0,
       shareDraft: null,
 
@@ -180,15 +193,32 @@ export const useBibleReaderStore = create<BibleReaderState>()(
 
       recordReading: async () => {
         const { currentPosition } = get();
-        const streak = await recordReadingSession(
+        const outcome = await recordReadingSessionWithOutcome(
           currentPosition.bookId,
           currentPosition.chapter
         );
+        const progress = getArmorProgress(outcome.streak.currentStreak);
+
         set((state) => ({
-          streak,
+          streak: outcome.streak,
           dataRevision: state.dataRevision + 1,
+          pendingStreakCelebration: outcome.didIncrementToday
+            ? {
+                previousStreak: outcome.previousStreak,
+                currentStreak: outcome.streak.currentStreak,
+                longestStreak: outcome.streak.longestStreak,
+                isNewRecord: outcome.isNewRecord,
+                unlockedTier: outcome.unlockedTier,
+                currentTier: progress.currentTier,
+                nextTier: progress.nextTier,
+              }
+            : state.pendingStreakCelebration,
         }));
       },
+
+      setStreakModalBlocked: (streakModalBlocked) => set({ streakModalBlocked }),
+
+      dismissStreakCelebration: () => set({ pendingStreakCelebration: null }),
 
       bumpDataRevision: () =>
         set((state) => ({ dataRevision: state.dataRevision + 1 })),

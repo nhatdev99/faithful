@@ -5,6 +5,7 @@ import {
   Bookmark,
   BookOpen,
   Check,
+  ChevronRight,
   Clock,
   Image as ImageIcon,
   PenLine,
@@ -17,11 +18,14 @@ import { Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BibleSearchModal } from "../../components/bible/BibleSearchModal";
 import { ProgressRing } from "../../components/profile/ProgressRing";
+import { ArmorBadge } from "../../components/streak/ArmorBadge";
+import { StreakRoadmapModal } from "../../components/streak/StreakRoadmapModal";
 import { HelpIconButton } from "../../components/ui/HelpIconButton";
 import { useTheme } from "../../components/ui/ThemeContext";
 import { useToast } from "../../components/ui/ToastContext";
 import { getBookName, TOTAL_BIBLE_CHAPTERS } from "../../constants/book-index";
-import { FONT_FAMILY } from "../../constants/theme";
+import { getArmorProgress } from "../../constants/streak-tiers";
+import { BUTTON_PADDING, FONT_FAMILY } from "../../constants/theme";
 import { getNotes } from "../../services/note-service";
 import {
   getStreak,
@@ -64,6 +68,7 @@ export default function HomeScreen() {
   const [favoriteVerses, setFavoriteVerses] = useState<VerseCollection[]>([]);
   const [recentNotes, setRecentNotes] = useState<Note[]>([]);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [roadmapOpen, setRoadmapOpen] = useState(false);
 
   const [focusTick, setFocusTick] = useState(0);
 
@@ -127,6 +132,11 @@ export default function HomeScreen() {
       };
     });
   }, [streak.currentStreak, streak.todayReadCompleted]);
+
+  const armorProgress = useMemo(
+    () => getArmorProgress(streak.currentStreak),
+    [streak.currentStreak]
+  );
 
   const progressPercent = Math.min(
     100,
@@ -219,6 +229,8 @@ export default function HomeScreen() {
               height: 44,
               borderRadius: 22,
               backgroundColor: pressed ? theme.surfaceHigh : theme.card,
+              borderWidth: 1,
+              borderColor: theme.borderSubtle,
               alignItems: "center",
               justifyContent: "center",
             })}
@@ -233,6 +245,8 @@ export default function HomeScreen() {
             borderRadius: 20,
             overflow: "hidden",
             backgroundColor: theme.card,
+            borderWidth: 1,
+            borderColor: theme.borderSubtle,
             shadowColor: "#1b1d0e",
             shadowOpacity: 0.06,
             shadowRadius: 20,
@@ -344,14 +358,11 @@ export default function HomeScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Chia sẻ hình ảnh câu gốc hôm nay"
                 style={({ pressed }) => ({
+                  ...BUTTON_PADDING.cta,
                   flexDirection: "row",
                   alignItems: "center",
                   justifyContent: "center",
-                  gap: 8,
                   backgroundColor: theme.primary,
-                  paddingHorizontal: 18,
-                  minHeight: 44,
-                  borderRadius: 12,
                   opacity: pressed ? 0.85 : 1,
                 })}
               >
@@ -372,14 +383,13 @@ export default function HomeScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Lưu câu gốc hôm nay"
                 style={({ pressed }) => ({
+                  ...BUTTON_PADDING.cta,
                   flexDirection: "row",
                   alignItems: "center",
                   justifyContent: "center",
-                  gap: 8,
                   backgroundColor: theme.surfaceContainer,
-                  paddingHorizontal: 18,
-                  minHeight: 44,
-                  borderRadius: 12,
+                  borderWidth: 1,
+                  borderColor: theme.borderSubtle,
                   opacity: pressed ? 0.8 : 1,
                 })}
               >
@@ -398,13 +408,13 @@ export default function HomeScreen() {
           </LinearGradient>
         </View>
 
-        {/* Continue Reading Card */}
+        {/* Continue Reading Card (verified WCAG AAA across Light / Sepia / Dark) */}
         <Pressable
           onPress={() => router.navigate("/(tabs)/bible")}
           accessibilityRole="button"
           accessibilityLabel={`Tiếp tục đọc ${currentBookName} chương ${currentPosition.chapter}`}
           style={({ pressed }) => ({
-            backgroundColor: theme.primary,
+            backgroundColor: theme.featuredCard,
             borderRadius: 18,
             padding: 20,
             flexDirection: "row",
@@ -421,7 +431,7 @@ export default function HomeScreen() {
                 fontSize: 11,
                 letterSpacing: 1.2,
                 textTransform: "uppercase",
-                color: theme.secondary,
+                color: theme.onFeaturedCardAccent,
               }}
             >
               Tiếp tục đọc
@@ -431,7 +441,7 @@ export default function HomeScreen() {
               style={{
                 fontFamily: FONT_FAMILY.serifBold,
                 fontSize: 20,
-                color: theme.onPrimary,
+                color: theme.onFeaturedCard,
               }}
             >
               {currentBookName} • Chương {currentPosition.chapter}
@@ -443,16 +453,16 @@ export default function HomeScreen() {
               width: 44,
               height: 44,
               borderRadius: 14,
-              backgroundColor: theme.surface,
+              backgroundColor: theme.featuredActionBg,
               alignItems: "center",
               justifyContent: "center",
             }}
           >
-            <ArrowRight size={20} color={theme.primary} />
+            <ArrowRight size={20} color={theme.onFeaturedAction} />
           </View>
         </Pressable>
 
-        {/* 4 Quick Shortcuts (clean icon + 2-word label, no extra copy) */}
+        {/* 4 Quick Shortcuts (1 row, comfortable padding, crisp border separation) */}
         <View style={{ flexDirection: "row", gap: 10 }}>
           {[
             {
@@ -488,17 +498,18 @@ export default function HomeScreen() {
                 accessibilityLabel={item.label}
                 style={({ pressed }) => ({
                   flex: 1,
+                  ...BUTTON_PADDING.quickTile,
                   backgroundColor: pressed ? theme.surfaceHigh : theme.surfaceLow,
-                  borderRadius: 16,
-                  paddingVertical: 16,
-                  paddingHorizontal: 6,
+                  borderWidth: 1,
+                  borderColor: theme.borderSubtle,
                   alignItems: "center",
-                  gap: 8,
+                  justifyContent: "center",
                 })}
               >
                 <Icon size={22} color={theme.primary} strokeWidth={1.9} />
                 <Text
                   numberOfLines={1}
+                  maxFontSizeMultiplier={1.15}
                   style={{
                     fontFamily: FONT_FAMILY.sansSemiBold,
                     fontSize: 12,
@@ -512,12 +523,14 @@ export default function HomeScreen() {
           })}
         </View>
 
-        {/* Daily Reading Habit (Streak) + Progress */}
+        {/* Daily Reading Habit (Streak & Armor of God) + Progress */}
         <View
           style={{
             backgroundColor: theme.surfaceLow,
             borderRadius: 20,
             padding: 20,
+            borderWidth: 1,
+            borderColor: theme.borderSubtle,
             gap: 16,
           }}
         >
@@ -539,7 +552,7 @@ export default function HomeScreen() {
                 Hành trình hằng ngày
               </Text>
               <HelpIconButton
-                title="Chuỗi ngày đọc"
+                title="Chuỗi ngày & Khí giới"
                 items={[
                   {
                     label: "Cách tính",
@@ -547,9 +560,9 @@ export default function HomeScreen() {
                       "Đọc Kinh Thánh ít nhất 30 giây trong ngày hoặc chuyển sang chương mới sẽ được tính hoàn thành ngày hôm đó.",
                   },
                   {
-                    label: "Mỗi ngày 1 lần",
+                    label: "Khí giới Đức Chúa Trời",
                     description:
-                      "Duy trì đọc đều đặn mỗi ngày theo giờ trên điện thoại để nối dài chuỗi ngày của bạn.",
+                      "Duy trì chuỗi ngày đọc liên tiếp để trang bị đủ 9 món Khí giới theo Ê-phê-sô 6:10–18. Chạm vào thẻ cấp bậc bên dưới để xem toàn bộ lộ trình.",
                   },
                 ]}
               />
@@ -578,75 +591,181 @@ export default function HomeScreen() {
             </View>
           </View>
 
-          {/* 7 day tiles */}
-          <View style={{ flexDirection: "row", gap: 6 }}>
-            {weeklyTiles.map((tile) => (
+          {/* Tappable Armor Tier Strip -> opens StreakRoadmapModal */}
+          <Pressable
+            onPress={() => setRoadmapOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel={`Xem lộ trình Khí giới Đức Chúa Trời, hiện tại: ${armorProgress.displayTitle}`}
+            style={({ pressed }) => ({
+              flexDirection: "row",
+              alignItems: "center",
+              backgroundColor: theme.card,
+              borderRadius: 14,
+              paddingHorizontal: 14,
+              paddingVertical: 12,
+              borderWidth: 1,
+              borderColor: streak.todayReadCompleted
+                ? theme.secondary
+                : theme.borderSubtle,
+              gap: 12,
+              opacity: pressed ? 0.85 : 1,
+            })}
+          >
+            <ArmorBadge
+              tierId={armorProgress.currentTier?.id ?? "none"}
+              size="md"
+              variant={armorProgress.currentTier ? "filled" : "locked"}
+              glow={streak.todayReadCompleted}
+            />
+            <View style={{ flex: 1, gap: 4 }}>
               <View
-                key={tile.key}
                 style={{
-                  flex: 1,
-                  aspectRatio: 0.92,
-                  borderRadius: 12,
-                  backgroundColor: tile.isCompleted
-                    ? theme.card
-                    : tile.isToday
-                      ? theme.secondarySoft
-                      : theme.background,
+                  flexDirection: "row",
                   alignItems: "center",
-                  justifyContent: "center",
-                  gap: 4,
-                  opacity: tile.isCompleted || tile.isToday ? 1 : 0.6,
+                  justifyContent: "space-between",
+                  gap: 6,
                 }}
               >
                 <Text
+                  numberOfLines={1}
                   style={{
-                    fontFamily: FONT_FAMILY.sansBold,
-                    fontSize: 10,
-                    color: tile.isToday ? theme.primary : theme.textSubtle,
+                    fontFamily: FONT_FAMILY.serifBold,
+                    fontSize: 15,
+                    color: theme.primary,
+                    flexShrink: 1,
                   }}
                 >
-                  {tile.label}
+                  {armorProgress.displayTitle}
                 </Text>
-                {tile.isCompleted ? (
-                  <View
+                <Text
+                  style={{
+                    fontFamily: FONT_FAMILY.sansBold,
+                    fontSize: 11,
+                    color: theme.secondary,
+                  }}
+                >
+                  {armorProgress.nextTier
+                    ? `Còn ${armorProgress.daysToNext} ngày`
+                    : "Trọn bộ"}
+                </Text>
+              </View>
+              <View
+                style={{
+                  height: 5,
+                  borderRadius: 3,
+                  backgroundColor: theme.surfaceHigh,
+                  overflow: "hidden",
+                }}
+              >
+                <View
+                  style={{
+                    width: `${Math.max(
+                      streak.currentStreak > 0 ? 8 : 0,
+                      Math.round(armorProgress.progressRatio * 100)
+                    )}%`,
+                    height: "100%",
+                    borderRadius: 3,
+                    backgroundColor: theme.secondary,
+                  }}
+                />
+              </View>
+              <Text
+                numberOfLines={1}
+                style={{
+                  fontFamily: FONT_FAMILY.sansMedium,
+                  fontSize: 12,
+                  color: theme.textMuted,
+                }}
+              >
+                {armorProgress.nextTier
+                  ? `Tiếp theo: ${armorProgress.nextTier.name} (${armorProgress.nextTier.minDays} ngày)`
+                  : "Ê-phê-sô 6:10–18 • Đứng vững vàng mỗi ngày"}
+              </Text>
+            </View>
+            <ChevronRight size={18} color={theme.textSubtle} />
+          </Pressable>
+
+          {/* 7 day tiles */}
+          <View style={{ flexDirection: "row", gap: 6 }}>
+            {weeklyTiles.map((tile) => {
+              const needsTodayReminder =
+                tile.isToday && !tile.isCompleted && streak.currentStreak > 0;
+              return (
+                <View
+                  key={tile.key}
+                  style={{
+                    flex: 1,
+                    aspectRatio: 0.92,
+                    borderRadius: 12,
+                    backgroundColor: tile.isCompleted
+                      ? theme.card
+                      : tile.isToday
+                        ? theme.secondarySoft
+                        : theme.background,
+                    borderWidth: needsTodayReminder ? 1.5 : tile.isCompleted ? 1 : 0,
+                    borderStyle: needsTodayReminder ? "dashed" : "solid",
+                    borderColor: needsTodayReminder
+                      ? theme.secondary
+                      : theme.borderSubtle,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 4,
+                    opacity: tile.isCompleted || tile.isToday ? 1 : 0.72,
+                  }}
+                >
+                  <Text
                     style={{
-                      width: 20,
-                      height: 20,
-                      borderRadius: 10,
-                      backgroundColor: theme.secondary,
-                      alignItems: "center",
-                      justifyContent: "center",
+                      fontFamily: FONT_FAMILY.sansBold,
+                      fontSize: 10,
+                      color: tile.isToday ? theme.primary : theme.textSubtle,
                     }}
                   >
-                    <Check size={12} color={theme.onSecondary} strokeWidth={3} />
-                  </View>
-                ) : tile.isToday ? (
-                  <Clock size={16} color={theme.secondary} />
-                ) : (
-                  <View
-                    style={{
-                      width: 6,
-                      height: 6,
-                      borderRadius: 3,
-                      backgroundColor: theme.border,
-                    }}
-                  />
-                )}
-              </View>
-            ))}
+                    {tile.label}
+                  </Text>
+                  {tile.isCompleted ? (
+                    <View
+                      style={{
+                        width: 20,
+                        height: 20,
+                        borderRadius: 10,
+                        backgroundColor: theme.secondary,
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
+                    >
+                      <Check size={12} color={theme.onSecondary} strokeWidth={3} />
+                    </View>
+                  ) : tile.isToday ? (
+                    <Clock size={16} color={theme.secondary} />
+                  ) : (
+                    <View
+                      style={{
+                        width: 6,
+                        height: 6,
+                        borderRadius: 3,
+                        backgroundColor: theme.border,
+                      }}
+                    />
+                  )}
+                </View>
+              );
+            })}
           </View>
 
           {/* Compact progress strip */}
           <Pressable
             onPress={() => router.navigate("/(tabs)/profile")}
-            style={{
+            style={({ pressed }) => ({
               flexDirection: "row",
               alignItems: "center",
               backgroundColor: theme.card,
               borderRadius: 14,
               padding: 14,
+              borderWidth: 1,
+              borderColor: theme.borderSubtle,
               gap: 16,
-            }}
+              opacity: pressed ? 0.85 : 1,
+            })}
           >
             <ProgressRing percent={progressPercent} size={72} strokeWidth={6} subtitle="đã đọc" />
             <View style={{ flex: 1, gap: 4 }}>
@@ -889,6 +1008,12 @@ export default function HomeScreen() {
         onSelectLocation={(bookId, chapter, verse) => {
           void handleOpenVerse(bookId, chapter, verse);
         }}
+      />
+
+      <StreakRoadmapModal
+        visible={roadmapOpen}
+        onClose={() => setRoadmapOpen(false)}
+        streak={streak}
       />
     </View>
   );

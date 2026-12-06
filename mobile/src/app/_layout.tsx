@@ -16,6 +16,7 @@ import React, { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { StreakCelebrationModal } from "../components/streak/StreakCelebrationModal";
 import { ThemeProvider, useTheme } from "../components/ui/ThemeContext";
 import { ToastProvider } from "../components/ui/ToastContext";
 import { FONT_FAMILY } from "../constants/theme";
@@ -53,6 +54,7 @@ function AppNavigator() {
         />
         <Stack.Screen name="backup" />
       </Stack>
+      <StreakCelebrationModal />
     </>
   );
 }

@@ -16,7 +16,7 @@ import {
   Plus,
   X,
 } from "lucide-react-native";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Modal,
   Pressable,
@@ -28,12 +28,16 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WeeklyReadingChart } from "../../components/profile/WeeklyReadingChart";
+import { ArmorBadge } from "../../components/streak/ArmorBadge";
+import { StreakRoadmapModal } from "../../components/streak/StreakRoadmapModal";
 import { AppButton } from "../../components/ui/AppButton";
 import { HelpIconButton } from "../../components/ui/HelpIconButton";
 import { ScreenHeader } from "../../components/ui/ScreenHeader";
 import { useTheme } from "../../components/ui/ThemeContext";
 import { useToast } from "../../components/ui/ToastContext";
+import { getArmorProgress } from "../../constants/streak-tiers";
 import {
+  BUTTON_PADDING,
   FONT_FAMILY,
   THEME_MODE_LIST,
   THEME_PALETTES,
@@ -90,6 +94,7 @@ export default function ProfileScreen() {
   });
   const [chartStats, setChartStats] = useState<DailyReadingStat[]>([]);
   const [counts, setCounts] = useState({ verses: 0, notes: 0, highlights: 0 });
+  const [roadmapOpen, setRoadmapOpen] = useState(false);
 
   // Edit profile modal
   const [editOpen, setEditOpen] = useState(false);
@@ -105,6 +110,11 @@ export default function ProfileScreen() {
   const [draftMinute, setDraftMinute] = useState(reminderMinute);
 
   const [focusTick, setFocusTick] = useState(0);
+
+  const armorProgress = useMemo(
+    () => getArmorProgress(streak.currentStreak),
+    [streak.currentStreak]
+  );
 
   useFocusEffect(
     useCallback(() => {
@@ -252,6 +262,8 @@ export default function ProfileScreen() {
             backgroundColor: theme.card,
             borderRadius: 20,
             padding: 20,
+            borderWidth: 1,
+            borderColor: theme.borderSubtle,
             gap: 16,
           }}
         >
@@ -334,16 +346,18 @@ export default function ProfileScreen() {
 
             <Pressable
               onPress={openEditProfile}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
               accessibilityRole="button"
               accessibilityLabel="Chỉnh sửa hồ sơ"
               style={({ pressed }) => ({
-                width: 40,
-                height: 40,
+                width: 44,
+                height: 44,
                 borderRadius: 12,
                 backgroundColor: pressed
                   ? theme.surfaceHigh
                   : theme.surfaceContainer,
+                borderWidth: 1,
+                borderColor: theme.borderSubtle,
                 alignItems: "center",
                 justifyContent: "center",
               })}
@@ -425,6 +439,8 @@ export default function ProfileScreen() {
             backgroundColor: theme.surfaceLow,
             borderRadius: 20,
             padding: 20,
+            borderWidth: 1,
+            borderColor: theme.borderSubtle,
             gap: 16,
           }}
         >
@@ -446,7 +462,7 @@ export default function ProfileScreen() {
                 Thống kê đọc 7 ngày
               </Text>
               <HelpIconButton
-                title="Thống kê đọc"
+                title="Thống kê đọc & Khí giới"
                 items={[
                   {
                     label: "Biểu đồ cột",
@@ -454,14 +470,78 @@ export default function ProfileScreen() {
                       "Hiển thị số chương Kinh Thánh khác nhau bạn đã đọc trong từng ngày của tuần qua.",
                   },
                   {
-                    label: "Chuỗi hiện tại & Kỷ lục",
+                    label: "Khí giới Đức Chúa Trời",
                     description:
-                      "Ghi nhận số ngày đọc liên tiếp để giúp bạn duy trì nếp sống gần gũi Lời Chúa.",
+                      "Cấp Khí giới (Ê-phê-sô 6:10–18) tính theo chuỗi ngày đọc liên tiếp hiện tại để rèn kỷ luật đọc Lời Chúa hằng ngày.",
                   },
                 ]}
               />
             </View>
           </View>
+
+          {/* Tappable Armor Tier Banner */}
+          <Pressable
+            onPress={() => setRoadmapOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel={`Xem lộ trình Khí giới Đức Chúa Trời, hiện tại: ${armorProgress.displayTitle}`}
+            style={({ pressed }) => ({
+              flexDirection: "row",
+              alignItems: "center",
+              backgroundColor: theme.card,
+              borderRadius: 14,
+              paddingHorizontal: 14,
+              paddingVertical: 12,
+              borderWidth: 1,
+              borderColor: streak.todayReadCompleted
+                ? theme.secondary
+                : theme.borderSubtle,
+              gap: 12,
+              opacity: pressed ? 0.85 : 1,
+            })}
+          >
+            <ArmorBadge
+              tierId={armorProgress.currentTier?.id ?? "none"}
+              size="md"
+              variant={armorProgress.currentTier ? "filled" : "locked"}
+              glow={streak.todayReadCompleted}
+            />
+            <View style={{ flex: 1, gap: 3 }}>
+              <Text
+                style={{
+                  fontFamily: FONT_FAMILY.sansBold,
+                  fontSize: 11,
+                  letterSpacing: 0.8,
+                  textTransform: "uppercase",
+                  color: theme.secondary,
+                }}
+              >
+                Khí giới đang mang
+              </Text>
+              <Text
+                numberOfLines={1}
+                style={{
+                  fontFamily: FONT_FAMILY.serifBold,
+                  fontSize: 16,
+                  color: theme.primary,
+                }}
+              >
+                {armorProgress.displayTitle}
+              </Text>
+              <Text
+                numberOfLines={1}
+                style={{
+                  fontFamily: FONT_FAMILY.sansMedium,
+                  fontSize: 12,
+                  color: theme.textMuted,
+                }}
+              >
+                {armorProgress.nextTier
+                  ? `Còn ${armorProgress.daysToNext} ngày → ${armorProgress.nextTier.name}`
+                  : "Đã trang bị trọn bộ Ê-phê-sô 6:10–18"}
+              </Text>
+            </View>
+            <ChevronRight size={18} color={theme.textSubtle} />
+          </Pressable>
 
           <View style={{ flexDirection: "row", gap: 10 }}>
             {[
@@ -476,6 +556,8 @@ export default function ProfileScreen() {
                   backgroundColor: theme.card,
                   borderRadius: 14,
                   padding: 12,
+                  borderWidth: 1,
+                  borderColor: theme.borderSubtle,
                   gap: 4,
                 }}
               >
@@ -507,6 +589,8 @@ export default function ProfileScreen() {
               borderRadius: 16,
               paddingHorizontal: 14,
               paddingBottom: 14,
+              borderWidth: 1,
+              borderColor: theme.borderSubtle,
             }}
           >
             <WeeklyReadingChart stats={chartStats} />
@@ -519,7 +603,9 @@ export default function ProfileScreen() {
             backgroundColor: theme.card,
             borderRadius: 20,
             padding: 18,
-            gap: 18,
+            borderWidth: 1,
+            borderColor: theme.borderSubtle,
+            gap: 16,
           }}
         >
           <Text
@@ -554,9 +640,13 @@ export default function ProfileScreen() {
                   <Pressable
                     key={m}
                     onPress={() => setThemeMode(m)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
                     style={{
                       flex: 1,
+                      minHeight: 44,
                       paddingVertical: 11,
+                      paddingHorizontal: 8,
                       borderRadius: 12,
                       backgroundColor: p.background,
                       borderWidth: 2,
@@ -591,6 +681,7 @@ export default function ProfileScreen() {
               flexDirection: "row",
               alignItems: "center",
               justifyContent: "space-between",
+              minHeight: BUTTON_PADDING.settingRow.minHeight,
               gap: 10,
             }}
           >
@@ -630,15 +721,23 @@ export default function ProfileScreen() {
                   setDraftMinute(reminderMinute);
                   setTimeModalOpen(true);
                 }}
-                style={{
+                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                accessibilityRole="button"
+                accessibilityLabel="Chọn giờ nhắc đọc hằng ngày"
+                style={({ pressed }) => ({
                   flexDirection: "row",
                   alignItems: "center",
-                  gap: 5,
-                  backgroundColor: theme.surfaceContainer,
-                  paddingHorizontal: 10,
-                  paddingVertical: 6,
+                  gap: 6,
+                  backgroundColor: pressed
+                    ? theme.surfaceHigh
+                    : theme.surfaceContainer,
+                  borderWidth: 1,
+                  borderColor: theme.borderSubtle,
+                  paddingHorizontal: 12,
+                  paddingVertical: 8,
+                  minHeight: 38,
                   borderRadius: 10,
-                }}
+                })}
               >
                 <Clock size={14} color={theme.primary} />
                 <Text
@@ -656,7 +755,7 @@ export default function ProfileScreen() {
                 value={reminderEnabled}
                 onValueChange={(v) => void handleToggleReminder(v)}
                 trackColor={{ false: theme.surfaceHigh, true: theme.secondary }}
-                thumbColor={theme.card}
+                thumbColor={theme.switchThumb}
               />
             </View>
           </View>
@@ -669,10 +768,10 @@ export default function ProfileScreen() {
             accessibilityRole="button"
             accessibilityLabel="Sao lưu và khôi phục dữ liệu"
             style={({ pressed }) => ({
+              ...BUTTON_PADDING.settingRow,
               flexDirection: "row",
               alignItems: "center",
               justifyContent: "space-between",
-              paddingVertical: 4,
               opacity: pressed ? 0.75 : 1,
             })}
           >
@@ -1076,6 +1175,12 @@ export default function ProfileScreen() {
           </Pressable>
         </Pressable>
       </Modal>
+
+      <StreakRoadmapModal
+        visible={roadmapOpen}
+        onClose={() => setRoadmapOpen(false)}
+        streak={streak}
+      />
     </View>
   );
 }

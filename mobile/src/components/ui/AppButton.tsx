@@ -54,9 +54,9 @@ export function AppButton({
       accessibilityState={{ disabled: isDisabled }}
       style={({ pressed }) => [
         {
-          minHeight: size === "sm" ? 40 : 48,
-          paddingHorizontal: size === "sm" ? 14 : 20,
-          paddingVertical: size === "sm" ? 8 : 12,
+          minHeight: size === "sm" ? 44 : 48,
+          paddingHorizontal: size === "sm" ? 16 : 20,
+          paddingVertical: size === "sm" ? 10 : 12,
           borderRadius: 12,
           backgroundColor: bgByVariant[variant],
           flexDirection: "row",

@@ -132,6 +132,50 @@ export interface Streak {
   todayReadCompleted: boolean;
 }
 
+export type ArmorTierId =
+  | "none"
+  | "strength"
+  | "belt"
+  | "breastplate"
+  | "shoes"
+  | "shield"
+  | "helmet"
+  | "sword"
+  | "watchful"
+  | "full_armor";
+
+export interface ArmorTier {
+  id: ArmorTierId;
+  level: number;
+  minDays: number;
+  name: string;
+  shortName: string;
+  subtitle: string;
+  verseRef: string;
+  bookId: string;
+  chapter: number;
+  verse: number;
+  verseText: string;
+}
+
+export interface StreakCelebrationEvent {
+  previousStreak: number;
+  currentStreak: number;
+  longestStreak: number;
+  isNewRecord: boolean;
+  unlockedTier: ArmorTier | null;
+  currentTier: ArmorTier | null;
+  nextTier: ArmorTier | null;
+}
+
+export interface RecordReadingResult {
+  streak: Streak;
+  didIncrementToday: boolean;
+  previousStreak: number;
+  isNewRecord: boolean;
+  unlockedTier: ArmorTier | null;
+}
+
 export interface DailyReadingStat {
   dateKey: string; // YYYY-MM-DD
   label: string; // CN, T2, ..., Nay
@@ -150,6 +194,7 @@ export interface VerseOfDay {
 }
 
 export type ThemeMode = "light" | "sepia" | "dark";
+export type ReadingLayoutMode = "continuous" | "verse";
 
 export type ShareRatio = "1:1" | "4:5" | "9:16";
 export type ShareTemplateId =

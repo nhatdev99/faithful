@@ -271,10 +271,12 @@ export default function StudyScreen() {
               style={({ pressed }) => ({
                 flexDirection: "row",
                 alignItems: "center",
+                justifyContent: "center",
                 gap: 6,
                 backgroundColor: theme.primary,
-                paddingHorizontal: 14,
-                minHeight: 38,
+                paddingHorizontal: 16,
+                paddingVertical: 10,
+                minHeight: 44,
                 borderRadius: 12,
                 opacity: pressed ? 0.85 : 1,
               })}
@@ -302,7 +304,7 @@ export default function StudyScreen() {
             backgroundColor: theme.surfaceContainer,
             borderRadius: 14,
             padding: 4,
-            gap: 2,
+            gap: 4,
           }}
         >
           {STUDY_TABS.map((tab) => {
@@ -318,14 +320,18 @@ export default function StudyScreen() {
                 accessibilityState={{ selected: active }}
                 style={{
                   flex: 1,
+                  minHeight: 40,
                   paddingVertical: 10,
+                  paddingHorizontal: 6,
                   borderRadius: 10,
                   backgroundColor: active ? theme.card : "transparent",
                   alignItems: "center",
+                  justifyContent: "center",
                 }}
               >
                 <Text
                   numberOfLines={1}
+                  maxFontSizeMultiplier={1.15}
                   style={{
                     fontFamily: active
                       ? FONT_FAMILY.sansBold

@@ -206,21 +206,22 @@ export function BibleSearchModal({
                 flexDirection: "row",
                 alignItems: "center",
                 justifyContent: "space-between",
-                backgroundColor: theme.primary,
-                borderRadius: 14,
-                paddingHorizontal: 16,
+                backgroundColor: theme.featuredCard,
+                borderRadius: 16,
+                paddingHorizontal: 18,
                 paddingVertical: 14,
+                minHeight: 62,
                 opacity: pressed ? 0.88 : 1,
               })}
             >
               <View>
                 <Text
                   style={{
-                    fontFamily: FONT_FAMILY.sansSemiBold,
+                    fontFamily: FONT_FAMILY.sansBold,
                     fontSize: 11,
                     letterSpacing: 1,
                     textTransform: "uppercase",
-                    color: theme.secondary,
+                    color: theme.onFeaturedCardAccent,
                   }}
                 >
                   Đi thẳng tới đoạn
@@ -229,14 +230,14 @@ export function BibleSearchModal({
                   style={{
                     fontFamily: FONT_FAMILY.serifBold,
                     fontSize: 17,
-                    color: theme.onPrimary,
+                    color: theme.onFeaturedCard,
                     marginTop: 2,
                   }}
                 >
                   {citation.reference}
                 </Text>
               </View>
-              <ArrowRight size={20} color={theme.onPrimary} />
+              <ArrowRight size={20} color={theme.onFeaturedCard} />
             </Pressable>
           </View>
         ) : null}

@@ -8,6 +8,7 @@ import {
   THEME_PALETTES,
 } from "../../constants/theme";
 import { useSettingsStore } from "../../store/settings-store";
+import { ReadingLayoutMode } from "../../types";
 import { useTheme } from "../ui/ThemeContext";
 
 interface ReaderSettingsModalProps {
@@ -21,6 +22,11 @@ const LINE_HEIGHT_OPTIONS = [
   { value: 1.9, label: "Thoáng" },
 ] as const;
 
+const READING_LAYOUT_OPTIONS: { value: ReadingLayoutMode; label: string }[] = [
+  { value: "continuous", label: "Liền mạch" },
+  { value: "verse", label: "Từng câu" },
+];
+
 export function ReaderSettingsModal({
   visible,
   onClose,
@@ -29,10 +35,15 @@ export function ReaderSettingsModal({
   const insets = useSafeAreaInsets();
   const fontSize = useSettingsStore((s) => s.fontSize);
   const lineHeightMultiplier = useSettingsStore((s) => s.lineHeightMultiplier);
+  const readingLayout = useSettingsStore((s) => s.readingLayout);
   const setFontSize = useSettingsStore((s) => s.setFontSize);
   const setLineHeightMultiplier = useSettingsStore(
     (s) => s.setLineHeightMultiplier
   );
+  const setReadingLayout = useSettingsStore((s) => s.setReadingLayout);
+
+  const previewLineHeight = Math.ceil(fontSize * lineHeightMultiplier);
+  const previewVerseNumSize = Math.max(11, Math.round(fontSize * 0.65));
 
   return (
     <Modal
@@ -57,7 +68,7 @@ export function ReaderSettingsModal({
             paddingHorizontal: 20,
             paddingTop: 12,
             paddingBottom: insets.bottom + 24,
-            gap: 20,
+            gap: 18,
           }}
         >
           {/* Handle */}
@@ -93,38 +104,103 @@ export function ReaderSettingsModal({
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               accessibilityRole="button"
               accessibilityLabel="Đóng"
+              style={{
+                width: 36,
+                height: 36,
+                borderRadius: 18,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
             >
               <X size={20} color={theme.textMuted} />
             </Pressable>
           </View>
 
-          {/* Live sample preview */}
+          {/* Live 2-verse sample preview */}
           <View
             style={{
               backgroundColor: theme.background,
               borderRadius: 14,
               padding: 16,
+              borderWidth: 1,
+              borderColor: theme.borderSubtle,
+              gap: readingLayout === "verse" ? 8 : 0,
             }}
           >
-            <Text
-              style={{
-                fontFamily: FONT_FAMILY.sansRegular,
-                fontSize,
-                lineHeight: Math.ceil(fontSize * lineHeightMultiplier),
-                color: theme.text,
-              }}
-            >
+            {readingLayout === "continuous" ? (
               <Text
                 style={{
-                  fontFamily: FONT_FAMILY.sansBold,
-                  fontSize: Math.max(11, fontSize * 0.65),
-                  color: theme.secondary,
+                  fontFamily: FONT_FAMILY.sansRegular,
+                  fontSize,
+                  lineHeight: previewLineHeight,
+                  color: theme.text,
                 }}
               >
-                1{" "}
+                <Text
+                  style={{
+                    fontFamily: FONT_FAMILY.sansBold,
+                    fontSize: previewVerseNumSize,
+                    color: theme.secondary,
+                  }}
+                >
+                  1{" "}
+                </Text>
+                Đức Giê-hô-va là Đấng chăn giữ tôi; tôi sẽ chẳng thiếu thốn gì.{" "}
+                <Text
+                  style={{
+                    fontFamily: FONT_FAMILY.sansBold,
+                    fontSize: previewVerseNumSize,
+                    color: theme.secondary,
+                  }}
+                >
+                  2{" "}
+                </Text>
+                Ngài khiến tôi an nghỉ nơi đồng cỏ xanh tươi, dẫn tôi đến mé
+                nước bình tịnh.
               </Text>
-              Đức Giê-hô-va là Đấng chăn giữ tôi: tôi sẽ chẳng thiếu thốn gì.
-            </Text>
+            ) : (
+              <>
+                <Text
+                  style={{
+                    fontFamily: FONT_FAMILY.sansRegular,
+                    fontSize,
+                    lineHeight: previewLineHeight,
+                    color: theme.text,
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontFamily: FONT_FAMILY.sansBold,
+                      fontSize: previewVerseNumSize,
+                      color: theme.secondary,
+                    }}
+                  >
+                    1{" "}
+                  </Text>
+                  Đức Giê-hô-va là Đấng chăn giữ tôi; tôi sẽ chẳng thiếu thốn gì.
+                </Text>
+                <Text
+                  style={{
+                    fontFamily: FONT_FAMILY.sansRegular,
+                    fontSize,
+                    lineHeight: previewLineHeight,
+                    color: theme.text,
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontFamily: FONT_FAMILY.sansBold,
+                      fontSize: previewVerseNumSize,
+                      color: theme.secondary,
+                    }}
+                  >
+                    2{" "}
+                  </Text>
+                  Ngài khiến tôi an nghỉ nơi đồng cỏ xanh tươi, dẫn tôi đến mé
+                  nước bình tịnh.
+                </Text>
+              </>
+            )}
           </View>
 
           {/* Theme mode */}
@@ -146,14 +222,19 @@ export function ReaderSettingsModal({
                   <Pressable
                     key={m}
                     onPress={() => setThemeMode(m)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
                     style={{
                       flex: 1,
-                      paddingVertical: 12,
+                      minHeight: 44,
+                      paddingVertical: 11,
+                      paddingHorizontal: 10,
                       borderRadius: 12,
                       backgroundColor: palette.background,
                       borderWidth: 2,
                       borderColor: active ? theme.secondary : palette.border,
                       alignItems: "center",
+                      justifyContent: "center",
                     }}
                   >
                     <Text
@@ -164,6 +245,68 @@ export function ReaderSettingsModal({
                       }}
                     >
                       {palette.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+
+          {/* Reading layout (Continuous vs Verse-by-verse) */}
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 12,
+            }}
+          >
+            <Text
+              style={{
+                fontFamily: FONT_FAMILY.sansSemiBold,
+                fontSize: 13,
+                color: theme.textMuted,
+              }}
+            >
+              Kiểu hiển thị
+            </Text>
+            <View
+              style={{
+                flexDirection: "row",
+                backgroundColor: theme.surfaceContainer,
+                borderRadius: 12,
+                padding: 4,
+                gap: 4,
+              }}
+            >
+              {READING_LAYOUT_OPTIONS.map((opt) => {
+                const active = readingLayout === opt.value;
+                return (
+                  <Pressable
+                    key={opt.value}
+                    onPress={() => setReadingLayout(opt.value)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    style={{
+                      minHeight: 38,
+                      paddingHorizontal: 14,
+                      paddingVertical: 9,
+                      borderRadius: 9,
+                      backgroundColor: active ? theme.card : "transparent",
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontFamily: active
+                          ? FONT_FAMILY.sansBold
+                          : FONT_FAMILY.sansMedium,
+                        fontSize: 13,
+                        color: active ? theme.primary : theme.textMuted,
+                      }}
+                    >
+                      {opt.label}
                     </Text>
                   </Pressable>
                 );
@@ -204,8 +347,8 @@ export function ReaderSettingsModal({
                 accessibilityRole="button"
                 accessibilityLabel="Giảm cỡ chữ"
                 style={{
-                  width: 40,
-                  height: 36,
+                  width: 44,
+                  height: 38,
                   borderRadius: 8,
                   backgroundColor: theme.card,
                   alignItems: "center",
@@ -232,8 +375,8 @@ export function ReaderSettingsModal({
                 accessibilityRole="button"
                 accessibilityLabel="Tăng cỡ chữ"
                 style={{
-                  width: 40,
-                  height: 36,
+                  width: 44,
+                  height: 38,
                   borderRadius: 8,
                   backgroundColor: theme.card,
                   alignItems: "center",
@@ -278,11 +421,16 @@ export function ReaderSettingsModal({
                   <Pressable
                     key={opt.label}
                     onPress={() => setLineHeightMultiplier(opt.value)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
                     style={{
+                      minHeight: 38,
                       paddingHorizontal: 14,
-                      paddingVertical: 8,
-                      borderRadius: 8,
+                      paddingVertical: 9,
+                      borderRadius: 9,
                       backgroundColor: active ? theme.card : "transparent",
+                      alignItems: "center",
+                      justifyContent: "center",
                     }}
                   >
                     <Text

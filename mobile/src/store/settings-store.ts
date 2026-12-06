@@ -1,12 +1,13 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import { ThemeMode } from "../types";
+import { ReadingLayoutMode, ThemeMode } from "../types";
 
 export interface SettingsState {
   themeMode: ThemeMode;
   fontSize: number;
   lineHeightMultiplier: number;
+  readingLayout: ReadingLayoutMode;
   reminderEnabled: boolean;
   reminderHour: number;
   reminderMinute: number;
@@ -14,6 +15,7 @@ export interface SettingsState {
   setThemeMode: (mode: ThemeMode) => void;
   setFontSize: (size: number) => void;
   setLineHeightMultiplier: (multiplier: number) => void;
+  setReadingLayout: (layout: ReadingLayoutMode) => void;
   setReminder: (enabled: boolean, hour?: number, minute?: number) => void;
 }
 
@@ -23,6 +25,7 @@ export const useSettingsStore = create<SettingsState>()(
       themeMode: "light",
       fontSize: 19,
       lineHeightMultiplier: 1.7,
+      readingLayout: "continuous",
       reminderEnabled: false,
       reminderHour: 7,
       reminderMinute: 0,
@@ -37,6 +40,7 @@ export const useSettingsStore = create<SettingsState>()(
             Math.min(2.0, Number(multiplier.toFixed(2)))
           ),
         }),
+      setReadingLayout: (readingLayout) => set({ readingLayout }),
       setReminder: (enabled, hour, minute) =>
         set((state) => ({
           reminderEnabled: enabled,

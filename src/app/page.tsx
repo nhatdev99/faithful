@@ -3,16 +3,21 @@ import Link from "next/link";
 import {
   Anchor,
   ArrowRight,
+  Ban,
   BookOpen,
   CalendarDays,
   Compass,
   Download,
+  FileText,
   Flame,
+  Gift,
   Heart,
+  HeartHandshake,
   History,
   Image as ImageIcon,
   Layers,
   Lock,
+  Server,
   Shield,
   ShieldCheck,
   Sparkles,
@@ -27,12 +32,58 @@ import {
   GODS_CARE_PILLARS,
   HERO_SCRIPTURES,
 } from "@/data/landing-scriptures";
+import {
+  SITE_DESCRIPTION,
+  SITE_NAME,
+  SITE_URL,
+  buildLandingJsonLd,
+} from "@/lib/site-config";
 
 export const metadata: Metadata = {
-  title: "Faithful — Trung Tín | Trung Tín Mỗi Ngày, Bền Đỗ Trong Ơn Chúa",
-  description:
-    "Faithful — Trung Tín là ứng dụng Kinh Thánh và Nhật ký thuộc linh cá nhân 100% offline, giúp bạn sống trung tín, bền đỗ, trông cậy và nương tựa nơi Chúa.",
+  title: {
+    absolute: SITE_NAME,
+  },
+  description: SITE_DESCRIPTION,
+  alternates: {
+    canonical: "/",
+  },
+  openGraph: {
+    type: "website",
+    locale: "vi_VN",
+    url: SITE_URL,
+    siteName: SITE_NAME,
+    title: SITE_NAME,
+    description: SITE_DESCRIPTION,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: SITE_NAME,
+    description: SITE_DESCRIPTION,
+  },
 };
+
+const NON_COMMERCIAL_HIGHLIGHTS = [
+  {
+    icon: Gift,
+    title: "Miễn phí trọn đời",
+    desc: "Không bán ứng dụng, không khóa tính năng VIP hay gói trả phí.",
+  },
+  {
+    icon: Ban,
+    title: "Không quảng cáo",
+    desc: "Không banner, không pop-up làm gián đoạn thì giờ tĩnh nguyện.",
+  },
+  {
+    icon: Lock,
+    title: "Không bán dữ liệu",
+    desc: "Ứng dụng di động lưu 100% cục bộ trên máy, không theo dõi thương mại.",
+  },
+  {
+    icon: Server,
+    title: "Minh bạch cộng đồng",
+    desc: "Mọi hỗ trợ hạ tầng (nếu có) hoàn toàn tự nguyện và không đổi đặc quyền.",
+  },
+] as const;
 
 const WALK_ICONS = [Anchor, Flame, Sun, Shield] as const;
 const CARE_ICONS = [ShieldCheck, Sparkles, Heart, Compass] as const;
@@ -89,8 +140,14 @@ const APP_FEATURES = [
 ];
 
 export default function LandingPage() {
+  const jsonLd = JSON.stringify(buildLandingJsonLd()).replace(/</g, "\\u003c");
+
   return (
     <div className="min-h-screen bg-[#f6f6ea] text-[#1b1d0e] selection:bg-[#a8812f]/20 selection:text-[#00003c]">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: jsonLd }}
+      />
       {/* Sticky Minimal Sanctuary Navigation */}
       <header className="sticky top-0 z-50 border-b border-[#c6c5d5]/45 bg-[#f6f6ea]/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-3.5 sm:px-8">
@@ -575,6 +632,80 @@ export default function LandingPage() {
         </div>
       </section>
 
+      {/* Section 5: Non-Commercial Commitment & Transparent Policies */}
+      <section
+        id="phi-thuong-mai"
+        className="mx-auto max-w-6xl scroll-mt-20 px-5 pt-16 sm:px-8"
+      >
+        <div className="rounded-3xl border border-[#a8812f]/35 bg-white p-6 shadow-sm sm:p-9">
+          <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
+            <div className="max-w-2xl">
+              <div className="inline-flex items-center gap-2 rounded-full bg-[#f5f5dc] px-3 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-[#7d5912]">
+                <HeartHandshake className="h-3.5 w-3.5 shrink-0" />
+                <span>Cam Kết Phi Thương Mại</span>
+              </div>
+              <h2 className="mt-3 font-headline text-2xl font-bold leading-tight text-[#00003c] sm:text-3xl">
+                Phục vụ cộng đồng đức tin — Miễn phí trọn đời, minh bạch hoàn
+                toàn
+              </h2>
+              <p className="mt-2.5 text-sm leading-7 text-[#464653]">
+                <strong>Faithful — Trung Tín</strong> là dự án Cơ Đốc phi lợi
+                nhuận dành cho tín hữu và Hội Thánh, không chèn quảng cáo, không
+                thu phí ẩn và không kinh doanh dữ liệu người dùng.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap gap-2.5">
+              <Link
+                href="/policies"
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#00003c] px-4 py-2.5 text-xs font-bold text-white transition-colors hover:bg-[#14145c]"
+              >
+                <span>Tuyên ngôn phi thương mại</span>
+                <ArrowRight className="h-3.5 w-3.5 text-[#e9c176]" />
+              </Link>
+              <Link
+                href="/privacy"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#c6c5d5] bg-[#f6f6ea] px-4 py-2.5 text-xs font-bold text-[#00003c] transition-colors hover:bg-[#efefd7]"
+              >
+                <Lock className="h-3.5 w-3.5 text-[#7d5912]" />
+                <span>Quyền riêng tư</span>
+              </Link>
+              <Link
+                href="/terms"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#c6c5d5] bg-[#f6f6ea] px-4 py-2.5 text-xs font-bold text-[#00003c] transition-colors hover:bg-[#efefd7]"
+              >
+                <FileText className="h-3.5 w-3.5 text-[#7d5912]" />
+                <span>Điều khoản &amp; Bản quyền</span>
+              </Link>
+            </div>
+          </div>
+
+          <div className="mt-7 grid gap-4 border-t border-[#c6c5d5]/50 pt-6 sm:grid-cols-2 lg:grid-cols-4">
+            {NON_COMMERCIAL_HIGHLIGHTS.map((item) => {
+              const Icon = item.icon;
+              return (
+                <div
+                  key={item.title}
+                  className="rounded-2xl bg-[#f6f6ea]/85 p-4"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-[#7d5912] shadow-2xs">
+                      <Icon className="h-4 w-4" strokeWidth={2} />
+                    </span>
+                    <h3 className="font-headline text-sm font-bold text-[#00003c]">
+                      {item.title}
+                    </h3>
+                  </div>
+                  <p className="mt-2 text-xs leading-5.5 text-[#464653]">
+                    {item.desc}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
       {/* Closing Benediction & Footer */}
       <footer className="bg-[#f6f6ea]">
         <div className="mx-auto max-w-4xl px-5 py-16 text-center sm:px-8">
@@ -590,19 +721,28 @@ export default function LandingPage() {
         </div>
 
         <div className="border-t border-[#c6c5d5]/55">
-          <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-5 py-7 text-xs text-[#464653] sm:flex-row sm:px-8">
-            <p className="font-semibold text-[#00003c]">
-              Faithful — Trung Tín • 2026
+          <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-5 py-7 text-xs text-[#464653] lg:flex-row sm:px-8">
+            <p className="shrink-0 whitespace-nowrap font-semibold text-[#00003c]">
+              Faithful — Trung Tín • Dự án phi thương mại • 2026
             </p>
-            <div className="flex flex-wrap items-center justify-center gap-5 font-semibold">
+            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 font-semibold lg:justify-end">
               <Link href="/install" className="hover:text-[#00003c]">
-                Hướng dẫn cài .ipa
+                Cài đặt .ipa
               </Link>
               <Link href="/app" className="hover:text-[#00003c]">
                 Bản Web
               </Link>
               <Link href="/bible" className="hover:text-[#00003c]">
-                Đọc Kinh Thánh
+                Kinh Thánh
+              </Link>
+              <Link href="/policies" className="hover:text-[#00003c]">
+                Phi thương mại
+              </Link>
+              <Link href="/privacy" className="hover:text-[#00003c]">
+                Quyền riêng tư
+              </Link>
+              <Link href="/terms" className="hover:text-[#00003c]">
+                Điều khoản
               </Link>
               <a
                 href={GITHUB_REPO_URL}

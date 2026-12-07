@@ -7,6 +7,9 @@ export async function proxy(request: NextRequest) {
   const publicRoutes = [
     "/",
     "/install",
+    "/policies",
+    "/privacy",
+    "/terms",
     "/app",
     "/bible",
     "/hymns",
@@ -33,5 +36,7 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!api|_next/static|_next/image|favicon.ico|icon.png).*)"],
+  matcher: [
+    "/((?!api|_next/static|_next/image|favicon.ico|icon.png|apple-icon.png|faithful.png|manifest.webmanifest|sitemap.xml|robots.txt|.*(?:opengraph-image|twitter-image)).*)",
+  ],
 };

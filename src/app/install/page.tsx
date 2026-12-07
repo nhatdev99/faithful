@@ -14,11 +14,30 @@ import {
   Smartphone,
 } from "lucide-react";
 import { GITHUB_RELEASES_URL } from "@/data/landing-scriptures";
+import { SITE_NAME, SITE_URL } from "@/lib/site-config";
 
 export const metadata: Metadata = {
   title: "Hướng Dẫn Cài Đặt iOS (.ipa Unsigned)",
   description:
-    "Hướng dẫn từng bước cài đặt ứng dụng Faithful — Trung Tín iOS bản unsigned .ipa từ GitHub Pre-release bằng Sideloadly, SideStore, AltStore hoặc TrollStore.",
+    "Hướng dẫn từng bước cài đặt ứng dụng Kinh Thánh phi thương mại Faithful — Trung Tín bản unsigned .ipa 100% offline từ GitHub Pre-release bằng Sideloadly, SideStore, AltStore hoặc TrollStore.",
+  alternates: {
+    canonical: "/install",
+  },
+  openGraph: {
+    type: "website",
+    locale: "vi_VN",
+    url: `${SITE_URL}/install`,
+    siteName: SITE_NAME,
+    title: "Hướng Dẫn Cài Đặt iOS (.ipa Unsigned) | Faithful — Trung Tín",
+    description:
+      "Cài đặt ứng dụng Kinh Thánh & tĩnh nguyện 100% offline, miễn phí, phi thương mại trên iPhone/iPad từ GitHub Pre-release.",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Hướng Dẫn Cài Đặt iOS (.ipa Unsigned) | Faithful — Trung Tín",
+    description:
+      "Hướng dẫn từng bước cài bản unsigned .ipa 100% offline, miễn phí trọn đời cho iPhone & iPad.",
+  },
 };
 
 const INSTALL_METHODS = [
@@ -387,6 +406,24 @@ export default function InstallIpaPage() {
             <span>Mở bản Web Faithful</span>
           </Link>
         </div>
+
+        {/* Non-Commercial Policy Links */}
+        <footer className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-[#c6c5d5]/55 pt-6 text-xs text-[#464653]">
+          <p className="font-semibold text-[#00003c]">
+            Faithful — Trung Tín • Dự án phi thương mại, miễn phí trọn đời
+          </p>
+          <div className="flex flex-wrap items-center gap-4 font-semibold">
+            <Link href="/policies" className="hover:text-[#00003c]">
+              Chính sách phi thương mại
+            </Link>
+            <Link href="/privacy" className="hover:text-[#00003c]">
+              Quyền riêng tư
+            </Link>
+            <Link href="/terms" className="hover:text-[#00003c]">
+              Điều khoản &amp; Bản quyền
+            </Link>
+          </div>
+        </footer>
       </main>
     </div>
   );

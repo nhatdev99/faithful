@@ -1,19 +1,33 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { Providers } from "@/components/Providers";
+import {
+  SITE_DESCRIPTION,
+  SITE_NAME,
+  SITE_URL,
+} from "@/lib/site-config";
+
+export const viewport: Viewport = {
+  themeColor: "#00003c",
+  colorScheme: "light",
+};
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
+  applicationName: SITE_NAME,
   title: {
+    default: SITE_NAME,
     template: "%s | Faithful — Trung Tín",
-    default: "Faithful — Trung Tín | Đọc Kinh Thánh & Đồng Hành Cùng Chúa Mỗi Ngày",
   },
-  description:
-    "Faithful — Trung Tín là không gian tĩnh nguyện và học Kinh Thánh cá nhân giúp bạn sống trung tín, bền đỗ, trông cậy và nương tựa nơi Đức Chúa Trời — Đấng che chở, quyền năng, an ủi, tâm vấn và hướng dẫn mỗi ngày.",
+  description: SITE_DESCRIPTION,
+  category: "religion",
   keywords: [
     "Faithful",
     "Trung Tín",
     "Kinh Thánh",
     "Đọc Kinh Thánh offline",
+    "Ứng dụng Kinh Thánh phi thương mại",
+    "Ứng dụng Kinh Thánh miễn phí không quảng cáo",
     "Nhật ký thuộc linh",
     "Tĩnh nguyện hằng ngày",
     "Lời Chúa",
@@ -21,24 +35,26 @@ export const metadata: Metadata = {
     "Thánh Ca",
     "Faithful iOS",
   ],
-  authors: [{ name: "Faithful — Trung Tín" }],
-  icons: {
-    icon: "/icon.png",
+  authors: [{ name: SITE_NAME, url: SITE_URL }],
+  creator: SITE_NAME,
+  publisher: SITE_NAME,
+  formatDetection: {
+    telephone: false,
+    address: false,
+    email: false,
   },
   openGraph: {
     type: "website",
     locale: "vi_VN",
-    url: "https://faithful.roncodes.site",
-    siteName: "Faithful — Trung Tín",
-    title: "Faithful — Trung Tín | Trung Tín Mỗi Ngày, Bền Đỗ Trong Ơn Chúa",
-    description:
-      "Ứng dụng Kinh Thánh và Nhật ký thuộc linh cá nhân 100% offline. Trông cậy, nương tựa và bước đi dưới sự che chở, quyền năng, an ủi và hướng dẫn của Chúa.",
+    url: SITE_URL,
+    siteName: SITE_NAME,
+    title: SITE_NAME,
+    description: SITE_DESCRIPTION,
   },
   twitter: {
     card: "summary_large_image",
-    title: "Faithful — Trung Tín | Đọc Kinh Thánh & Nhật Ký Thuộc Linh",
-    description:
-      "Trung tín mỗi ngày, bền đỗ trong Lời Chúa. Cài đặt iOS offline hoặc trải nghiệm trên web.",
+    title: SITE_NAME,
+    description: SITE_DESCRIPTION,
   },
 };
 

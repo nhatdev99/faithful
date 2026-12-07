@@ -36,6 +36,7 @@ export function formatVerseNumbers(verses: number[]): string {
 /**
  * Định dạng địa chỉ Kinh Thánh chuẩn tiếng Việt:
  * - formatBibleReference("gi", 3, 16) => "Giăng 3:16"
+ * - formatBibleReference("thi", 4, 1, 4) => "Thi Thiên 4:1–4"
  * - formatBibleReference("thi", 23, [1, 2, 3]) => "Thi Thiên 23:1–3"
  * - formatBibleReference("ro", 8, [28, 31]) => "Rô-ma 8:28, 31"
  * - formatBibleReference("thi", 23) => "Thi Thiên 23"
@@ -43,7 +44,8 @@ export function formatVerseNumbers(verses: number[]): string {
 export function formatBibleReference(
   bookId: string,
   chapter: number,
-  verses?: number | number[]
+  verses?: number | number[],
+  endVerse?: number
 ): string {
   const bookName = getBookName(bookId);
 
@@ -52,9 +54,48 @@ export function formatBibleReference(
   }
 
   if (typeof verses === "number") {
-    return verses > 0 ? `${bookName} ${chapter}:${verses}` : `${bookName} ${chapter}`;
+    if (verses <= 0) return `${bookName} ${chapter}`;
+    if (endVerse && endVerse > verses) {
+      return `${bookName} ${chapter}:${verses}–${endVerse}`;
+    }
+    return `${bookName} ${chapter}:${verses}`;
   }
 
   const versePart = formatVerseNumbers(verses);
   return versePart ? `${bookName} ${chapter}:${versePart}` : `${bookName} ${chapter}`;
+}
+
+export function formatVerseRef(ref: {
+  bookId: string;
+  chapter: number;
+  verse: number;
+  endVerse?: number;
+}): string {
+  return formatBibleReference(ref.bookId, ref.chapter, ref.verse, ref.endVerse);
+}
+
+/**
+ * Tính khoảng câu tiếp theo khi người dùng chạm vào 1 số câu ở chế độ chọn nhiều câu:
+ * - Chưa chọn gì: đặt [v, v]
+ * - Đang chọn 1 câu (start === end): chạm câu khác tạo khoảng liên tiếp [min(start, v), max(start, v)]
+ * - Đang chọn 1 khoảng nhiều câu (start < end): chạm câu mới bắt đầu lại khoảng [v, v]
+ */
+export function computeNextVerseRange(
+  currentStart: number | null,
+  currentEnd: number | null,
+  tappedVerse: number
+): { start: number; end: number } {
+  if (currentStart === null || currentEnd === null) {
+    return { start: tappedVerse, end: tappedVerse };
+  }
+  if (currentStart === currentEnd) {
+    if (tappedVerse === currentStart) {
+      return { start: tappedVerse, end: tappedVerse };
+    }
+    return {
+      start: Math.min(currentStart, tappedVerse),
+      end: Math.max(currentStart, tappedVerse),
+    };
+  }
+  return { start: tappedVerse, end: tappedVerse };
 }

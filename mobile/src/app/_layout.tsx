@@ -59,9 +59,18 @@ function AppNavigator() {
           options={{ presentation: "modal", animation: "slide_from_bottom" }}
         />
         <Stack.Screen
-          name="sermon-editor"
-          options={{ presentation: "modal", animation: "slide_from_bottom" }}
+          name="sermon/[id]"
+          options={{ animation: "slide_from_right" }}
         />
+        <Stack.Screen
+          name="sermon/edit"
+          options={{
+            presentation: "card",
+            animation: "slide_from_right",
+            gestureEnabled: false,
+          }}
+        />
+        <Stack.Screen name="sermon-editor" options={{ animation: "none" }} />
         <Stack.Screen name="backup" />
         <Stack.Screen name="journey" />
         <Stack.Screen name="bible-progress" />

@@ -625,7 +625,7 @@ export default function HomeScreen() {
                 }),
             },
             {
-              label: "Bài giảng",
+              label: "Lưu bài giảng",
               icon: ScrollText,
               onPress: () =>
                 router.push({
@@ -652,7 +652,7 @@ export default function HomeScreen() {
               >
                 <Icon size={22} color={theme.primary} strokeWidth={1.9} />
                 <Text
-                  numberOfLines={1}
+                  numberOfLines={2}
                   adjustsFontSizeToFit
                   minimumFontScale={0.82}
                   maxFontSizeMultiplier={1.1}
@@ -1267,7 +1267,7 @@ const styles = StyleSheet.create({
   quickTile: {
     flex: 1,
     paddingVertical: BUTTON_PADDING.quickTile.paddingVertical,
-    paddingHorizontal: BUTTON_PADDING.quickTile.paddingHorizontal,
+    paddingHorizontal: 4,
     minHeight: BUTTON_PADDING.quickTile.minHeight,
     borderRadius: BUTTON_PADDING.quickTile.borderRadius,
     gap: BUTTON_PADDING.quickTile.gap,
@@ -1277,7 +1277,8 @@ const styles = StyleSheet.create({
   },
   quickLabel: {
     fontFamily: FONT_FAMILY.sansSemiBold,
-    fontSize: 12,
+    fontSize: 11.5,
+    lineHeight: 15,
     textAlign: "center",
   },
   habitCard: {

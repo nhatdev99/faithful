@@ -147,7 +147,7 @@ export default function BackupScreen() {
             {[
               { label: "Câu gốc đã lưu", value: stats.verses },
               { label: "Ghi chú", value: stats.notes },
-              { label: "Bài giảng cá nhân", value: stats.sermons },
+              { label: "Bài giảng đã lưu", value: stats.sermons },
               { label: "Câu đánh dấu màu", value: stats.highlights },
               { label: "Check-in & Nhật ký", value: stats.checkins },
               { label: "Tổng số ngày đọc", value: stats.readDays },

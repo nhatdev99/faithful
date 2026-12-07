@@ -84,8 +84,8 @@ describe("Personal Spiritual Diary, Grace Shield, 66-Book Progress & Seasonal Sh
     setUserDbForTesting(userHandle.adapter);
   });
 
-  it("upgrades SQLite schema idempotently to version 3 with devotion_checkins and grace_days tables", async () => {
-    expect(USER_DB_SCHEMA_VERSION).toBe(3);
+  it("upgrades SQLite schema idempotently to version 4 with devotion_checkins, grace_days and sermon v4 columns", async () => {
+    expect(USER_DB_SCHEMA_VERSION).toBe(4);
 
     // Chạy migration lần 2 phải hoàn toàn idempotent
     await expect(
@@ -102,7 +102,7 @@ describe("Personal Spiritual Diary, Grace Shield, 66-Book Progress & Seasonal Sh
     const versionRow = await userHandle.adapter.getFirstAsync<{ value: string }>(
       "SELECT value FROM sync_meta WHERE key = 'schema_version'"
     );
-    expect(versionRow?.value).toBe("3");
+    expect(versionRow?.value).toBe("4");
   });
 
   it("matches every single mood scripture verbatim against bible_content.db", async () => {
@@ -124,8 +124,8 @@ describe("Personal Spiritual Diary, Grace Shield, 66-Book Progress & Seasonal Sh
   });
 
   it("saves, updates, and retrieves daily check-ins + unified daily diary snapshot + heatmap", async () => {
-    const today = new Date(2026, 11, 6, 9, 30, 0); // 2026-12-06 local
-    const todayKey = "2026-12-06";
+    const today = new Date();
+    const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
 
     expect(await getTodayCheckin(today)).toBeNull();
 
@@ -299,13 +299,13 @@ describe("Personal Spiritual Diary, Grace Shield, 66-Book Progress & Seasonal Sh
       today
     );
 
-    const v3 = await buildBackupPayload();
-    expect(v3.version).toBe(3);
-    expect(v3.data.devotionCheckins).toHaveLength(1);
+    const v4 = await buildBackupPayload();
+    expect(v4.version).toBe(4);
+    expect(v4.data.devotionCheckins).toHaveLength(1);
 
-    // Kiểm tra đọc lại JSON v3
-    const parsedV3 = parseAndValidateBackup(JSON.stringify(v3));
-    expect(parsedV3.data.devotionCheckins).toHaveLength(1);
+    // Kiểm tra đọc lại JSON v4
+    const parsedV4 = parseAndValidateBackup(JSON.stringify(v4));
+    expect(parsedV4.data.devotionCheckins).toHaveLength(1);
 
     // Kiểm tra tương thích ngược file sao lưu v2 (không có devotionCheckins/graceDays)
     const legacyV2 = JSON.stringify({
@@ -333,7 +333,7 @@ describe("Personal Spiritual Diary, Grace Shield, 66-Book Progress & Seasonal Sh
     await runUserDbMigrations(userHandle.adapter);
     setUserDbForTesting(userHandle.adapter);
 
-    const summary = await applyBackupPayload(parsedV3, "replace");
+    const summary = await applyBackupPayload(parsedV4, "replace");
     expect(summary.checkins).toBe(1);
     expect(await getAllDevotionCheckins()).toHaveLength(1);
   });

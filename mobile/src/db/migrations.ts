@@ -1,7 +1,7 @@
 import { generateLocalId } from "../utils/id";
 import { SqlAdapter } from "./types";
 
-export const USER_DB_SCHEMA_VERSION = 3;
+export const USER_DB_SCHEMA_VERSION = 4;
 
 async function hasColumn(
   db: SqlAdapter,
@@ -211,6 +211,17 @@ export async function runUserDbMigrations(db: SqlAdapter): Promise<void> {
       CREATE INDEX IF NOT EXISTS idx_grace_days_date_desc
         ON grace_days(grace_date DESC);
     `);
+  }
+
+  // Schema v4: Nâng cấp Lưu bài giảng (ảnh bìa, mẫu bìa, diễn giả, ngày giảng, trạng thái nháp/đã lưu, ghim, định dạng HTML WYSIWYG)
+  if (currentVersion < 4) {
+    await addColumnIfMissing(db, "sermons", "cover_image_uri", "TEXT");
+    await addColumnIfMissing(db, "sermons", "cover_preset", "TEXT");
+    await addColumnIfMissing(db, "sermons", "speaker", "TEXT NOT NULL DEFAULT ''");
+    await addColumnIfMissing(db, "sermons", "sermon_date", "TEXT");
+    await addColumnIfMissing(db, "sermons", "status", "TEXT NOT NULL DEFAULT 'published'");
+    await addColumnIfMissing(db, "sermons", "is_pinned", "INTEGER NOT NULL DEFAULT 0");
+    await addColumnIfMissing(db, "sermons", "content_format", "TEXT NOT NULL DEFAULT 'markdown'");
   }
 
   await db.runAsync(

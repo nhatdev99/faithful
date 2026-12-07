@@ -39,9 +39,14 @@ Toàn bộ dữ liệu Kinh Thánh (66 sách, 1.189 chương — Bản Truyền 
 - Tự động đổi sắc thái trang nhã theo lịch 7 kỳ lễ Đạo Tin Lành (Tân Niên, Mùa Thương Khó, Mùa Phục Sinh, Thăng Thiên & Ngũ Tuần, Lễ Cảm Tạ, Mùa Giáng Sinh) hoặc cho phép chọn thủ công.
 - Hiệu ứng đồ họa GPU mượt mà bằng `@shopify/react-native-skia` (tuyết phủ bo góc, cây thông phát sáng, tuyết rơi 3 tầng chiều sâu…) chỉ xuất hiện tinh tế ở Trang chủ (có tùy chọn *Tắt / Tinh tế / Sinh động*), giữ màn hình Đọc Kinh Thánh luôn phẳng sạch không xao nhãng.
 
-### 5. Học Lời Chúa, Ghi chép Bài giảng & Sao lưu cục bộ
-- **Bộ sưu tập Câu gốc, Ghi chú suy ngẫm & Bài giảng cá nhân** gom gọn trong tab *Học Lời Chúa*.
-- **Sao lưu & Khôi phục JSON (Schema v3)**: Đóng gói toàn bộ hồ sơ, chuỗi ngày, lịch sử đọc, đánh dấu, ghi chú, câu gốc, bài giảng, check-in tâm trạng và ngày Khiên Ân Điển thành 1 tệp JSON cục bộ (tương thích ngược hoàn toàn với các tệp sao lưu v1 và v2).
+### 5. Học Lời Chúa, Lưu bài giảng WYSIWYG & Sao lưu cục bộ
+- **Lưu bài giảng chuyên biệt (WYSIWYG + Ảnh bìa + Trang đọc Blog)**:
+  - Trình soạn thảo trực quan thuần native (`react-native-enriched-html`) trên tuyến toàn màn hình `/sermon/edit` chống tắt nhầm, có thanh công cụ cố định bám sát bàn phím (tiêu đề, đậm/nghiêng/gạch chân, màu chữ & tô sáng, danh sách hộp kiểm, trích dẫn, chèn ảnh minh họa).
+  - Hỗ trợ **trích dẫn một lần nhiều câu Kinh Thánh liên tiếp** (vd: *Thi Thiên 4:1–4*), chọn **mẫu dàn ý bài giảng**, **nhập nhanh từ tệp (`.txt`, `.md`, `.html`)** hoặc dán từ bộ nhớ tạm.
+  - **Tự động lưu bản nháp phục hồi**, phân loại *Đã lưu / Bản nháp / Đã ghim*, chọn & cắt **ảnh bìa 16:9** bằng `PhotoCropModal` (hoặc 6 bìa nghệ thuật sẵn có).
+  - **Trang đọc Blog (`/sermon/[id]`)** dễ đọc với ảnh bìa tràn viền, thanh tiến độ đọc, chỉnh cỡ chữ `A-/A+`, mục lục tự sinh, thẻ Kinh Thánh nền tảng mở popup offline và xuất bài sang `.html` / `.md` / `.txt`.
+- **Bộ sưu tập Câu gốc & Ghi chú suy ngẫm** gom gọn trong tab *Học Lời Chúa*.
+- **Sao lưu & Khôi phục JSON (Schema v4)**: Đóng gói toàn bộ hồ sơ, chuỗi ngày, lịch sử đọc, đánh dấu, ghi chú, câu gốc, bài giảng (kèm ảnh bìa, diễn giả, trạng thái nháp/ghim), check-in tâm trạng và ngày Khiên Ân Điển thành 1 tệp JSON cục bộ (tương thích ngược hoàn toàn với các tệp sao lưu v1, v2 và v3).
 
 ---
 

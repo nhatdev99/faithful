@@ -891,7 +891,7 @@ export default function JourneyScreen() {
                 </View>
               ) : null}
 
-              {/* 5. Bài giảng */}
+              {/* 5. Bài giảng đã lưu */}
               {snapshot && snapshot.sermons.length > 0 ? (
                 <View style={styles.diaryListGroup}>
                   <View style={styles.diaryBlockHeader}>
@@ -899,7 +899,7 @@ export default function JourneyScreen() {
                     <Text
                       style={[styles.diaryBlockTitle, { color: theme.primary }]}
                     >
-                      Bài giảng ({snapshot.sermons.length})
+                      Bài giảng đã lưu ({snapshot.sermons.length})
                     </Text>
                   </View>
                   {snapshot.sermons.map((sermon) => (
@@ -907,7 +907,7 @@ export default function JourneyScreen() {
                       key={sermon.id}
                       onPress={() =>
                         router.push({
-                          pathname: "/sermon-editor",
+                          pathname: "/sermon/[id]",
                           params: { id: sermon.id },
                         })
                       }

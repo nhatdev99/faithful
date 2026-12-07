@@ -404,7 +404,7 @@ describe("5. Bible Reader State Integrity (ZERO Verse Jump) & SQLite Schema v2",
   it("initializes Schema v3 sync_meta, deterministic streak calculation, and v1/v2/v3 backup compatibility", async () => {
     const schemaVer = await getSyncMetaValue(userHandle.adapter, "schema_version");
     const deviceId = await getSyncMetaValue(userHandle.adapter, "device_id");
-    expect(schemaVer).toBe("3");
+    expect(schemaVer).toBe("4");
     expect(deviceId).toMatch(/^dev_/);
 
     // Deterministic streak calculation from reading dates
@@ -417,10 +417,10 @@ describe("5. Bible Reader State Integrity (ZERO Verse Jump) & SQLite Schema v2",
     expect(s.totalReadDays).toBe(5);
     expect(s.todayReadCompleted).toBe(true);
 
-    // Backup v3 exports version=3 with deviceId
-    const v3 = await buildBackupPayload();
-    expect(v3.version).toBe(3);
-    expect(v3.deviceId).toBe(deviceId);
+    // Backup v4 exports version=4 with deviceId
+    const v4 = await buildBackupPayload();
+    expect(v4.version).toBe(4);
+    expect(v4.deviceId).toBe(deviceId);
 
     // Legacy v1 backup still parses & restores cleanly
     const legacyV1 = parseAndValidateBackup(

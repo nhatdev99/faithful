@@ -82,9 +82,9 @@ const APP_FEATURES = [
   },
   {
     icon: Lock,
-    title: "Riêng Tư Tuyệt Đối & Sao Lưu JSON",
+    title: "Lưu Bài Giảng Chuẩn Blog & Sao Lưu Riêng Tư",
     description:
-      "Không quảng cáo, không theo dõi, không cần tài khoản. Toàn bộ nhật ký và ghi chú thuộc linh thuộc toàn quyền sở hữu của bạn với tính năng xuất/nhập tệp sao lưu an toàn.",
+      "Lưu giữ bài giảng với trình trình bày trực quan, ảnh bìa riêng, trích dẫn nhiều câu Kinh Thánh cùng lúc (vd: Thi Thiên 4:1–4) và trang đọc dạng blog thoáng mắt. Hoàn toàn riêng tư, không quảng cáo, xuất/nhập tệp sao lưu dễ dàng.",
   },
 ];
 

@@ -60,7 +60,7 @@ export async function buildBackupPayload(): Promise<BackupPayload> {
 
   return {
     app: "trung-tin-offline",
-    version: 3,
+    version: 4,
     exportedAt: new Date().toISOString(),
     deviceId: deviceId ?? undefined,
     data: {
@@ -78,7 +78,7 @@ export async function buildBackupPayload(): Promise<BackupPayload> {
 }
 
 /**
- * Kiểm tra tính hợp lệ của dữ liệu đọc từ tệp sao lưu (tương thích ngược v1, v2 và v3).
+ * Kiểm tra tính hợp lệ của dữ liệu đọc từ tệp sao lưu (tương thích ngược v1, v2, v3 và v4).
  */
 export function parseAndValidateBackup(rawText: string): BackupPayload {
   let parsed: unknown;
@@ -95,7 +95,8 @@ export function parseAndValidateBackup(rawText: string): BackupPayload {
     candidate.app !== "trung-tin-offline" ||
     (candidate.version !== 1 &&
       candidate.version !== 2 &&
-      candidate.version !== 3) ||
+      candidate.version !== 3 &&
+      candidate.version !== 4) ||
     !candidate.data
   ) {
     throw new Error("Tệp này không phải bản sao lưu của ứng dụng Trung Tín.");
@@ -235,12 +236,24 @@ export async function applyBackupPayload(
 
     for (const sermon of data.sermons) {
       await db.runAsync(
-        `INSERT OR REPLACE INTO sermons (id, title, description, content, verse_references_json, tags_json, created_at, updated_at, deleted_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
+        `INSERT OR REPLACE INTO sermons (
+           id, title, description, content, content_format,
+           cover_image_uri, cover_preset, speaker, sermon_date,
+           status, is_pinned, verse_references_json, tags_json,
+           created_at, updated_at, deleted_at
+         )
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
         sermon.id,
         sermon.title,
-        sermon.description,
-        sermon.content,
+        sermon.description ?? "",
+        sermon.content ?? "",
+        sermon.contentFormat ?? "markdown",
+        sermon.coverImageUri ?? null,
+        sermon.coverPreset ?? null,
+        sermon.speaker ?? "",
+        sermon.sermonDate ?? null,
+        sermon.status ?? "published",
+        sermon.isPinned ? 1 : 0,
         JSON.stringify(sermon.verseReferences ?? []),
         JSON.stringify(sermon.tags ?? []),
         sermon.createdAt,

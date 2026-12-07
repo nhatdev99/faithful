@@ -1,6 +1,6 @@
 import { FlashList } from "@shopify/flash-list";
 import { ArrowLeft, Check, ChevronRight, X } from "lucide-react-native";
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Modal,
   Pressable,
@@ -16,10 +16,20 @@ import {
   getBooksByTestament,
 } from "../../constants/book-index";
 import { FONT_FAMILY } from "../../constants/theme";
-import { getVerseCountInChapter } from "../../services/bible-service";
-import { BookMeta } from "../../types";
+import {
+  getVerseCountInChapter,
+  getVersesRange,
+} from "../../services/bible-service";
+import { BookMeta, Verse } from "../../types";
+import {
+  computeNextVerseRange,
+  formatBibleReference,
+} from "../../utils/reference-formatter";
+import { AppButton } from "../ui/AppButton";
 import { AppPressable } from "../ui/AppPressable";
 import { useTheme } from "../ui/ThemeContext";
+
+export { computeNextVerseRange };
 
 interface BookChapterModalProps {
   visible: boolean;
@@ -27,9 +37,18 @@ interface BookChapterModalProps {
   currentBookId: string;
   currentChapter: number;
   currentVerse?: number;
-  /** Nếu bật true, sau khi chọn chương sẽ hiển thị thêm lưới chọn số câu (dùng cho Ghi chú & Bài giảng) */
+  /** Nếu bật true, sau khi chọn chương sẽ hiển thị thêm lưới chọn số câu (dùng cho Ghi chú & Lưu bài giảng) */
   selectVerse?: boolean;
-  onSelect: (bookId: string, chapter: number, verse?: number) => void;
+  /** Nếu bật true, cho phép chọn 1 câu hoặc cả khoảng nhiều câu liên tiếp (vd: Thi Thiên 4:1–4) */
+  selectVerseRange?: boolean;
+  /** Nhãn tùy chỉnh cho nút xác nhận khi ở chế độ chọn khoảng nhiều câu */
+  confirmLabel?: string;
+  onSelect: (
+    bookId: string,
+    chapter: number,
+    verse?: number,
+    endVerse?: number
+  ) => void;
 }
 
 type Step = "book" | "chapter" | "verse";
@@ -54,11 +73,15 @@ export function BookChapterModal({
   currentChapter,
   currentVerse,
   selectVerse = false,
+  selectVerseRange = false,
+  confirmLabel,
   onSelect,
 }: BookChapterModalProps) {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
   const { width: screenWidth } = useWindowDimensions();
+
+  const shouldPickVerse = selectVerse || selectVerseRange;
 
   const currentMeta = getBookMeta(currentBookId);
   const [testament, setTestament] = useState<"old" | "new">(
@@ -69,6 +92,11 @@ export function BookChapterModal({
   const [pickedChapter, setPickedChapter] = useState<number>(currentChapter);
   const [verseCount, setVerseCount] = useState<number>(30);
 
+  // Trạng thái chọn 1 câu hoặc nhiều câu liên tiếp (vd: Thi Thiên 4:1–4)
+  const [rangeStart, setRangeStart] = useState<number | null>(null);
+  const [rangeEnd, setRangeEnd] = useState<number | null>(null);
+  const [previewVerses, setPreviewVerses] = useState<Verse[]>([]);
+
   const tileSize = useMemo(() => computeGridTileSize(screenWidth), [screenWidth]);
 
   const handleModalShow = () => {
@@ -76,19 +104,47 @@ export function BookChapterModal({
     setTestament(meta?.testament ?? "old");
     setPickedBookId(currentBookId);
     setPickedChapter(currentChapter);
+    setRangeStart(null);
+    setRangeEnd(null);
+    setPreviewVerses([]);
     setStep("book");
   };
+
+  useEffect(() => {
+    if (!visible || !selectVerseRange || step !== "verse" || rangeStart === null) {
+      return;
+    }
+
+    let active = true;
+    const upper = rangeEnd && rangeEnd >= rangeStart ? rangeEnd : rangeStart;
+    void getVersesRange(pickedBookId, pickedChapter, rangeStart, upper).then(
+      (rows) => {
+        if (active) setPreviewVerses(rows);
+      }
+    );
+
+    return () => {
+      active = false;
+    };
+  }, [visible, selectVerseRange, step, pickedBookId, pickedChapter, rangeStart, rangeEnd]);
+
+  const activePreviewVerses =
+    visible && selectVerseRange && step === "verse" && rangeStart !== null
+      ? previewVerses
+      : [];
 
   const books = useMemo(() => getBooksByTestament(testament), [testament]);
   const pickedBook = getBookMeta(pickedBookId);
 
   const handlePickBook = (book: BookMeta) => {
     setPickedBookId(book.bookId);
+    setRangeStart(null);
+    setRangeEnd(null);
     setStep("chapter");
   };
 
   const handlePickChapter = async (ch: number) => {
-    if (!selectVerse) {
+    if (!shouldPickVerse) {
       onSelect(pickedBookId, ch);
       onClose();
       return;
@@ -97,21 +153,49 @@ export function BookChapterModal({
     setPickedChapter(ch);
     const maxV = await getVerseCountInChapter(pickedBookId, ch);
     setVerseCount(Math.max(1, maxV));
+    setRangeStart(null);
+    setRangeEnd(null);
     setStep("verse");
   };
 
   const handlePickVerse = (v: number) => {
-    onSelect(pickedBookId, pickedChapter, v);
+    if (!selectVerseRange) {
+      onSelect(pickedBookId, pickedChapter, v);
+      onClose();
+      return;
+    }
+
+    const next = computeNextVerseRange(rangeStart, rangeEnd, v);
+    setRangeStart(next.start);
+    setRangeEnd(next.end);
+  };
+
+  const handleConfirmRange = () => {
+    if (rangeStart === null) return;
+    const end = rangeEnd && rangeEnd > rangeStart ? rangeEnd : undefined;
+    onSelect(pickedBookId, pickedChapter, rangeStart, end);
     onClose();
   };
 
   const handleBack = () => {
     if (step === "verse") {
+      setRangeStart(null);
+      setRangeEnd(null);
       setStep("chapter");
     } else if (step === "chapter") {
       setStep("book");
     }
   };
+
+  const selectedRefLabel =
+    rangeStart !== null
+      ? formatBibleReference(
+          pickedBookId,
+          pickedChapter,
+          rangeStart,
+          rangeEnd && rangeEnd > rangeStart ? rangeEnd : undefined
+        )
+      : null;
 
   const headerTitle =
     step === "book"
@@ -329,42 +413,160 @@ export function BookChapterModal({
               })}
             </ScrollView>
           ) : (
-            <ScrollView contentContainerStyle={styles.gridContent}>
-              {Array.from({ length: verseCount }, (_, idx) => idx + 1).map(
-                (v) => {
-                  const isCurrent =
-                    pickedBookId === currentBookId &&
-                    pickedChapter === currentChapter &&
-                    v === currentVerse;
-                  return (
-                    <AppPressable
-                      key={v}
-                      onPress={() => handlePickVerse(v)}
-                      haptic="selection"
+            <View style={styles.verseStepContainer}>
+              {selectVerseRange ? (
+                <View
+                  style={[
+                    styles.rangeHintBar,
+                    {
+                      backgroundColor: theme.surfaceLow,
+                      borderBottomColor: theme.borderSubtle,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.rangeHintText, { color: theme.textMuted }]}>
+                    {rangeStart === null
+                      ? "Chạm 1 câu để chọn câu đơn, hoặc chạm thêm câu cuối để chọn cả đoạn (vd: 1 → 4)."
+                      : rangeEnd && rangeEnd > rangeStart
+                        ? `Đang chọn ${rangeEnd - rangeStart + 1} câu liên tiếp (${selectedRefLabel}). Chạm câu khác để chọn lại.`
+                        : `Đang chọn ${selectedRefLabel}. Chạm thêm câu kết thúc để chọn nhiều câu, hoặc bấm xác nhận.`}
+                  </Text>
+                </View>
+              ) : null}
+
+              <ScrollView
+                style={styles.verseScroll}
+                contentContainerStyle={styles.gridContent}
+              >
+                {Array.from({ length: verseCount }, (_, idx) => idx + 1).map(
+                  (v) => {
+                    const isEdge =
+                      selectVerseRange &&
+                      rangeStart !== null &&
+                      (v === rangeStart || v === rangeEnd);
+                    const isInRange =
+                      selectVerseRange &&
+                      rangeStart !== null &&
+                      rangeEnd !== null &&
+                      v > rangeStart &&
+                      v < rangeEnd;
+                    const isCurrentSingle =
+                      !selectVerseRange &&
+                      pickedBookId === currentBookId &&
+                      pickedChapter === currentChapter &&
+                      v === currentVerse;
+
+                    const tileBg =
+                      isEdge || isCurrentSingle
+                        ? theme.primary
+                        : isInRange
+                          ? theme.secondarySoft
+                          : theme.surfaceContainer;
+                    const tileColor =
+                      isEdge || isCurrentSingle
+                        ? theme.onPrimary
+                        : isInRange
+                          ? theme.primary
+                          : theme.text;
+
+                    return (
+                      <AppPressable
+                        key={v}
+                        onPress={() => handlePickVerse(v)}
+                        haptic="selection"
+                        accessibilityRole="button"
+                        accessibilityLabel={`Câu ${v}`}
+                        style={[
+                          styles.gridTile,
+                          {
+                            width: tileSize,
+                            height: tileSize,
+                            backgroundColor: tileBg,
+                            borderWidth: isInRange ? 1 : 0,
+                            borderColor: theme.secondary,
+                          },
+                        ]}
+                      >
+                        <Text style={[styles.gridTileText, { color: tileColor }]}>
+                          {v}
+                        </Text>
+                      </AppPressable>
+                    );
+                  }
+                )}
+              </ScrollView>
+
+              {selectVerseRange ? (
+                <View
+                  style={[
+                    styles.rangeFooter,
+                    {
+                      backgroundColor: theme.card,
+                      borderTopColor: theme.borderSubtle,
+                    },
+                  ]}
+                >
+                  {activePreviewVerses.length > 0 ? (
+                    <ScrollView
                       style={[
-                        styles.gridTile,
+                        styles.previewStrip,
                         {
-                          width: tileSize,
-                          height: tileSize,
-                          backgroundColor: isCurrent
-                            ? theme.secondary
-                            : theme.surfaceContainer,
+                          backgroundColor: theme.surfaceLow,
+                          borderColor: theme.borderSubtle,
                         },
                       ]}
+                      contentContainerStyle={styles.previewStripContent}
                     >
                       <Text
                         style={[
-                          styles.gridTileText,
-                          { color: isCurrent ? theme.onSecondary : theme.text },
+                          styles.previewRefLabel,
+                          { color: theme.secondary },
                         ]}
                       >
-                        {v}
+                        {selectedRefLabel}
                       </Text>
-                    </AppPressable>
-                  );
-                }
-              )}
-            </ScrollView>
+                      <Text
+                        style={[styles.previewBody, { color: theme.text }]}
+                      >
+                        {activePreviewVerses
+                          .map((item) =>
+                            activePreviewVerses.length > 1
+                              ? `${item.verse} ${item.text.replace(/\s+/g, " ").trim()}`
+                              : item.text.replace(/\s+/g, " ").trim()
+                          )
+                          .join(" ")}
+                      </Text>
+                    </ScrollView>
+                  ) : null}
+
+                  <View style={styles.rangeFooterActions}>
+                    {rangeStart !== null ? (
+                      <AppButton
+                        label="Chọn lại"
+                        variant="soft"
+                        size="sm"
+                        onPress={() => {
+                          setRangeStart(null);
+                          setRangeEnd(null);
+                        }}
+                        style={styles.resetBtn}
+                      />
+                    ) : null}
+                    <AppButton
+                      label={
+                        selectedRefLabel
+                          ? `${confirmLabel ?? "Chọn"} • ${selectedRefLabel}`
+                          : "Hãy chọn ít nhất 1 câu"
+                      }
+                      size="sm"
+                      disabled={rangeStart === null}
+                      onPress={handleConfirmRange}
+                      style={styles.confirmBtn}
+                    />
+                  </View>
+                </View>
+              ) : null}
+            </View>
           )}
         </View>
       </View>
@@ -381,7 +583,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   sheet: {
-    height: "82%",
+    height: "84%",
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     overflow: "hidden",
@@ -484,6 +686,22 @@ const styles = StyleSheet.create({
     fontFamily: FONT_FAMILY.sansMedium,
     fontSize: 13,
   },
+  verseStepContainer: {
+    flex: 1,
+  },
+  verseScroll: {
+    flex: 1,
+  },
+  rangeHintBar: {
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+  },
+  rangeHintText: {
+    fontFamily: FONT_FAMILY.sansMedium,
+    fontSize: 12.5,
+    lineHeight: 18,
+  },
   gridContent: {
     padding: GRID_PADDING,
     flexDirection: "row",
@@ -498,5 +716,41 @@ const styles = StyleSheet.create({
   gridTileText: {
     fontFamily: FONT_FAMILY.sansBold,
     fontSize: 16,
+  },
+  rangeFooter: {
+    borderTopWidth: 1,
+    paddingHorizontal: 18,
+    paddingTop: 12,
+    paddingBottom: 4,
+    gap: 10,
+  },
+  previewStrip: {
+    maxHeight: 108,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  previewStripContent: {
+    padding: 12,
+    gap: 4,
+  },
+  previewRefLabel: {
+    fontFamily: FONT_FAMILY.sansBold,
+    fontSize: 12,
+  },
+  previewBody: {
+    fontFamily: FONT_FAMILY.serifItalic,
+    fontSize: 13.5,
+    lineHeight: 20,
+  },
+  rangeFooterActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  resetBtn: {
+    minWidth: 92,
+  },
+  confirmBtn: {
+    flex: 1,
   },
 });

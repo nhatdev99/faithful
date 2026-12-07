@@ -21,6 +21,7 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { SermonCoverBanner } from "../../components/sermon/SermonCoverBanner";
 import { AppPressable } from "../../components/ui/AppPressable";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { FormattedText } from "../../components/ui/FormattedText";
@@ -34,7 +35,11 @@ import {
   removeHighlightById,
 } from "../../services/highlight-service";
 import { deleteNote, getNotes } from "../../services/note-service";
-import { deleteSermon, getSermons } from "../../services/sermon-service";
+import {
+  deleteSermon,
+  getSermons,
+  toggleSermonPin,
+} from "../../services/sermon-service";
 import {
   deleteVerseCollection,
   getVerseCollections,
@@ -50,15 +55,27 @@ import {
 } from "../../types";
 import { formatShortDateVi } from "../../utils/date-format";
 import { formatBibleReference } from "../../utils/reference-formatter";
+import {
+  computeReadingMetrics,
+  htmlToPlainText,
+} from "../../utils/sermon-content";
 import { normalizeVietnamese } from "../../utils/vietnamese-normalize";
 
 type StudyTab = "verses" | "notes" | "sermons" | "highlights";
+type SermonFilter = "all" | "published" | "draft" | "pinned";
 
 const STUDY_TABS: { id: StudyTab; label: string }[] = [
   { id: "verses", label: "Câu gốc" },
   { id: "notes", label: "Ghi chú" },
   { id: "sermons", label: "Bài giảng" },
   { id: "highlights", label: "Đánh dấu" },
+];
+
+const SERMON_FILTERS: { id: SermonFilter; label: string }[] = [
+  { id: "all", label: "Tất cả" },
+  { id: "published", label: "Đã lưu" },
+  { id: "draft", label: "Bản nháp" },
+  { id: "pinned", label: "Đã ghim" },
 ];
 
 export default function StudyScreen() {
@@ -93,6 +110,7 @@ export default function StudyScreen() {
   const [selectedColor, setSelectedColor] = useState<HighlightColorId | "all">(
     "all"
   );
+  const [sermonFilter, setSermonFilter] = useState<SermonFilter>("all");
 
   const [verses, setVerses] = useState<VerseCollection[]>([]);
   const [notes, setNotes] = useState<Note[]>([]);
@@ -168,14 +186,17 @@ export default function StudyScreen() {
   }, [notes, normalizedQuery]);
 
   const filteredSermons = useMemo(() => {
-    if (!normalizedQuery) return sermons;
     return sermons.filter((s) => {
+      if (sermonFilter === "published" && s.status !== "published") return false;
+      if (sermonFilter === "draft" && s.status !== "draft") return false;
+      if (sermonFilter === "pinned" && !s.isPinned) return false;
+      if (!normalizedQuery) return true;
       const hay = normalizeVietnamese(
-        `${s.title} ${s.description} ${s.content} ${s.tags.join(" ")}`
+        `${s.title} ${s.description} ${s.speaker} ${htmlToPlainText(s.content)} ${s.tags.join(" ")}`
       );
       return hay.includes(normalizedQuery);
     });
-  }, [sermons, normalizedQuery]);
+  }, [sermons, sermonFilter, normalizedQuery]);
 
   const filteredHighlights = useMemo(() => {
     return highlights.filter((h) => {
@@ -218,6 +239,12 @@ export default function StudyScreen() {
     showToast(pinned ? "Đã ghim lên đầu" : "Đã bỏ ghim", "info");
   };
 
+  const handleToggleSermonPin = async (id: string) => {
+    const pinned = await toggleSermonPin(id);
+    bumpDomain("sermons");
+    showToast(pinned ? "Đã ghim bài giảng lên đầu" : "Đã bỏ ghim bài giảng", "info");
+  };
+
   const confirmDelete = (title: string, onConfirm: () => Promise<void>) => {
     Alert.alert(title, "Thao tác này không thể hoàn tác.", [
       { text: "Hủy", style: "cancel" },
@@ -233,7 +260,7 @@ export default function StudyScreen() {
 
   const handleCreatePrimary = () => {
     if (activeTab === "sermons") {
-      router.push("/sermon-editor");
+      router.push("/sermon/edit");
     } else if (activeTab === "notes") {
       router.push("/note-editor");
     } else {
@@ -260,9 +287,9 @@ export default function StudyScreen() {
               "Ghi lại suy ngẫm cá nhân gắn liền với từng câu Kinh Thánh.",
           },
           {
-            label: "Bài giảng",
+            label: "Lưu bài giảng",
             description:
-              "Sổ soạn và lưu trữ bài giảng cá nhân kèm danh sách câu Kinh Thánh liên quan.",
+              "Lưu giữ và trình bày bài giảng cá nhân với ảnh bìa, trích dẫn nhiều câu Kinh Thánh và giao diện đọc dạng blog dễ hiểu.",
           },
           {
             label: "Đánh dấu",
@@ -278,14 +305,14 @@ export default function StudyScreen() {
               accessibilityRole="button"
               accessibilityLabel={
                 activeTab === "sermons"
-                  ? "Tạo bài giảng mới"
+                  ? "Lưu bài giảng mới"
                   : "Tạo ghi chú mới"
               }
               style={[styles.addBtn, { backgroundColor: theme.primary }]}
             >
               <Plus size={16} color={theme.onPrimary} />
               <Text style={[styles.addBtnText, { color: theme.onPrimary }]}>
-                Thêm
+                {activeTab === "sermons" ? "Lưu bài" : "Thêm"}
               </Text>
             </AppPressable>
           ) : null
@@ -403,6 +430,44 @@ export default function StudyScreen() {
                     ]}
                   >
                     {name}
+                  </Text>
+                </AppPressable>
+              );
+            })}
+          </ScrollView>
+        </View>
+      ) : null}
+
+      {activeTab === "sermons" ? (
+        <View style={styles.filterWrap}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.filterScroll}
+          >
+            {SERMON_FILTERS.map((f) => {
+              const active = sermonFilter === f.id;
+              return (
+                <AppPressable
+                  key={f.id}
+                  onPress={() => setSermonFilter(f.id)}
+                  haptic="selection"
+                  style={[
+                    styles.filterChip,
+                    {
+                      backgroundColor: active
+                        ? theme.primary
+                        : theme.surfaceLow,
+                    },
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.filterChipText,
+                      { color: active ? theme.onPrimary : theme.textMuted },
+                    ]}
+                  >
+                    {f.label}
                   </Text>
                 </AppPressable>
               );
@@ -685,75 +750,194 @@ export default function StudyScreen() {
             ListEmptyComponent={
               <EmptyState
                 icon={<ScrollText size={24} color={theme.secondary} />}
-                title="Bạn chưa có bài giảng nào."
-                actionLabel="Soạn bài giảng"
-                onAction={() => router.push("/sermon-editor")}
+                title={
+                  sermonFilter === "draft"
+                    ? "Bạn chưa có bản nháp bài giảng nào."
+                    : sermonFilter === "pinned"
+                      ? "Bạn chưa ghim bài giảng nào."
+                      : "Bạn chưa lưu bài giảng nào."
+                }
+                actionLabel="Lưu bài giảng"
+                onAction={() => router.push("/sermon/edit")}
               />
             }
-            renderItem={({ item }) => (
-              <AppPressable
-                pressedScale={0.985}
-                onPress={() =>
-                  router.push({
-                    pathname: "/sermon-editor",
-                    params: { id: item.id },
-                  })
-                }
-                style={[
-                  styles.itemCard,
-                  {
-                    backgroundColor: theme.card,
-                    borderColor: theme.borderSubtle,
-                  },
-                ]}
-              >
-                <View style={styles.rowBetweenGap}>
-                  <Text
-                    numberOfLines={1}
-                    style={[styles.cardHeading, { color: theme.primary }]}
-                  >
-                    {item.title}
-                  </Text>
-                  <AppPressable
-                    onPress={() =>
-                      confirmDelete("Xóa bài giảng này?", async () => {
-                        await deleteSermon(item.id);
-                        bumpDomain("sermons");
-                        showToast("Đã xóa bài giảng", "info");
-                      })
-                    }
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                    accessibilityRole="button"
-                    accessibilityLabel="Xóa bài giảng"
-                    style={styles.trashBtn}
-                  >
-                    <Trash2 size={16} color={theme.destructive} />
-                  </AppPressable>
-                </View>
+            renderItem={({ item }) => {
+              const hasCover = Boolean(item.coverImageUri || item.coverPreset);
+              const excerpt =
+                item.description || htmlToPlainText(item.content);
+              const metrics = computeReadingMetrics(item.content);
+              return (
+                <AppPressable
+                  pressedScale={0.985}
+                  onPress={() =>
+                    router.push({
+                      pathname: "/sermon/[id]",
+                      params: { id: item.id },
+                    })
+                  }
+                  style={[
+                    styles.sermonCard,
+                    {
+                      backgroundColor: theme.card,
+                      borderColor: theme.borderSubtle,
+                    },
+                  ]}
+                >
+                  {hasCover ? (
+                    <SermonCoverBanner
+                      coverImageUri={item.coverImageUri}
+                      coverPreset={item.coverPreset}
+                      height={138}
+                      bottomScrim
+                    >
+                      <View style={styles.coverBadgesRow}>
+                        {item.status === "draft" ? (
+                          <View style={styles.coverDraftBadge}>
+                            <Text style={styles.coverBadgeText}>Bản nháp</Text>
+                          </View>
+                        ) : null}
+                        {item.isPinned ? (
+                          <View style={styles.coverPinBadge}>
+                            <Pin size={11} color="#00003c" />
+                            <Text style={styles.coverPinBadgeText}>Đã ghim</Text>
+                          </View>
+                        ) : null}
+                      </View>
+                    </SermonCoverBanner>
+                  ) : null}
 
-                {item.description ? (
-                  <Text
-                    numberOfLines={2}
-                    style={[styles.sermonDesc, { color: theme.textMuted }]}
-                  >
-                    {item.description}
-                  </Text>
-                ) : (
-                  <FormattedText content={item.content} maxLines={2} />
-                )}
+                  <View style={styles.sermonCardBody}>
+                    {!hasCover && (item.status === "draft" || item.isPinned) ? (
+                      <View style={styles.inlineBadgesRow}>
+                        {item.status === "draft" ? (
+                          <View
+                            style={[
+                              styles.inlineBadge,
+                              { backgroundColor: theme.surfaceContainer },
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.inlineBadgeText,
+                                { color: theme.primary },
+                              ]}
+                            >
+                              Bản nháp
+                            </Text>
+                          </View>
+                        ) : null}
+                        {item.isPinned ? (
+                          <View
+                            style={[
+                              styles.inlineBadge,
+                              { backgroundColor: theme.secondarySoft },
+                            ]}
+                          >
+                            <Pin size={11} color={theme.secondary} />
+                            <Text
+                              style={[
+                                styles.inlineBadgeText,
+                                { color: theme.secondary },
+                              ]}
+                            >
+                              Đã ghim
+                            </Text>
+                          </View>
+                        ) : null}
+                      </View>
+                    ) : null}
 
-                <View style={styles.cardFooter}>
-                  <Text style={[styles.refBold, { color: theme.secondary }]}>
-                    {item.verseReferences.length > 0
-                      ? `${item.verseReferences.length} câu Kinh Thánh`
-                      : "Bài giảng cá nhân"}
-                  </Text>
-                  <Text style={[styles.dateText, { color: theme.textSubtle }]}>
-                    {formatShortDateVi(item.updatedAt)}
-                  </Text>
-                </View>
-              </AppPressable>
-            )}
+                    <Text
+                      numberOfLines={2}
+                      style={[styles.sermonHeading, { color: theme.primary }]}
+                    >
+                      {item.title}
+                    </Text>
+
+                    {excerpt ? (
+                      <Text
+                        numberOfLines={2}
+                        style={[styles.sermonDesc, { color: theme.textMuted }]}
+                      >
+                        {excerpt}
+                      </Text>
+                    ) : null}
+
+                    <View style={styles.sermonFooterRow}>
+                      <View style={styles.sermonMetaCol}>
+                        <Text
+                          numberOfLines={1}
+                          style={[styles.refBold, { color: theme.secondary }]}
+                        >
+                          {[
+                            item.speaker || null,
+                            item.verseReferences.length > 0
+                              ? `${item.verseReferences.length} phân đoạn`
+                              : null,
+                            `~${metrics.readMinutes} phút đọc`,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </Text>
+                        <Text
+                          style={[styles.dateText, { color: theme.textSubtle }]}
+                        >
+                          {item.sermonDate || formatShortDateVi(item.updatedAt)}
+                        </Text>
+                      </View>
+
+                      <View style={styles.cardActions}>
+                        <AppPressable
+                          onPress={() => void handleToggleSermonPin(item.id)}
+                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                          accessibilityRole="button"
+                          accessibilityLabel={
+                            item.isPinned ? "Bỏ ghim bài giảng" : "Ghim bài giảng"
+                          }
+                          style={styles.smallActionBtn}
+                        >
+                          <Pin
+                            size={15}
+                            color={
+                              item.isPinned ? theme.secondary : theme.textSubtle
+                            }
+                          />
+                        </AppPressable>
+                        <AppPressable
+                          onPress={() =>
+                            router.push({
+                              pathname: "/sermon/edit",
+                              params: { id: item.id },
+                            })
+                          }
+                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                          accessibilityRole="button"
+                          accessibilityLabel="Chỉnh sửa bài giảng"
+                          style={styles.smallActionBtn}
+                        >
+                          <PenLine size={15} color={theme.primary} />
+                        </AppPressable>
+                        <AppPressable
+                          onPress={() =>
+                            confirmDelete("Xóa bài giảng này?", async () => {
+                              await deleteSermon(item.id);
+                              bumpDomain("sermons");
+                              showToast("Đã xóa bài giảng", "info");
+                            })
+                          }
+                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                          accessibilityRole="button"
+                          accessibilityLabel="Xóa bài giảng"
+                          style={styles.smallActionBtn}
+                        >
+                          <Trash2 size={15} color={theme.destructive} />
+                        </AppPressable>
+                      </View>
+                    </View>
+                  </View>
+                </AppPressable>
+              );
+            }}
           />
         ) : (
           <FlashList
@@ -1009,9 +1193,83 @@ const styles = StyleSheet.create({
     fontSize: 11,
   },
   sermonDesc: {
-    fontFamily: FONT_FAMILY.sansMedium,
-    fontSize: 13,
+    fontFamily: FONT_FAMILY.sansRegular,
+    fontSize: 13.5,
     lineHeight: 20,
+  },
+  sermonCard: {
+    borderRadius: 18,
+    borderWidth: 1,
+    overflow: "hidden",
+  },
+  coverBadgesRow: {
+    position: "absolute",
+    top: 10,
+    left: 10,
+    flexDirection: "row",
+    gap: 6,
+  },
+  coverDraftBadge: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: "rgba(10, 14, 38, 0.72)",
+  },
+  coverBadgeText: {
+    fontFamily: FONT_FAMILY.sansBold,
+    fontSize: 11,
+    color: "#ffffff",
+  },
+  coverPinBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: "#f2d28b",
+  },
+  coverPinBadgeText: {
+    fontFamily: FONT_FAMILY.sansBold,
+    fontSize: 11,
+    color: "#00003c",
+  },
+  sermonCardBody: {
+    padding: 16,
+    gap: 7,
+  },
+  inlineBadgesRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  inlineBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  inlineBadgeText: {
+    fontFamily: FONT_FAMILY.sansBold,
+    fontSize: 11,
+  },
+  sermonHeading: {
+    fontFamily: FONT_FAMILY.serifBold,
+    fontSize: 18,
+    lineHeight: 25,
+  },
+  sermonFooterRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginTop: 4,
+    gap: 8,
+  },
+  sermonMetaCol: {
+    flex: 1,
+    gap: 2,
   },
   highlightCard: {
     borderRadius: 16,

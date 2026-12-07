@@ -118,11 +118,28 @@ export interface VerseReference {
   endVerse?: number;
 }
 
+export type SermonStatus = "draft" | "published";
+export type SermonContentFormat = "markdown" | "html";
+export type SermonCoverPresetId =
+  | "dawn_grace"
+  | "midnight_sanctuary"
+  | "warm_parchment"
+  | "olive_garden"
+  | "golden_chapel"
+  | "living_waters";
+
 export interface Sermon {
   id: string;
   title: string;
   description: string;
   content: string;
+  contentFormat: SermonContentFormat;
+  coverImageUri: string | null;
+  coverPreset: SermonCoverPresetId | null;
+  speaker: string;
+  sermonDate: string | null; // YYYY-MM-DD
+  status: SermonStatus;
+  isPinned: boolean;
   verseReferences: VerseReference[];
   tags: string[];
   createdAt: string;
@@ -359,7 +376,7 @@ export interface DataDomainRevisions {
 
 export interface BackupPayload {
   app: "trung-tin-offline";
-  version: 1 | 2 | 3;
+  version: 1 | 2 | 3 | 4;
   exportedAt: string;
   deviceId?: string;
   data: {

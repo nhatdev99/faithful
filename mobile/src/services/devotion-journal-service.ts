@@ -17,6 +17,7 @@ import {
 import { getLocalDateKey, getLocalDateKeyOffset } from "../utils/date-format";
 import { generateLocalId } from "../utils/id";
 import { formatBibleReference } from "../utils/reference-formatter";
+import { htmlToPlainText } from "../utils/sermon-content";
 import { getAllHighlights } from "./highlight-service";
 import { getNotes } from "./note-service";
 import { getSermons } from "./sermon-service";
@@ -474,7 +475,7 @@ export async function getFaithfulMemory(
     if (!dateKey) continue;
     const daysAgo = Math.floor((todayMs - parseDateKeyUTC(dateKey)) / DAY_MS);
     if (daysAgo < 3) continue;
-    const cleanBody = (s.description || s.content).replace(/[#>*_-]/g, "").trim();
+    const cleanBody = htmlToPlainText(s.description || s.content);
     candidates.push({
       daysAgo,
       richness: 3,
@@ -483,7 +484,7 @@ export async function getFaithfulMemory(
         kind: "sermon",
         dateKey,
         relativeLabel: formatRelativeAgeLabel(daysAgo),
-        title: s.title || "Bài giảng đã ghi chép",
+        title: s.title || "Bài giảng đã lưu",
         excerpt: cleanBody || s.title,
         reference: null,
       },

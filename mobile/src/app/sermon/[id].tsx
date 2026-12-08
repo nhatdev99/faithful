@@ -20,7 +20,7 @@ import {
   User,
   X,
 } from "lucide-react-native";
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
   Linking,
@@ -34,6 +34,12 @@ import {
   View,
 } from "react-native";
 import { EnrichedText } from "react-native-enriched-html";
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SermonCoverBanner } from "../../components/sermon/SermonCoverBanner";
 import { buildSermonReaderHtmlStyle } from "../../components/sermon/SermonHtmlStyle";
@@ -58,9 +64,14 @@ import {
   toggleSermonPin,
 } from "../../services/sermon-service";
 import { useBibleReaderStore } from "../../store/bible-reader-store";
+import { useSettingsStore } from "../../store/settings-store";
 import { Sermon, Verse, VerseReference } from "../../types";
 import { formatShortDateVi } from "../../utils/date-format";
 import { formatVerseRef } from "../../utils/reference-formatter";
+import {
+  createScrollChromeState,
+  stepScrollChrome,
+} from "../../utils/scroll-chrome";
 import {
   computeReadingMetrics,
   ensureSermonHtml,
@@ -174,12 +185,70 @@ export default function SermonBlogReaderScreen() {
   );
 
   const hasCover = Boolean(sermon?.coverImageUri || sermon?.coverPreset);
+  const autoHideReaderChrome = useSettingsStore((s) => s.autoHideReaderChrome);
+
+  const [topBarHeight, setTopBarHeight] = useState(insets.top + 54);
+  const [scrollHidden, setScrollHidden] = useState(false);
+  const [pastCover, setPastCover] = useState(false);
+  const scrollChromeRef = useRef(createScrollChromeState());
+  const headerProgress = useSharedValue(0);
+
+  const effectiveHeaderHidden = hasCover
+    ? !pastCover || (autoHideReaderChrome && scrollHidden)
+    : autoHideReaderChrome && scrollHidden;
+
+  const prevHasCoverRef = useRef(hasCover);
+  useEffect(() => {
+    const coverChanged = prevHasCoverRef.current !== hasCover;
+    prevHasCoverRef.current = hasCover;
+    if (coverChanged) {
+      headerProgress.set(effectiveHeaderHidden ? 1 : 0);
+      return;
+    }
+    headerProgress.set(
+      withTiming(effectiveHeaderHidden ? 1 : 0, {
+        duration: effectiveHeaderHidden ? 220 : 200,
+        easing: Easing.out(Easing.cubic),
+      })
+    );
+  }, [effectiveHeaderHidden, hasCover, headerProgress]);
+
+  const headerAnimatedStyle = useAnimatedStyle(() => {
+    const p = headerProgress.value;
+    return {
+      transform: [{ translateY: -p * (topBarHeight + 6) }],
+      opacity: 1 - p * 0.15,
+    };
+  }, [topBarHeight]);
+
+  const coverCollapseThreshold = 200 + insets.top;
 
   const handleScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
     const maxScroll = Math.max(1, contentSize.height - layoutMeasurement.height);
     const ratio = Math.min(1, Math.max(0, contentOffset.y / maxScroll));
     setReadProgress(ratio);
+
+    if (hasCover) {
+      const nextPastCover = contentOffset.y > coverCollapseThreshold;
+      if (nextPastCover !== pastCover) {
+        setPastCover(nextPastCover);
+      }
+    }
+
+    const { next, changed } = stepScrollChrome(
+      scrollChromeRef.current,
+      {
+        offsetY: contentOffset.y,
+        contentHeight: contentSize.height,
+        viewportHeight: layoutMeasurement.height,
+      },
+      { enabled: autoHideReaderChrome }
+    );
+    scrollChromeRef.current = next;
+    if (changed) {
+      setScrollHidden(next.hidden);
+    }
   };
 
   const handleTogglePin = async () => {
@@ -265,8 +334,21 @@ export default function SermonBlogReaderScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.background }]}>
-      {/* Thanh tiến độ đọc siêu mảnh ở đỉnh */}
+      {/* Lớp đệm che thanh trạng thái iOS để nội dung cuộn không đè lên đồng hồ khi Header ẩn */}
+      {insets.top > 0 && (!hasCover || pastCover) ? (
+        <View
+          pointerEvents="none"
+          style={[
+            styles.statusBarScrim,
+            { height: insets.top, backgroundColor: theme.background },
+          ]}
+        />
+      ) : null}
+
+      {/* Thanh tiến độ đọc siêu mảnh LUÔN cố định ở đỉnh màn hình ngay cả khi Header ẩn */}
       <View
+        testID="sermon-progress-bar"
+        pointerEvents="none"
         style={[
           styles.progressTrack,
           { top: insets.top, backgroundColor: theme.borderSubtle },
@@ -283,76 +365,86 @@ export default function SermonBlogReaderScreen() {
         />
       </View>
 
-      {/* Thanh điều hướng cố định khi không có ảnh bìa */}
-      {!hasCover ? (
-        <View
-          style={[
-            styles.plainTopBar,
-            {
-              paddingTop: insets.top + 8,
-              backgroundColor: theme.background,
-              borderBottomColor: theme.borderSubtle,
-            },
-          ]}
+      {/* Thanh điều hướng nổi tự ẩn khi cuộn xuống và hiện lại khi cuộn lên */}
+      <Animated.View
+        testID="sermon-reader-header"
+        pointerEvents={effectiveHeaderHidden ? "none" : "auto"}
+        onLayout={(e) => {
+          const measured = Math.round(e.nativeEvent.layout.height);
+          if (measured > 0 && Math.abs(measured - topBarHeight) > 1) {
+            setTopBarHeight(measured);
+          }
+        }}
+        style={[
+          styles.plainTopBar,
+          {
+            paddingTop: insets.top + 8,
+            backgroundColor: theme.background,
+            borderBottomColor: theme.borderSubtle,
+          },
+          headerAnimatedStyle,
+        ]}
+      >
+        <AppPressable
+          onPress={() => router.back()}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          accessibilityRole="button"
+          accessibilityLabel="Quay lại"
+          style={styles.topIconBtn}
         >
+          <ArrowLeft size={21} color={theme.primary} />
+        </AppPressable>
+
+        <Text
+          numberOfLines={1}
+          style={[styles.plainBarTitle, { color: theme.textMuted }]}
+        >
+          {hasCover && sermon?.title ? sermon.title : "Bài giảng đã lưu"}
+        </Text>
+
+        <View style={styles.topRightRow}>
           <AppPressable
-            onPress={() => router.back()}
+            onPress={() => void handleTogglePin()}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             accessibilityRole="button"
-            accessibilityLabel="Quay lại"
+            accessibilityLabel={sermon?.isPinned ? "Bỏ ghim" : "Ghim bài giảng"}
             style={styles.topIconBtn}
           >
-            <ArrowLeft size={21} color={theme.primary} />
+            <Pin
+              size={18}
+              color={sermon?.isPinned ? theme.secondary : theme.textMuted}
+            />
           </AppPressable>
-
-          <Text
-            numberOfLines={1}
-            style={[styles.plainBarTitle, { color: theme.textMuted }]}
+          <AppPressable
+            onPress={() =>
+              sermon &&
+              router.push({ pathname: "/sermon/edit", params: { id: sermon.id } })
+            }
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            accessibilityRole="button"
+            accessibilityLabel="Chỉnh sửa bài giảng"
+            style={styles.topIconBtn}
           >
-            Bài giảng đã lưu
-          </Text>
-
-          <View style={styles.topRightRow}>
-            <AppPressable
-              onPress={() => void handleTogglePin()}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              accessibilityRole="button"
-              accessibilityLabel={sermon?.isPinned ? "Bỏ ghim" : "Ghim bài giảng"}
-              style={styles.topIconBtn}
-            >
-              <Pin
-                size={18}
-                color={sermon?.isPinned ? theme.secondary : theme.textMuted}
-              />
-            </AppPressable>
-            <AppPressable
-              onPress={() =>
-                sermon &&
-                router.push({ pathname: "/sermon/edit", params: { id: sermon.id } })
-              }
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              accessibilityRole="button"
-              accessibilityLabel="Chỉnh sửa bài giảng"
-              style={styles.topIconBtn}
-            >
-              <PenLine size={18} color={theme.primary} />
-            </AppPressable>
-            <AppPressable
-              onPress={() => setActionsMenuOpen(true)}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              accessibilityRole="button"
-              accessibilityLabel="Tùy chọn chia sẻ và xuất bài"
-              style={styles.topIconBtn}
-            >
-              <MoreHorizontal size={20} color={theme.primary} />
-            </AppPressable>
-          </View>
+            <PenLine size={18} color={theme.primary} />
+          </AppPressable>
+          <AppPressable
+            onPress={() => setActionsMenuOpen(true)}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            accessibilityRole="button"
+            accessibilityLabel="Tùy chọn chia sẻ và xuất bài"
+            style={styles.topIconBtn}
+          >
+            <MoreHorizontal size={20} color={theme.primary} />
+          </AppPressable>
         </View>
-      ) : null}
+      </Animated.View>
 
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
+        contentContainerStyle={{
+          paddingTop: hasCover ? 0 : topBarHeight,
+          paddingBottom: insets.bottom + 40,
+        }}
         onScroll={handleScroll}
         scrollEventThrottle={16}
       >
@@ -941,17 +1033,29 @@ const styles = StyleSheet.create({
     fontFamily: FONT_FAMILY.serifBold,
     fontSize: 19,
   },
+  statusBarScrim: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 34,
+  },
   progressTrack: {
     position: "absolute",
     left: 0,
     right: 0,
     height: 2.5,
-    zIndex: 20,
+    zIndex: 35,
   },
   progressFill: {
     height: "100%",
   },
   plainTopBar: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 30,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
@@ -960,6 +1064,9 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
   },
   plainBarTitle: {
+    flex: 1,
+    marginHorizontal: 8,
+    textAlign: "center",
     fontFamily: FONT_FAMILY.sansSemiBold,
     fontSize: 13.5,
   },

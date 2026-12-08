@@ -19,6 +19,7 @@ import React, {
 } from "react";
 import {
   ActivityIndicator,
+  LayoutChangeEvent,
   NativeScrollEvent,
   NativeSyntheticEvent,
   ScrollView,
@@ -26,6 +27,7 @@ import {
   Text,
   View,
 } from "react-native";
+import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BibleSearchModal } from "../../components/bible/BibleSearchModal";
 import { BookChapterModal } from "../../components/bible/BookChapterModal";
@@ -33,6 +35,7 @@ import { ReaderSettingsModal } from "../../components/bible/ReaderSettingsModal"
 import { VerseSelectionBar } from "../../components/bible/VerseSelectionBar";
 import { AppPressable } from "../../components/ui/AppPressable";
 import { HelpIconButton } from "../../components/ui/HelpIconButton";
+import { useReaderChrome } from "../../components/ui/ReaderChromeContext";
 import { useTheme } from "../../components/ui/ThemeContext";
 import { useToast } from "../../components/ui/ToastContext";
 import {
@@ -61,6 +64,10 @@ import {
   Verse,
 } from "../../types";
 import { formatBibleReference } from "../../utils/reference-formatter";
+import {
+  createScrollChromeState,
+  stepScrollChrome,
+} from "../../utils/scroll-chrome";
 
 const STREAK_MIN_READ_MS = 30_000;
 /** Đệm đáy ổn định giúp đóng/mở VerseSelectionBar KHÔNG bao giờ làm giật ScrollView ở cuối chương */
@@ -248,7 +255,18 @@ export default function BibleReaderScreen() {
   const fontSize = useSettingsStore((s) => s.fontSize);
   const lineHeightMultiplier = useSettingsStore((s) => s.lineHeightMultiplier);
   const readingLayout = useSettingsStore((s) => s.readingLayout);
+  const autoHideReaderChrome = useSettingsStore((s) => s.autoHideReaderChrome);
 
+  const {
+    headerProgress,
+    headerHidden,
+    tabBarHeight,
+    setScrollHidden,
+    setSelectionBarActive,
+    resetChrome,
+  } = useReaderChrome();
+
+  const [headerHeight, setHeaderHeight] = useState(() => insets.top + 64);
   const [selectorOpen, setSelectorOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -260,6 +278,7 @@ export default function BibleReaderScreen() {
 
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const flashListRef = useRef<FlashListRef<VerseListRow> | null>(null);
+  const scrollChromeRef = useRef(createScrollChromeState());
   const sectionLayoutsRef = useRef<
     Record<number, { y: number; height: number; headingHeight: number }>
   >({});
@@ -290,6 +309,55 @@ export default function BibleReaderScreen() {
     },
     [chapterKey]
   );
+
+  // Tự hiện lại thanh điều hướng mỗi khi đổi chương hoặc người dùng tắt chế độ tự ẩn
+  useEffect(() => {
+    scrollChromeRef.current = createScrollChromeState();
+    resetChrome();
+  }, [chapterKey, autoHideReaderChrome, resetChrome]);
+
+  // Ẩn mượt Bottom Tabs khi mở thanh chọn câu Kinh Thánh để không bao giờ đè nhau
+  useEffect(() => {
+    setSelectionBarActive(selectedVerses.length > 0);
+    return () => {
+      setSelectionBarActive(false);
+    };
+  }, [selectedVerses.length, setSelectionBarActive]);
+
+  const handleHeaderLayout = useCallback((e: LayoutChangeEvent) => {
+    const measured = Math.ceil(e.nativeEvent.layout.height);
+    if (measured > 0) {
+      setHeaderHeight((prev) => (Math.abs(prev - measured) > 1 ? measured : prev));
+    }
+  }, []);
+
+  const handleReaderScroll = useCallback(
+    (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+      const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
+      const { next, changed } = stepScrollChrome(
+        scrollChromeRef.current,
+        {
+          offsetY: contentOffset.y,
+          contentHeight: contentSize.height,
+          viewportHeight: layoutMeasurement.height,
+        },
+        { enabled: autoHideReaderChrome }
+      );
+      scrollChromeRef.current = next;
+      if (changed) {
+        setScrollHidden(next.hidden);
+      }
+    },
+    [autoHideReaderChrome, setScrollHidden]
+  );
+
+  const headerAnimatedStyle = useAnimatedStyle(() => {
+    const p = headerProgress.value;
+    return {
+      transform: [{ translateY: -p * (headerHeight + 6) }],
+      opacity: 1 - p * 0.15,
+    };
+  }, [headerHeight]);
 
   // Tạm trì hoãn modal chúc mừng chuỗi ngày khi người dùng đang chọn câu hoặc mở hộp thoại đọc
   useEffect(() => {
@@ -385,7 +453,7 @@ export default function BibleReaderScreen() {
           flashListRef.current?.scrollToIndex({
             index: rowIndex,
             animated: true,
-            viewOffset: 24,
+            viewOffset: headerHeight + 16,
           });
         }
       } else {
@@ -421,7 +489,7 @@ export default function BibleReaderScreen() {
 
         if (targetY !== undefined) {
           scrollRef.current?.scrollTo({
-            y: Math.max(0, targetY - 72),
+            y: Math.max(0, targetY - (headerHeight + 24)),
             animated: true,
           });
         }
@@ -445,6 +513,7 @@ export default function BibleReaderScreen() {
     pendingScrollTarget,
     readingLayout,
     verseRows,
+    headerHeight,
     consumePendingScroll,
   ]);
 
@@ -711,15 +780,31 @@ export default function BibleReaderScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.background }]}>
-      {/* Sticky Reader Header */}
-      <View
+      {/* Status bar scrim giữ chữ cuộn không chạm đồng hồ/pin iOS khi Header ẩn */}
+      {insets.top > 0 ? (
+        <View
+          pointerEvents="none"
+          style={[
+            styles.statusBarScrim,
+            { height: insets.top, backgroundColor: theme.background },
+          ]}
+        />
+      ) : null}
+
+      {/* Floating Auto-Hide Reader Header */}
+      <Animated.View
+        testID="bible-reader-header"
+        pointerEvents={headerHidden ? "none" : "auto"}
+        onLayout={handleHeaderLayout}
         style={[
           styles.topBar,
+          styles.topBarFloating,
           {
             paddingTop: insets.top + 8,
             backgroundColor: theme.background,
             borderBottomColor: theme.borderSubtle,
           },
+          headerAnimatedStyle,
         ]}
       >
         <AppPressable
@@ -799,15 +884,15 @@ export default function BibleReaderScreen() {
             />
           </AppPressable>
         </View>
-      </View>
+      </Animated.View>
 
       {/* Chapter Content */}
       {isLoading ? (
-        <View style={styles.loadingWrap}>
+        <View style={[styles.loadingWrap, { paddingTop: headerHeight + 48 }]}>
           <ActivityIndicator size="large" color={theme.secondary} />
         </View>
       ) : !currentChapterData || currentChapterData.sections.length === 0 ? (
-        <View style={styles.emptyWrap}>
+        <View style={[styles.emptyWrap, { paddingTop: headerHeight + 24 }]}>
           {renderChapterTitle()}
           <Text style={[styles.emptyText, { color: theme.textSubtle }]}>
             Không tìm thấy nội dung chương này.
@@ -829,9 +914,15 @@ export default function BibleReaderScreen() {
               theme,
             }}
             showsVerticalScrollIndicator={false}
+            onScroll={handleReaderScroll}
+            scrollEventThrottle={16}
             onScrollEndDrag={handleScrollEnd}
             onMomentumScrollEnd={handleScrollEnd}
-            contentContainerStyle={styles.flashContent}
+            contentContainerStyle={{
+              ...styles.flashContent,
+              paddingTop: headerHeight + 22,
+              paddingBottom: STABLE_BOTTOM_PADDING + tabBarHeight,
+            }}
             renderItem={({ item }) => {
               if (item.type === "title") {
                 return renderChapterTitle();
@@ -917,9 +1008,17 @@ export default function BibleReaderScreen() {
         <ScrollView
           ref={scrollRef}
           showsVerticalScrollIndicator={false}
+          onScroll={handleReaderScroll}
+          scrollEventThrottle={16}
           onScrollEndDrag={handleScrollEnd}
           onMomentumScrollEnd={handleScrollEnd}
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[
+            styles.scrollContent,
+            {
+              paddingTop: headerHeight + 22,
+              paddingBottom: STABLE_BOTTOM_PADDING + tabBarHeight,
+            },
+          ]}
         >
           {renderChapterTitle()}
 
@@ -958,6 +1057,10 @@ export default function BibleReaderScreen() {
           onCopy={() => void handleCopy()}
           onShareImage={handleShareImage}
           onClose={() => setSelectedVerses([])}
+          bottomOffset={Math.max(
+            insets.bottom + 6,
+            BUTTON_PADDING.selectionBar.margin
+          )}
         />
       ) : null}
 
@@ -992,6 +1095,13 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
   },
+  statusBarScrim: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 26,
+  },
   topBar: {
     paddingBottom: 10,
     paddingHorizontal: 16,
@@ -1000,6 +1110,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     gap: 8,
+  },
+  topBarFloating: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 25,
   },
   pickerPill: {
     flexDirection: "row",

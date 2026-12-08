@@ -1,6 +1,14 @@
 import { Minus, Plus, X } from "lucide-react-native";
 import React from "react";
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  Modal,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Switch,
+  Text,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   FONT_FAMILY,
@@ -37,11 +45,15 @@ export function ReaderSettingsModal({
   const fontSize = useSettingsStore((s) => s.fontSize);
   const lineHeightMultiplier = useSettingsStore((s) => s.lineHeightMultiplier);
   const readingLayout = useSettingsStore((s) => s.readingLayout);
+  const autoHideReaderChrome = useSettingsStore((s) => s.autoHideReaderChrome);
   const setFontSize = useSettingsStore((s) => s.setFontSize);
   const setLineHeightMultiplier = useSettingsStore(
     (s) => s.setLineHeightMultiplier
   );
   const setReadingLayout = useSettingsStore((s) => s.setReadingLayout);
+  const setAutoHideReaderChrome = useSettingsStore(
+    (s) => s.setAutoHideReaderChrome
+  );
 
   const previewLineHeight = Math.ceil(fontSize * lineHeightMultiplier);
   const previewVerseNumSize = Math.max(11, Math.round(fontSize * 0.65));
@@ -332,6 +344,39 @@ export function ReaderSettingsModal({
               })}
             </View>
           </View>
+
+          {/* Auto-hide Header & Bottom Tabs while scrolling */}
+          <View
+            style={[
+              styles.autoHideRow,
+              { borderTopColor: theme.borderSubtle },
+            ]}
+          >
+            <View style={styles.autoHideTextCol}>
+              <Text style={[styles.label, { color: theme.text }]}>
+                Tự ẩn thanh khi cuộn
+              </Text>
+              <Text style={[styles.autoHideHint, { color: theme.textMuted }]}>
+                Ẩn thanh trên &amp; dưới khi lướt đọc, hiện lại khi vuốt lên
+              </Text>
+            </View>
+            <Switch
+              value={autoHideReaderChrome}
+              onValueChange={setAutoHideReaderChrome}
+              accessibilityLabel="Tự ẩn thanh khi cuộn"
+              trackColor={{
+                false: theme.surfaceHigh,
+                true: theme.secondary,
+              }}
+              thumbColor={theme.switchThumb}
+              {...(Platform.OS === "web"
+                ? ({ activeThumbColor: theme.switchThumb } as Record<
+                    string,
+                    string
+                  >)
+                : {})}
+            />
+          </View>
         </View>
       </View>
     </Modal>
@@ -412,6 +457,23 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     gap: 12,
+  },
+  autoHideRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    borderTopWidth: 1,
+    paddingTop: 14,
+  },
+  autoHideTextCol: {
+    flex: 1,
+    gap: 2,
+  },
+  autoHideHint: {
+    fontFamily: FONT_FAMILY.sansRegular,
+    fontSize: 12,
+    lineHeight: 17,
   },
   segmentedTrack: {
     flexDirection: "row",

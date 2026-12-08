@@ -34,6 +34,7 @@ interface VerseSelectionBarProps {
   onCopy: () => void;
   onShareImage: () => void;
   onClose: () => void;
+  bottomOffset?: number;
 }
 
 /**
@@ -54,6 +55,7 @@ export function VerseSelectionBar({
   onCopy,
   onShareImage,
   onClose,
+  bottomOffset = BUTTON_PADDING.selectionBar.margin,
 }: VerseSelectionBarProps) {
   const { theme } = useTheme();
 
@@ -66,13 +68,16 @@ export function VerseSelectionBar({
 
   return (
     <Animated.View
+      testID="verse-selection-bar"
       entering={FadeInDown.duration(180)}
       exiting={FadeOutDown.duration(150)}
       style={[
         styles.container,
         {
+          bottom: bottomOffset,
           backgroundColor: theme.card,
           borderColor: theme.border,
+          zIndex: 30,
         },
       ]}
     >

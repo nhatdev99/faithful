@@ -16,6 +16,7 @@ export interface SettingsState {
   fontSize: number;
   lineHeightMultiplier: number;
   readingLayout: ReadingLayoutMode;
+  autoHideReaderChrome: boolean;
   reminderEnabled: boolean;
   reminderHour: number;
   reminderMinute: number;
@@ -34,6 +35,7 @@ export interface SettingsState {
   setFontSize: (size: number) => void;
   setLineHeightMultiplier: (multiplier: number) => void;
   setReadingLayout: (layout: ReadingLayoutMode) => void;
+  setAutoHideReaderChrome: (enabled: boolean) => void;
   setReminder: (enabled: boolean, hour?: number, minute?: number) => void;
   setEveningReminder: (enabled: boolean, hour?: number, minute?: number) => void;
   setStreakWarningEnabled: (enabled: boolean) => void;
@@ -52,6 +54,7 @@ export const useSettingsStore = create<SettingsState>()(
       fontSize: 19,
       lineHeightMultiplier: 1.7,
       readingLayout: "continuous",
+      autoHideReaderChrome: true,
       reminderEnabled: false,
       reminderHour: 7,
       reminderMinute: 0,
@@ -85,6 +88,8 @@ export const useSettingsStore = create<SettingsState>()(
           ),
         }),
       setReadingLayout: (readingLayout) => set({ readingLayout }),
+      setAutoHideReaderChrome: (autoHideReaderChrome) =>
+        set({ autoHideReaderChrome }),
       setReminder: (enabled, hour, minute) =>
         set((state) => ({
           reminderEnabled: enabled,
@@ -116,6 +121,7 @@ export const useSettingsStore = create<SettingsState>()(
         fontSize: state.fontSize,
         lineHeightMultiplier: state.lineHeightMultiplier,
         readingLayout: state.readingLayout,
+        autoHideReaderChrome: state.autoHideReaderChrome,
         reminderEnabled: state.reminderEnabled,
         reminderHour: state.reminderHour,
         reminderMinute: state.reminderMinute,
@@ -141,6 +147,9 @@ export const useSettingsStore = create<SettingsState>()(
           persisted.seasonEffectsEnabled === false
         ) {
           merged.seasonEffectIntensity = "off";
+        }
+        if (persisted.autoHideReaderChrome === undefined) {
+          merged.autoHideReaderChrome = true;
         }
         return merged;
       },

@@ -27,11 +27,16 @@ if ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
   exit 1
 fi
 
-# 4. Skip build only when zero files outside mobile/ changed since last successful deployment.
-if git diff --quiet "$BASE_SHA" HEAD -- . ':(exclude)mobile'; then
-  echo "Skipping Vercel build: only files inside mobile/ changed since $BASE_SHA."
+# 4. Skip Vercel build only when all changes are native-only / iOS-CI / mobile test files
+#    (changes to web files OR mobile/src app code rebuild both Next.js and /m Expo Web).
+if git diff --quiet "$BASE_SHA" HEAD -- . \
+  ':(exclude)mobile/ios' \
+  ':(exclude)mobile/android' \
+  ':(exclude)mobile/src/__tests__' \
+  ':(exclude).github/workflows/ios-unsigned-ipa.yml'; then
+  echo "Skipping Vercel build: only native-only / iOS CI / mobile test files changed since $BASE_SHA."
   exit 0
 else
-  echo "Proceeding with Vercel build: changes detected outside mobile/ since $BASE_SHA."
+  echo "Proceeding with Vercel build: detected web or Expo Web app changes since $BASE_SHA."
   exit 1
 fi

@@ -11,6 +11,7 @@ import {
   htmlToPlainText,
 } from "../utils/sermon-content";
 import { formatVerseRef } from "../utils/reference-formatter";
+import { persistWebImageAsDataUri } from "../utils/web-file-helpers";
 
 function sanitizeFileSlug(title: string): string {
   const normalized = title
@@ -25,10 +26,16 @@ function sanitizeFileSlug(title: string): string {
 
 /**
  * Lưu bản sao ảnh bìa bài giảng vào thư mục bền vững Paths.document/sermon-covers
- * để không bị hệ điều hành dọn dẹp theo bộ nhớ tạm.
+ * (hoặc mã hóa JPEG data URI gọn nhẹ trên Web để bền vững qua các lần tải lại trang).
  */
 export async function persistSermonCoverImage(sourceUri: string): Promise<string> {
-  if (Platform.OS === "web") return sourceUri;
+  if (Platform.OS === "web") {
+    const persisted = await persistWebImageAsDataUri(sourceUri, {
+      maxEdge: 1200,
+      quality: 0.82,
+    });
+    return persisted.uri;
+  }
   try {
     const dir = new Directory(Paths.document, "sermon-covers");
     if (!dir.exists) {
@@ -56,6 +63,26 @@ export async function persistSermonInlineImage(
   let naturalW = knownWidth ?? 0;
   let naturalH = knownHeight ?? 0;
 
+  if (Platform.OS === "web") {
+    const persisted = await persistWebImageAsDataUri(sourceUri, {
+      maxEdge: 1000,
+      quality: 0.8,
+    });
+    const w = persisted.width || naturalW || 900;
+    const h = persisted.height || naturalH || 600;
+    const displayWidth = Math.min(300, Math.max(180, Math.round(w)));
+    const ratio = w > 0 ? h / w : 0.625;
+    const displayHeight = Math.max(
+      110,
+      Math.min(360, Math.round(displayWidth * ratio))
+    );
+    return {
+      uri: persisted.uri,
+      width: displayWidth,
+      height: displayHeight,
+    };
+  }
+
   if (naturalW <= 0 || naturalH <= 0) {
     try {
       const dims = await resolveImageDimensions(sourceUri);
@@ -68,7 +95,7 @@ export async function persistSermonInlineImage(
   }
 
   let processedUri = sourceUri;
-  if (Platform.OS !== "web" && naturalW > 1200) {
+  if (naturalW > 1200) {
     try {
       const resized = await ImageManipulator.manipulateAsync(
         sourceUri,
@@ -84,20 +111,18 @@ export async function persistSermonInlineImage(
   }
 
   let finalUri = processedUri;
-  if (Platform.OS !== "web") {
-    try {
-      const dir = new Directory(Paths.document, "sermon-media");
-      if (!dir.exists) {
-        dir.create({ intermediates: true, idempotent: true });
-      }
-      const sourceFile = new File(processedUri);
-      const ext = sourceFile.extension || ".jpg";
-      const destFile = new File(dir, `media_${Date.now()}${ext}`);
-      await sourceFile.copy(destFile, { overwrite: true });
-      finalUri = destFile.uri;
-    } catch {
-      finalUri = processedUri;
+  try {
+    const dir = new Directory(Paths.document, "sermon-media");
+    if (!dir.exists) {
+      dir.create({ intermediates: true, idempotent: true });
     }
+    const sourceFile = new File(processedUri);
+    const ext = sourceFile.extension || ".jpg";
+    const destFile = new File(dir, `media_${Date.now()}${ext}`);
+    await sourceFile.copy(destFile, { overwrite: true });
+    finalUri = destFile.uri;
+  } catch {
+    finalUri = processedUri;
   }
 
   // Tính kích thước hiển thị vừa đẹp với cột đọc trên điện thoại (rộng tối đa 300px)

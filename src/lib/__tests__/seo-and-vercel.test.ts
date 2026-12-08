@@ -78,6 +78,7 @@ describe("SEO & Non-Commercial Metadata Configuration", () => {
         "/login",
         "/register",
         "/donate",
+        "/m/",
       ])
     );
   });
@@ -119,7 +120,7 @@ describe("Vercel Ignored Build Step (scripts/vercel-ignore-build.sh)", () => {
     return spawnSync("sh", [scriptPath], { cwd, env, encoding: "utf8" });
   }
 
-  it("skips build (exit 0) for mobile-only updates and builds (exit 1) for web/root/edge cases", () => {
+  it("skips build (exit 0) for native-only/iOS-CI/test-only updates and builds (exit 1) for web or Expo Web app changes", () => {
     const rootTmp = mkdtempSync(join(tmpdir(), "faithful-vercel-ignore-"));
     const repoDir = join(rootTmp, "repo");
     const shallowDir = join(rootTmp, "shallow");
@@ -128,7 +129,7 @@ describe("Vercel Ignored Build Step (scripts/vercel-ignore-build.sh)", () => {
       mkdirSync(repoDir);
       runGit(repoDir, ["init"]);
 
-      // Initial commit with both web and mobile files
+      // Initial commit
       const baseSha = commitFile(repoDir, "src/app/page.tsx", "v1", "init web");
 
       // Case 1: Empty VERCEL_GIT_PREVIOUS_SHA -> build (exit 1)
@@ -137,32 +138,36 @@ describe("Vercel Ignored Build Step (scripts/vercel-ignore-build.sh)", () => {
       // Case 2: Redeploy same SHA -> build (exit 1)
       expect(runIgnoreScript(repoDir, baseSha).status).toBe(1);
 
-      // Case 3: Mobile-only commit -> skip (exit 0)
-      const mobileOnlySha = commitFile(
+      // Case 3: iOS CI workflow or mobile unit test only -> skip (exit 0)
+      const ciOnlySha = commitFile(
         repoDir,
-        "mobile/app/index.tsx",
-        "mobile v1",
-        "mobile only change"
+        ".github/workflows/ios-unsigned-ipa.yml",
+        "name: ci",
+        "ios ci only"
       );
       expect(runIgnoreScript(repoDir, baseSha).status).toBe(0);
 
-      // Case 4: Root/web commit -> build (exit 1)
-      const webSha = commitFile(
+      // Case 4: Shared mobile/src app change (updates /m Expo Web) -> build (exit 1)
+      const mobileAppSha = commitFile(
         repoDir,
-        "src/app/page.tsx",
-        "v2",
-        "web change"
+        "mobile/src/app/(tabs)/index.tsx",
+        "expo web update",
+        "mobile src change"
       );
-      expect(runIgnoreScript(repoDir, mobileOnlySha).status).toBe(1);
+      expect(runIgnoreScript(repoDir, ciOnlySha).status).toBe(1);
 
-      // Case 5: Multi-commit push (web commit followed by mobile-only commit)
-      // Since base is mobileOnlySha, diff includes webSha -> MUST build (exit 1)!
-      commitFile(repoDir, "mobile/app/index.tsx", "mobile v2", "mobile after web");
-      expect(runIgnoreScript(repoDir, mobileOnlySha).status).toBe(1);
+      // Case 5: Multi-commit push (web commit followed by mobile test-only commit) -> MUST build (exit 1)
+      const webSha = commitFile(repoDir, "src/app/page.tsx", "v2", "web change");
+      commitFile(
+        repoDir,
+        "mobile/src/__tests__/sample.test.ts",
+        "test",
+        "mobile test after web"
+      );
+      expect(runIgnoreScript(repoDir, mobileAppSha).status).toBe(1);
 
-      // Case 6: Another mobile-only commit right after webSha -> wait: base is webSha
-      // Both commits since webSha only touched mobile/ -> skip (exit 0)!
-      commitFile(repoDir, "mobile/src/db/schema.ts", "v5", "mobile db only");
+      // Case 6: Only native iOS/Android & test changes since webSha -> skip (exit 0)
+      commitFile(repoDir, "mobile/ios/Podfile", "pod", "native ios only");
       expect(runIgnoreScript(repoDir, webSha).status).toBe(0);
 
       // Case 7: Shallow clone where BASE_SHA is outside depth -> fail-safe build (exit 1)

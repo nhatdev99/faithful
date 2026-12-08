@@ -5,6 +5,11 @@ import { getSyncMetaValue } from "../db/migrations";
 import { getUserDb } from "../db/user-db";
 import { BackupPayload } from "../types";
 import { getLocalDateKey } from "../utils/date-format";
+import {
+  downloadBrowserFile,
+  isWebBrowser,
+  pickBrowserTextFile,
+} from "../utils/web-file-helpers";
 import { getAllDevotionCheckins } from "./devotion-journal-service";
 import { getAllHighlights } from "./highlight-service";
 import { getNotes } from "./note-service";
@@ -339,10 +344,16 @@ export async function exportBackupFile(): Promise<{ fileName: string }> {
   const payload = await buildBackupPayload();
   const dateCompact = getLocalDateKey().replace(/-/g, "");
   const fileName = `trung-tin-sao-luu-${dateCompact}.json`;
+  const serialized = JSON.stringify(payload, null, 2);
+
+  if (isWebBrowser()) {
+    downloadBrowserFile(serialized, fileName, "application/json;charset=utf-8");
+    return { fileName };
+  }
 
   const file = new File(Paths.cache, fileName);
   file.create({ overwrite: true });
-  await file.write(JSON.stringify(payload, null, 2));
+  await file.write(serialized);
 
   const canShare = await Sharing.isAvailableAsync();
   if (!canShare) {
@@ -361,6 +372,16 @@ export async function pickBackupFile(): Promise<{
   fileName: string;
   payload: BackupPayload;
 } | null> {
+  if (isWebBrowser()) {
+    const picked = await pickBrowserTextFile(".json,application/json,text/plain");
+    if (!picked) return null;
+    const payload = parseAndValidateBackup(picked.content);
+    return {
+      fileName: picked.fileName,
+      payload,
+    };
+  }
+
   const result = await DocumentPicker.getDocumentAsync({
     type: ["application/json", "text/plain", "*/*"],
     copyToCacheDirectory: true,

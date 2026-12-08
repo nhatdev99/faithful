@@ -11,8 +11,10 @@ import {
   Clock,
   Compass,
   FolderSync,
+  Globe,
   MapPin,
   Minus,
+  Monitor,
   Moon,
   Palette,
   PenLine,
@@ -25,6 +27,7 @@ import {
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -81,6 +84,7 @@ import {
   Streak,
 } from "../../types";
 import { formatMonthYearVi, formatTimeHHmm } from "../../utils/date-format";
+import { navigateToMainSite } from "../../utils/web-base-url";
 
 const EMPTY_STREAK: Streak = {
   currentStreak: 0,
@@ -1191,6 +1195,52 @@ export default function ProfileScreen() {
             </View>
             <ChevronRight size={19} color={theme.textSubtle} />
           </AppPressable>
+
+          {Platform.OS === "web" ? (
+            <>
+              <View
+                style={[styles.divider, { backgroundColor: theme.borderSubtle }]}
+              />
+
+              {/* 6. Chuyển sang giao diện Web thuần (Next.js) */}
+              <AppPressable
+                onPress={() => navigateToMainSite("/app?mode=web")}
+                haptic="selection"
+                accessibilityRole="button"
+                accessibilityLabel="Chuyển sang giao diện Web chuẩn"
+                style={styles.settingRowBetween}
+              >
+                <View style={styles.settingTitleRow}>
+                  <Monitor size={18} color={theme.secondary} />
+                  <Text style={[styles.settingLabel, { color: theme.text }]}>
+                    Chuyển sang bản Web chuẩn
+                  </Text>
+                </View>
+                <ChevronRight size={19} color={theme.textSubtle} />
+              </AppPressable>
+
+              <View
+                style={[styles.divider, { backgroundColor: theme.borderSubtle }]}
+              />
+
+              {/* 7. Về trang giới thiệu & cài iOS (.ipa) */}
+              <AppPressable
+                onPress={() => navigateToMainSite("/")}
+                haptic="selection"
+                accessibilityRole="button"
+                accessibilityLabel="Về trang giới thiệu Faithful"
+                style={styles.settingRowBetween}
+              >
+                <View style={styles.settingTitleRow}>
+                  <Globe size={18} color={theme.secondary} />
+                  <Text style={[styles.settingLabel, { color: theme.text }]}>
+                    Trang giới thiệu & Cài iOS (.ipa)
+                  </Text>
+                </View>
+                <ChevronRight size={19} color={theme.textSubtle} />
+              </AppPressable>
+            </>
+          ) : null}
         </View>
 
         {/* Subtle Sanctuary Quote Footer */}

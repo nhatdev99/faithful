@@ -1,6 +1,10 @@
 import { Directory, File, Paths } from "expo-file-system";
 import { getUserDb } from "../db/user-db";
 import { LocalProfile } from "../types";
+import {
+  isWebBrowser,
+  persistWebImageAsDataUri,
+} from "../utils/web-file-helpers";
 
 interface ProfileRow {
   name: string;
@@ -42,6 +46,13 @@ export async function getLocalProfile(): Promise<LocalProfile> {
  * Lưu bản sao ảnh đại diện vào thư mục bền vững của ứng dụng để không bị mất khi hệ điều hành dọn bộ nhớ tạm.
  */
 export async function persistAvatarImage(sourceUri: string): Promise<string> {
+  if (isWebBrowser()) {
+    const persisted = await persistWebImageAsDataUri(sourceUri, {
+      maxEdge: 320,
+      quality: 0.84,
+    });
+    return persisted.uri;
+  }
   try {
     const avatarDir = new Directory(Paths.document, "avatars");
     if (!avatarDir.exists) {

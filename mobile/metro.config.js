@@ -2,8 +2,10 @@ const { getDefaultConfig } = require("expo/metro-config");
 
 const config = getDefaultConfig(__dirname);
 
-if (!config.resolver.assetExts.includes("db")) {
-  config.resolver.assetExts.push("db");
+for (const ext of ["db", "wasm"]) {
+  if (!config.resolver.assetExts.includes(ext)) {
+    config.resolver.assetExts.push(ext);
+  }
 }
 
 module.exports = config;

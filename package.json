@@ -5,6 +5,8 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "build:mobile-web": "sh scripts/build-mobile-web.sh",
+    "build:all": "sh scripts/build-mobile-web.sh && next build",
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",

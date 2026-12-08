@@ -1,6 +1,6 @@
 'use client';
 
-import { Search, Bell, LogIn } from 'lucide-react';
+import { Search, Bell, LogIn, Smartphone } from 'lucide-react';
 import { useState } from 'react';
 import { SearchDialog } from '@/components/bible/SearchDialog';
 import { UserMenu } from '@/components/auth/UserMenu';
@@ -34,7 +34,15 @@ export function TopHeader() {
         </button>
       </div>
 
-      <div className="flex items-center gap-4 ml-auto">
+      <div className="flex items-center gap-2.5 sm:gap-3 ml-auto">
+        <a
+          href="/app?mode=mobile"
+          title="Mở giao diện Mobile Offline (SQLite cục bộ)"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-secondary/35 bg-surface-container-low text-primary text-xs font-bold hover:bg-surface-container transition-colors"
+        >
+          <Smartphone size={14} className="text-secondary shrink-0" />
+          <span className="hidden sm:inline">Bản Mobile</span>
+        </a>
         <button
           onClick={() => setSearchOpen(true)}
           className="relative p-2 text-on-surface-variant hover:text-on-surface hover:bg-surface-container rounded-full transition-colors md:hidden"

@@ -39,3 +39,7 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# generated web assets (rebuilt from bible_content.db & sql.js)
+/public/bible-data
+/public/wasm

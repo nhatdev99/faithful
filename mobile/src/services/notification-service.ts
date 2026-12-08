@@ -39,6 +39,7 @@ export interface SmartReminderConfig {
 let handlerConfigured = false;
 
 export function configureNotificationsHandler(): void {
+  if (Platform.OS === "web") return;
   if (handlerConfigured) return;
   handlerConfigured = true;
 

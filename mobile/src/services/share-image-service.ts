@@ -1,14 +1,22 @@
 import { File } from "expo-file-system";
 import * as MediaLibrary from "expo-media-library";
 import * as Sharing from "expo-sharing";
+import { toPng } from "html-to-image";
 import { ComponentRef, RefObject } from "react";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
 import { captureRef } from "react-native-view-shot";
+import { downloadBrowserFile } from "../utils/web-file-helpers";
 
 const GALLERY_ALBUM_NAME = "Trung Tín";
 
+async function dataUriToPngBlob(dataUri: string): Promise<Blob> {
+  const res = await fetch(dataUri);
+  return res.blob();
+}
+
 /**
- * Chụp thẻ câu Kinh Thánh thành ảnh PNG chất lượng cao lưu tạm trên thiết bị.
+ * Chụp thẻ câu Kinh Thánh thành ảnh PNG chất lượng cao lưu tạm trên thiết bị
+ * (hoặc ảnh PNG data URI qua html-to-image trên trình duyệt Web).
  */
 export async function captureVerseCardImage(
   cardRef: RefObject<ComponentRef<typeof View> | null>,
@@ -16,6 +24,14 @@ export async function captureVerseCardImage(
 ): Promise<string> {
   if (!cardRef.current) {
     throw new Error("Không thể tạo hình ảnh lúc này.");
+  }
+
+  if (Platform.OS === "web") {
+    const node = cardRef.current as unknown as HTMLElement;
+    return toPng(node, {
+      cacheBust: true,
+      pixelRatio: 2,
+    });
   }
 
   const uri = await captureRef(cardRef as RefObject<ComponentRef<typeof View>>, {
@@ -31,8 +47,31 @@ export async function captureVerseCardImage(
 
 /**
  * Mở bảng chia sẻ của thiết bị để gửi ảnh sang Zalo, Messenger, Facebook...
+ * Trên Web ưu tiên Web Share API (file PNG) hoặc tải ảnh PNG về máy.
  */
 export async function shareCapturedImage(imageUri: string): Promise<void> {
+  if (Platform.OS === "web") {
+    const blob = await dataUriToPngBlob(imageUri);
+    const fileName = `trung-tin-loi-chua-${Date.now()}.png`;
+    if (
+      typeof navigator !== "undefined" &&
+      typeof window !== "undefined" &&
+      "File" in window &&
+      typeof navigator.share === "function"
+    ) {
+      const pngFile = new window.File([blob], fileName, { type: "image/png" });
+      if (navigator.canShare?.({ files: [pngFile] })) {
+        await navigator.share({
+          title: "Lời Chúa — Faithful Trung Tín",
+          files: [pngFile],
+        });
+        return;
+      }
+    }
+    downloadBrowserFile(blob, fileName, "image/png");
+    return;
+  }
+
   const available = await Sharing.isAvailableAsync();
   if (!available) {
     throw new Error("Thiết bị không hỗ trợ chia sẻ hình ảnh.");
@@ -46,9 +85,16 @@ export async function shareCapturedImage(imageUri: string): Promise<void> {
 }
 
 /**
- * Lưu hình ảnh câu Kinh Thánh vào thư viện ảnh thiết bị (album "Trung Tín").
+ * Lưu hình ảnh câu Kinh Thánh vào thư viện ảnh thiết bị (album "Trung Tín")
+ * hoặc tải tệp PNG trực tiếp trên Web.
  */
 export async function saveCapturedImageToGallery(imageUri: string): Promise<void> {
+  if (Platform.OS === "web") {
+    const blob = await dataUriToPngBlob(imageUri);
+    downloadBrowserFile(blob, `trung-tin-loi-chua-${Date.now()}.png`, "image/png");
+    return;
+  }
+
   const permission = await MediaLibrary.requestPermissionsAsync();
   if (!permission.granted) {
     throw new Error("Cần cấp quyền thư viện ảnh để lưu hình.");
@@ -71,7 +117,7 @@ export async function saveCapturedImageToGallery(imageUri: string): Promise<void
  * Xóa tệp ảnh tạm sau khi chia sẻ/lưu xong để tiết kiệm bộ nhớ thiết bị.
  */
 export function cleanupTempImage(imageUri: string | null | undefined): void {
-  if (!imageUri) return;
+  if (!imageUri || Platform.OS === "web") return;
   try {
     const file = new File(imageUri);
     if (file.exists) {

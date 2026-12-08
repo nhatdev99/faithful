@@ -3,13 +3,14 @@ import {
   ImageManipulator,
   SaveFormat,
 } from "expo-image-manipulator";
-import { Image as RNImage } from "react-native";
+import { Image as RNImage, Platform } from "react-native";
 import {
   computeExportResizeTarget,
   CropRotation,
   NormalizedCropRect,
   normalizedCropToPixelRect,
 } from "../utils/image-crop-math";
+import { loadHtmlImage } from "../utils/web-file-helpers";
 
 export interface CropPhotoParams {
   uri: string;
@@ -51,6 +52,14 @@ export function resolveImageDimensions(
   if (hintWidth && hintHeight && hintWidth > 0 && hintHeight > 0) {
     return Promise.resolve({ width: hintWidth, height: hintHeight });
   }
+  if (Platform.OS === "web" && typeof window !== "undefined") {
+    return loadHtmlImage(uri)
+      .then((img) => ({
+        width: img.naturalWidth || img.width || 1080,
+        height: img.naturalHeight || img.height || 1080,
+      }))
+      .catch(() => ({ width: 1080, height: 1080 }));
+  }
   return new Promise((resolve) => {
     RNImage.getSize(
       uri,
@@ -67,10 +76,84 @@ export function resolveImageDimensions(
   });
 }
 
+async function cropPhotoOnWeb({
+  uri,
+  rotation,
+  flipHorizontal,
+  normalizedCrop,
+  maxOutputEdge = 1600,
+}: CropPhotoParams): Promise<CroppedPhotoOutput> {
+  const img = await loadHtmlImage(uri);
+  const srcW = img.naturalWidth || img.width || 1080;
+  const srcH = img.naturalHeight || img.height || 1080;
+
+  // Bước 1: vẽ ảnh sau xoay & lật ngang lên canvas trung gian
+  const swapped = rotation === 90 || rotation === 270;
+  const orientedW = swapped ? srcH : srcW;
+  const orientedH = swapped ? srcW : srcH;
+
+  const orientedCanvas = document.createElement("canvas");
+  orientedCanvas.width = orientedW;
+  orientedCanvas.height = orientedH;
+  const oCtx = orientedCanvas.getContext("2d");
+  if (!oCtx) {
+    return { uri, width: srcW, height: srcH };
+  }
+
+  oCtx.translate(orientedW / 2, orientedH / 2);
+  if (flipHorizontal) {
+    oCtx.scale(-1, 1);
+  }
+  if (rotation !== 0) {
+    oCtx.rotate((rotation * Math.PI) / 180);
+  }
+  oCtx.drawImage(img, -srcW / 2, -srcH / 2, srcW, srcH);
+
+  // Bước 2: cắt đúng khung pixel chuẩn hóa & thu gọn kích thước xuất
+  const pixelRect = normalizedCropToPixelRect(
+    normalizedCrop,
+    orientedW,
+    orientedH
+  );
+  const resizeTarget = computeExportResizeTarget(
+    pixelRect.width,
+    pixelRect.height,
+    maxOutputEdge
+  );
+  const outW = resizeTarget?.width ?? pixelRect.width;
+  const outH = resizeTarget?.height ?? pixelRect.height;
+
+  const outCanvas = document.createElement("canvas");
+  outCanvas.width = outW;
+  outCanvas.height = outH;
+  const outCtx = outCanvas.getContext("2d");
+  if (!outCtx) {
+    return { uri, width: outW, height: outH };
+  }
+
+  outCtx.drawImage(
+    orientedCanvas,
+    pixelRect.originX,
+    pixelRect.originY,
+    pixelRect.width,
+    pixelRect.height,
+    0,
+    0,
+    outW,
+    outH
+  );
+
+  const dataUri = outCanvas.toDataURL("image/jpeg", 0.88);
+  return {
+    uri: dataUri,
+    width: outW,
+    height: outH,
+  };
+}
+
 /**
- * Thực thi xoay → lật ngang → cắt pixel chuẩn xác bằng expo-image-manipulator (API hướng đối tượng SDK 58).
- * Bước 1 render ảnh đã xoay/lật để lấy kích thước pixel thật (tránh tuyệt đối lệch EXIF orientation trên iPhone).
- * Bước 2 cắt trực tiếp từ native ImageRef trong bộ nhớ, thu gọn nếu vượt quá 2160px và lưu JPEG chất lượng cao.
+ * Thực thi xoay → lật ngang → cắt pixel chuẩn xác bằng expo-image-manipulator (native)
+ * hoặc HTML5 Canvas 2D (trình duyệt Web).
  */
 export async function cropPhotoWithTransform({
   uri,
@@ -79,6 +162,16 @@ export async function cropPhotoWithTransform({
   normalizedCrop,
   maxOutputEdge = 2160,
 }: CropPhotoParams): Promise<CroppedPhotoOutput> {
+  if (Platform.OS === "web" && typeof document !== "undefined") {
+    return cropPhotoOnWeb({
+      uri,
+      rotation,
+      flipHorizontal,
+      normalizedCrop,
+      maxOutputEdge: Math.min(maxOutputEdge, 1600),
+    });
+  }
+
   const orientCtx = ImageManipulator.manipulate(uri);
   let orientedRef: Awaited<ReturnType<typeof orientCtx.renderAsync>> | null =
     null;

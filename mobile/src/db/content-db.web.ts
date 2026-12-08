@@ -1,153 +1,221 @@
+import { resolveWebAssetUrl } from "../utils/web-base-url";
+import { normalizeVietnamese } from "../utils/vietnamese-normalize";
 import { SqlAdapter, SqlBindValue } from "./types";
 
 /**
- * Web preview adapter cho bible_content.db (CHỈ dùng khi chạy `expo start --web` để kiểm tra thị giác UI;
- * Metro tự động dùng content-db.ts SQLite gốc trên iOS và Android).
+ * Web content adapter đầy đủ trọn bộ 66 sách Kinh Thánh (1.189 chương, 31.081 câu)
+ * lazy-load từng sách JSON từ `/bible-data/{bookId}.json` (có lưu Cache API offline)
+ * và tìm kiếm toàn văn hỗ trợ tiếng Việt có dấu / không dấu.
+ *
+ * Metro tự động dùng content-db.ts (SQLite gốc) trên iOS & Android.
  */
-interface SampleChapter {
-  sections: { id: number; title: string | null; verses: { verse: number; text: string }[] }[];
+
+type CompactVerseTuple = [number, string];
+type CompactSectionTuple = [number, number, string | null, CompactVerseTuple[]];
+interface CompactBookPayload {
+  b: string;
+  c: Record<string, CompactSectionTuple[]>;
 }
 
-const SAMPLE_CHAPTERS: Record<string, SampleChapter> = {
-  "sa:1": {
-    sections: [
-      {
-        id: 1,
-        title: "Đức Chúa Trời dựng nên trời và đất",
-        verses: [
-          { verse: 1, text: "Ban đầu Đức Chúa Trời dựng nên trời đất." },
-          { verse: 2, text: "Vả, đất là vô hình và trống không, sự mờ tối ở trên mặt vực; Thần Đức Chúa Trời vận hành trên mặt nước." },
-          { verse: 3, text: "Đức Chúa Trời phán rằng: Phải có sự sáng; thì có sự sáng." },
-          { verse: 4, text: "Đức Chúa Trời thấy sự sáng là tốt lành, bèn phân sáng ra cùng tối." },
-          { verse: 5, text: "Đức Chúa Trời đặt tên sự sáng là ngày; sự tối là đêm. Vậy, có buổi chiều và buổi mai; ấy là ngày thứ nhứt." },
-        ],
-      },
-    ],
-  },
-  "thi:119": {
-    sections: [
-      {
-        id: 10,
-        title: "A-lép",
-        verses: [
-          { verse: 1, text: "Phước cho người nào trọn vẹn trong đường lối mình, đi theo luật pháp của Đức Giê-hô-va!" },
-          { verse: 2, text: "Phước cho người nào giữ các chứng cớ Ngài, và hết lòng tìm cầu Ngài!" },
-          { verse: 3, text: "Người cũng chẳng làm điều gian ác, bèn đi trong các đường lối Ngài." },
-        ],
-      },
-      {
-        id: 11,
-        title: "Ghi-mên",
-        verses: [
-          { verse: 21, text: "Chúa đã quở trách kẻ kiêu ngạo đáng rủa sả, tức là kẻ lầm lạc khỏi các điều răn Chúa." },
-          { verse: 22, text: "Xin cất khỏi tôi sự sỉ nhục và sự khinh dễ; vì tôi gìn giữ các chứng cớ của Chúa." },
-          { verse: 23, text: "Dầu các quan trưởng ngồi nghị luận nghịch cùng tôi, kẻ tôi tớ Chúa vẫn suy gẫm các luật lệ Chúa." },
-          { verse: 24, text: "Các chứng cớ Chúa cũng là sự vui thích tôi, và là mưu sĩ tôi." },
-        ],
-      },
-      {
-        id: 12,
-        title: "Nun",
-        verses: [
-          { verse: 105, text: "Lời Chúa là ngọn đèn cho chân tôi, ánh sáng cho đường lối tôi." },
-          { verse: 106, text: "Tôi đã thề, và sẽ làm theo, mà giữ các mạng lịnh công bình của Chúa." },
-        ],
-      },
-    ],
-  },
-  "thi:4": {
-    sections: [
-      {
-        id: 18,
-        title: "Cầu nguyện buổi tối",
-        verses: [
-          {
-            verse: 1,
-            text: "Hỡi Đức Chúa Trời của sự công bình tôi, Khi tôi kêu cầu, xin hãy đáp lời tôi. Khi tôi bị gian truân Ngài để tôi trong nơi rộng rãi; Xin hãy thương xót tôi, và nghe lời cầu nguyện tôi.",
-          },
-          {
-            verse: 2,
-            text: "Hỡi các con loài người, sự vinh hiển ta sẽ bị sỉ nhục cho đến chừng nào? Các ngươi sẽ ưa mến điều hư không, Và tìm sự dối trá cho đến bao giờ? (Sê-la)",
-          },
-          {
-            verse: 3,
-            text: "Phải biết rằng Đức Giê-hô-va đã để riêng cho mình người nhân đức. Khi ta kêu cầu Đức Giê-hô-va, ắt Ngài sẽ nghe lời ta.",
-          },
-          {
-            verse: 4,
-            text: "Các ngươi khá e sợ, chớ phạm tội; Trên giường mình hãy suy gẫm trong lòng, và làm thinh.(Sê-la)",
-          },
-          {
-            verse: 5,
-            text: "Hãy dâng sự công bình làm của lễ, Và để lòng tin cậy nơi Đức Giê-hô-va.",
-          },
-          {
-            verse: 6,
-            text: "Nhiều người nói: Ai sẽ cho chúng ta thấy phước? Hỡi Đức Giê-hô-va, xin soi trên chúng tôi sự sáng mặt Ngài.",
-          },
-          {
-            verse: 7,
-            text: "Chúa khiến lòng tôi vui mừng nhiều hơn chúng nó, Dầu khi chúng nó có lúa mì và rượu nho dư dật.",
-          },
-          {
-            verse: 8,
-            text: "Hỡi Đức Giê-hô-va, tôi sẽ nằm và ngủ bình an; Vì chỉ một mình Ngài làm cho tôi được ở yên ổn",
-          },
-        ],
-      },
-    ],
-  },
-  "thi:23": {
-    sections: [
-      {
-        id: 20,
-        title: "Đức Giê-hô-va là Đấng chăn giữ tôi",
-        verses: [
-          { verse: 1, text: "Đức Giê-hô-va là Đấng chăn giữ tôi: tôi sẽ chẳng thiếu thốn gì." },
-          { verse: 2, text: "Ngài khiến tôi an nghỉ nơi đồng cỏ xanh tươi, dẫn tôi đến mé nước bình tịnh." },
-          { verse: 3, text: "Ngài bổ lại linh hồn tôi, dẫn tôi vào các lối công bình, vì cớ danh Ngài." },
-        ],
-      },
-    ],
-  },
-  "es:9": {
-    sections: [
-      {
-        id: 30,
-        title: "Đấng Cứu Thế giáng sanh",
-        verses: [
-          { verse: 6, text: "Vì có một con trẻ sanh cho chúng ta, tức là một con trai ban cho chúng ta; quyền cai trị sẽ nấy trên vai Ngài. Ngài sẽ được xưng là Đấng Lạ lùng, là Đấng Mưu luận, là Đức Chúa Trời Quyền năng, là Cha Đời đời, là Chúa Bình an." },
-        ],
-      },
-    ],
-  },
-  "eph:1": {
-    sections: [
-      {
-        id: 40,
-        title: "Lời cầu nguyện của Phao-lô",
-        verses: [
-          { verse: 17, text: "Tôi cầu Đức Chúa Trời của Đức Chúa Jêsus Christ chúng ta, là Cha vinh hiển, ban thần trí của sự khôn sáng và của sự tỏ ra cho anh em, để nhận biết Ngài," },
-        ],
-      },
-    ],
-  },
-  "eph:6": {
-    sections: [
-      {
-        id: 41,
-        title: "Mọi khí giới của Đức Chúa Trời",
-        verses: [
-          { verse: 10, text: "Vả lại, anh em phải làm mạnh dạn trong Chúa, nhờ sức toàn năng của Ngài." },
-          { verse: 11, text: "Hãy mang lấy mọi khí giới của Đức Chúa Trời, để được đứng vững mà địch cùng mưu kế của ma quỉ." },
-        ],
-      },
-    ],
-  },
-};
+type SearchCorpusTuple = [string, number, number, string];
 
-function getSampleChapter(bookId: string, chapter: number): SampleChapter {
-  return SAMPLE_CHAPTERS[`${bookId}:${chapter}`] ?? SAMPLE_CHAPTERS["thi:119"];
+interface IndexedSearchEntry {
+  bookId: string;
+  chapter: number;
+  verse: number;
+  text: string;
+  plain: string;
+  words: string[];
+}
+
+const BIBLE_CACHE_NAME = "trung-tin-bible-json-v1";
+const bookMemoryCache = new Map<string, CompactBookPayload>();
+const bookInflight = new Map<string, Promise<CompactBookPayload | null>>();
+
+let searchIndexCache: IndexedSearchEntry[] | null = null;
+let searchIndexInflight: Promise<IndexedSearchEntry[]> | null = null;
+let testOverride: SqlAdapter | null = null;
+
+async function fetchJsonWithCache<T>(relativePath: string): Promise<T | null> {
+  const url = resolveWebAssetUrl(relativePath);
+
+  if (typeof caches !== "undefined") {
+    try {
+      const cache = await caches.open(BIBLE_CACHE_NAME);
+      const cachedRes = await cache.match(url);
+      if (cachedRes && cachedRes.ok) {
+        return (await cachedRes.json()) as T;
+      }
+      const networkRes = await fetch(url);
+      if (!networkRes.ok) return null;
+      void cache.put(url, networkRes.clone());
+      return (await networkRes.json()) as T;
+    } catch {
+      // Fallback sang fetch thường nếu Cache API bị giới hạn
+    }
+  }
+
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    return (await res.json()) as T;
+  } catch {
+    return null;
+  }
+}
+
+async function loadBook(bookId: string): Promise<CompactBookPayload | null> {
+  const cached = bookMemoryCache.get(bookId);
+  if (cached) return cached;
+
+  const existing = bookInflight.get(bookId);
+  if (existing) return existing;
+
+  const task = fetchJsonWithCache<CompactBookPayload>(
+    `/bible-data/${encodeURIComponent(bookId)}.json`
+  )
+    .then((payload) => {
+      if (payload) {
+        bookMemoryCache.set(bookId, payload);
+      }
+      return payload;
+    })
+    .finally(() => {
+      bookInflight.delete(bookId);
+    });
+
+  bookInflight.set(bookId, task);
+  return task;
+}
+
+function buildIndexedEntry(
+  bookId: string,
+  chapter: number,
+  verse: number,
+  text: string
+): IndexedSearchEntry {
+  const plain = normalizeVietnamese(text);
+  const words = plain ? plain.split(" ") : [];
+  return { bookId, chapter, verse, text, plain, words };
+}
+
+async function loadFullSearchIndex(): Promise<IndexedSearchEntry[]> {
+  if (searchIndexCache) return searchIndexCache;
+  if (searchIndexInflight) return searchIndexInflight;
+
+  searchIndexInflight = fetchJsonWithCache<SearchCorpusTuple[]>(
+    "/bible-data/search-corpus.json"
+  )
+    .then((tuples) => {
+      const list = (tuples ?? []).map(([bookId, chapter, verse, text]) =>
+        buildIndexedEntry(bookId, chapter, verse, text)
+      );
+      searchIndexCache = list;
+      return list;
+    })
+    .finally(() => {
+      searchIndexInflight = null;
+    });
+
+  return searchIndexInflight;
+}
+
+function extractFtsTokens(ftsQuery: string): string[] {
+  const quoted = Array.from(ftsQuery.matchAll(/"([a-z0-9]+)"\*?/g), (m) => m[1]);
+  if (quoted.length > 0) return quoted;
+  return normalizeVietnamese(ftsQuery)
+    .replace(/[^a-z0-9\s]/g, " ")
+    .split(/\s+/)
+    .filter(Boolean);
+}
+
+function scoreEntryMatch(
+  entry: IndexedSearchEntry,
+  tokens: string[],
+  phrase: string
+): number {
+  for (const token of tokens) {
+    if (!entry.words.some((w) => w.startsWith(token))) {
+      return 0;
+    }
+  }
+  let score = 1;
+  if (phrase && entry.plain.includes(phrase)) {
+    score += 10;
+  }
+  for (const token of tokens) {
+    if (entry.words.includes(token)) {
+      score += 2;
+    }
+  }
+  return score;
+}
+
+interface SearchRowResult {
+  book_id: string;
+  chapter: number;
+  verse: number;
+  text: string;
+}
+
+async function runFullTextSearch(
+  ftsQuery: string,
+  bookId: string | null,
+  limit: number
+): Promise<SearchRowResult[]> {
+  const tokens = extractFtsTokens(ftsQuery);
+  if (tokens.length === 0) return [];
+  const phrase = tokens.join(" ");
+
+  if (bookId) {
+    const book = await loadBook(bookId);
+    if (!book) return [];
+    const results: SearchRowResult[] = [];
+
+    const chapterNums = Object.keys(book.c)
+      .map(Number)
+      .sort((a, b) => a - b);
+
+    for (const chNum of chapterNums) {
+      const sections = book.c[String(chNum)] ?? [];
+      for (const sec of sections) {
+        for (const [verseNum, text] of sec[3]) {
+          const entry = buildIndexedEntry(bookId, chNum, verseNum, text);
+          if (scoreEntryMatch(entry, tokens, phrase) > 0) {
+            results.push({
+              book_id: bookId,
+              chapter: chNum,
+              verse: verseNum,
+              text,
+            });
+            if (results.length >= limit) {
+              return results;
+            }
+          }
+        }
+      }
+    }
+    return results;
+  }
+
+  const index = await loadFullSearchIndex();
+  const scored: { entry: IndexedSearchEntry; score: number }[] = [];
+
+  for (const entry of index) {
+    const score = scoreEntryMatch(entry, tokens, phrase);
+    if (score > 0) {
+      scored.push({ entry, score });
+    }
+  }
+
+  scored.sort((a, b) => b.score - a.score);
+
+  return scored.slice(0, limit).map(({ entry }) => ({
+    book_id: entry.bookId,
+    chapter: entry.chapter,
+    verse: entry.verse,
+    text: entry.text,
+  }));
 }
 
 const webContentAdapter: SqlAdapter = {
@@ -155,40 +223,72 @@ const webContentAdapter: SqlAdapter = {
   async runAsync() {
     return { changes: 0, lastInsertRowId: 0 };
   },
-  async getFirstAsync<T>(source: string, ...params: SqlBindValue[]): Promise<T | null> {
+  async getFirstAsync<T>(
+    source: string,
+    ...params: SqlBindValue[]
+  ): Promise<T | null> {
     if (source.includes("MAX(verse)")) {
-      const ch = getSampleChapter(String(params[0]), Number(params[1]));
-      const allV = ch.sections.flatMap((s) => s.verses);
-      const maxV = allV.reduce((m, v) => Math.max(m, v.verse), 1);
-      return { max_verse: maxV } as unknown as T;
+      const bookId = String(params[0] ?? "");
+      const chapterNum = String(params[1] ?? "");
+      const book = await loadBook(bookId);
+      const sections = book?.c[chapterNum] ?? [];
+      let maxV = 0;
+      for (const sec of sections) {
+        for (const [verseNum] of sec[3]) {
+          if (verseNum > maxV) maxV = verseNum;
+        }
+      }
+      return { max_verse: maxV || 1 } as unknown as T;
     }
     return null;
   },
-  async getAllAsync<T>(source: string, ...params: SqlBindValue[]): Promise<T[]> {
+  async getAllAsync<T>(
+    source: string,
+    ...params: SqlBindValue[]
+  ): Promise<T[]> {
+    if (source.includes("FROM verses_fts")) {
+      const ftsQuery = String(params[0] ?? "");
+      const hasBookFilter = source.includes("v.book_id = ?");
+      const bookId = hasBookFilter ? String(params[1] ?? "") : null;
+      const limit = Number(hasBookFilter ? params[2] ?? 50 : params[1] ?? 50);
+      return (await runFullTextSearch(ftsQuery, bookId, limit)) as unknown as T[];
+    }
+
     if (source.includes("FROM sections")) {
-      const ch = getSampleChapter(String(params[0]), Number(params[1]));
-      return ch.sections.map((s, idx) => ({
-        id: s.id,
-        section_order: idx + 1,
-        title: s.title,
+      const bookId = String(params[0] ?? "");
+      const chapterNum = String(params[1] ?? "");
+      const book = await loadBook(bookId);
+      const sections = book?.c[chapterNum] ?? [];
+      return sections.map(([id, section_order, title]) => ({
+        id,
+        section_order,
+        title,
       })) as unknown as T[];
     }
+
     if (source.includes("FROM verses")) {
-      const ch = getSampleChapter(String(params[0]), Number(params[1]));
-      const rows = ch.sections.flatMap((s) =>
-        s.verses.map((v) => ({
-          section_id: s.id,
-          verse: v.verse,
-          text: v.text,
+      const bookId = String(params[0] ?? "");
+      const chapterNum = String(params[1] ?? "");
+      const book = await loadBook(bookId);
+      const sections = book?.c[chapterNum] ?? [];
+      const rows = sections.flatMap(([sectionId, , , verses]) =>
+        verses.map(([verse, text]) => ({
+          section_id: sectionId,
+          verse,
+          text,
         }))
       );
-      if (params.length >= 4) {
+
+      if (params.length >= 4 && source.includes("verse >= ?")) {
         const start = Number(params[2]);
         const end = Number(params[3]);
-        return rows.filter((r) => r.verse >= start && r.verse <= end) as unknown as T[];
+        return rows.filter(
+          (r) => r.verse >= start && r.verse <= end
+        ) as unknown as T[];
       }
       return rows as unknown as T[];
     }
+
     return [];
   },
   async withTransactionAsync(task: () => Promise<void>) {
@@ -196,8 +296,10 @@ const webContentAdapter: SqlAdapter = {
   },
 };
 
-export function setContentDbForTesting(_adapter: SqlAdapter | null): void {}
+export function setContentDbForTesting(adapter: SqlAdapter | null): void {
+  testOverride = adapter;
+}
 
 export async function getContentDb(): Promise<SqlAdapter> {
-  return webContentAdapter;
+  return testOverride ?? webContentAdapter;
 }

@@ -13,6 +13,7 @@ export default function robots(): MetadataRoute.Robots {
         "/login",
         "/register",
         "/donate",
+        "/m/",
       ],
     },
     host: SITE_URL,

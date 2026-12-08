@@ -11,6 +11,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { AnimatedProgressBar } from "../components/ui/AnimatedProgressBar";
 import { AppButton } from "../components/ui/AppButton";
 import { AppPressable } from "../components/ui/AppPressable";
 import { ScreenHeader } from "../components/ui/ScreenHeader";
@@ -189,19 +190,14 @@ export default function BibleProgressScreen() {
               </Text>
             </View>
 
-            <View
-              style={[styles.progressTrack, { backgroundColor: theme.surfaceHigh }]}
-            >
-              <View
-                style={[
-                  styles.progressFill,
-                  {
-                    width: `${item.percent}%`,
-                    backgroundColor: theme.secondary,
-                  },
-                ]}
-              />
-            </View>
+            <AnimatedProgressBar
+              percent={item.percent}
+              trackColor={theme.surfaceHigh}
+              fillColor={theme.secondary}
+              height={6}
+              borderRadius={3}
+              delayMs={Math.min(index, 8) * 26}
+            />
           </AppPressable>
         </View>
       );
@@ -244,6 +240,15 @@ export default function BibleProgressScreen() {
               <BookOpen size={24} color={theme.secondary} strokeWidth={1.9} />
             </View>
           </View>
+
+          <AnimatedProgressBar
+            testID="bible-progress-overall-bar"
+            percent={stats.overallPercent}
+            trackColor={theme.surfaceHigh}
+            fillColor={theme.secondary}
+            height={7}
+            borderRadius={4}
+          />
 
           <View style={styles.testamentRow}>
             <View

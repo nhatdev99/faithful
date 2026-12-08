@@ -15,11 +15,20 @@ import {
   Sun,
   Wind,
 } from "lucide-react-native";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withDelay,
+  withTiming,
+} from "react-native-reanimated";
 import { AppButton } from "../components/ui/AppButton";
 import { AppPressable } from "../components/ui/AppPressable";
 import { ScreenHeader } from "../components/ui/ScreenHeader";
+import { SlidingSegmentedControl } from "../components/ui/SlidingSegmentedControl";
 import { useTheme } from "../components/ui/ThemeContext";
 import { DEVOTION_MOODS } from "../constants/mood-scriptures";
 import { FONT_FAMILY } from "../constants/theme";
@@ -44,10 +53,67 @@ import {
   parseLocalDateKey,
 } from "../utils/date-format";
 import { formatBibleReference } from "../utils/reference-formatter";
+import {
+  computeHeatmapColumnDelay,
+  SANCTUARY_TIMING,
+} from "../utils/sanctuary-motion";
 
 type HeatmapRangeMode = "month" | "16w" | "year";
 
+const RANGE_OPTIONS: readonly { value: HeatmapRangeMode; label: string }[] = [
+  { value: "month", label: "Tháng này" },
+  { value: "16w", label: "16 tuần" },
+  { value: "year", label: "Cả năm" },
+];
+
 const MON_FIRST_HEADERS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"] as const;
+
+interface AnimatedHeatmapColumnProps {
+  colIndex: number;
+  totalCols: number;
+  children: React.ReactNode;
+}
+
+const AnimatedHeatmapColumn = memo(function AnimatedHeatmapColumn({
+  colIndex,
+  totalCols,
+  children,
+}: AnimatedHeatmapColumnProps) {
+  const reducedMotion = useReducedMotion();
+  const progress = useSharedValue(reducedMotion ? 1 : 0);
+
+  useEffect(() => {
+    if (reducedMotion) {
+      progress.set(1);
+      return;
+    }
+    const delayMs = computeHeatmapColumnDelay(colIndex, totalCols);
+    progress.set(0);
+    progress.set(
+      withDelay(
+        delayMs,
+        withTiming(1, {
+          duration: SANCTUARY_TIMING.normal,
+          easing: Easing.out(Easing.cubic),
+        })
+      )
+    );
+  }, [colIndex, totalCols, reducedMotion, progress]);
+
+  const animatedStyle = useAnimatedStyle(() => {
+    const p = progress.get();
+    return {
+      opacity: p,
+      transform: [{ translateY: (1 - p) * 5 }, { scale: 0.95 + p * 0.05 }],
+    };
+  });
+
+  return (
+    <Animated.View style={[styles.weekCol, animatedStyle]}>
+      {children}
+    </Animated.View>
+  );
+});
 
 const MOOD_ICONS: Record<DevotionMoodId, typeof Sun> = {
   peaceful: Sun,
@@ -422,52 +488,20 @@ export default function JourneyScreen() {
             ) : null}
           </View>
 
-          {/* Range Switcher */}
-          <View
-            style={[
-              styles.segmentedTrack,
-              { backgroundColor: theme.surfaceLow },
-            ]}
-          >
-            {(
-              [
-                { id: "month", label: "Tháng này" },
-                { id: "16w", label: "16 tuần" },
-                { id: "year", label: "Cả năm" },
-              ] as const
-            ).map((opt) => {
-              const active = rangeMode === opt.id;
-              return (
-                <AppPressable
-                  key={opt.id}
-                  onPress={() => setRangeMode(opt.id)}
-                  haptic="selection"
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: active }}
-                  style={[
-                    styles.segmentBtn,
-                    {
-                      backgroundColor: active ? theme.card : "transparent",
-                    },
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.segmentText,
-                      {
-                        fontFamily: active
-                          ? FONT_FAMILY.sansBold
-                          : FONT_FAMILY.sansMedium,
-                        color: active ? theme.primary : theme.textMuted,
-                      },
-                    ]}
-                  >
-                    {opt.label}
-                  </Text>
-                </AppPressable>
-              );
-            })}
-          </View>
+          {/* Range Switcher (trượt viên nền lò xo Sanctuary Calm) */}
+          <SlidingSegmentedControl
+            testID="journey-range-segmented"
+            indicatorTestID="journey-range-pill"
+            options={RANGE_OPTIONS}
+            value={rangeMode}
+            onChange={setRangeMode}
+            trackBackgroundColor={theme.surfaceLow}
+            padding={3}
+            borderRadius={12}
+            pillRadius={9}
+            fontSize={12.5}
+            verticalPadding={8}
+          />
 
           {/* Month Calendar View */}
           {rangeMode === "month" ? (
@@ -577,15 +611,19 @@ export default function JourneyScreen() {
               </View>
             </View>
           ) : (
-            /* 16-Week or Full-Year GitHub-Style Matrix */
+            /* 16-Week or Full-Year GitHub-Style Matrix (hiệu ứng làn sóng cột dịu nhẹ) */
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.weeksScrollContent}
             >
-              <View style={styles.weeksRow}>
+              <View testID="journey-heatmap-matrix" style={styles.weeksRow}>
                 {visibleWeeks.map((week, wIdx) => (
-                  <View key={`w-${wIdx}`} style={styles.weekCol}>
+                  <AnimatedHeatmapColumn
+                    key={`${rangeMode}-w-${wIdx}`}
+                    colIndex={wIdx}
+                    totalCols={visibleWeeks.length}
+                  >
                     {week.map((cell, dIdx) => {
                       if (!cell) {
                         return (
@@ -620,7 +658,7 @@ export default function JourneyScreen() {
                         </AppPressable>
                       );
                     })}
-                  </View>
+                  </AnimatedHeatmapColumn>
                 ))}
               </View>
             </ScrollView>

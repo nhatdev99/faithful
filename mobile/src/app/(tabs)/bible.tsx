@@ -27,7 +27,15 @@ import {
   Text,
   View,
 } from "react-native";
-import Animated, { useAnimatedStyle } from "react-native-reanimated";
+import Animated, {
+  Easing,
+  SharedValue,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSequence,
+  withTiming,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BibleSearchModal } from "../../components/bible/BibleSearchModal";
 import { BookChapterModal } from "../../components/bible/BookChapterModal";
@@ -65,6 +73,10 @@ import {
 } from "../../types";
 import { formatBibleReference } from "../../utils/reference-formatter";
 import {
+  computeChapterTransitionDirection,
+  SANCTUARY_TIMING,
+} from "../../utils/sanctuary-motion";
+import {
   createScrollChromeState,
   stepScrollChrome,
 } from "../../utils/scroll-chrome";
@@ -80,6 +92,40 @@ type VerseListRow =
   | { type: "verse"; key: string; verse: Verse }
   | { type: "footer"; key: string };
 
+interface FocusedPulseOverlayProps {
+  pulse: SharedValue<number>;
+  color: string;
+}
+
+const FocusedPulseOverlay = memo(function FocusedPulseOverlay({
+  pulse,
+  color,
+}: FocusedPulseOverlayProps) {
+  const animatedStyle = useAnimatedStyle(() => {
+    const p = pulse.get();
+    return {
+      opacity: p * 0.3,
+    };
+  });
+
+  return (
+    <Animated.View
+      testID="verse-focus-pulse"
+      pointerEvents="none"
+      style={[
+        StyleSheet.absoluteFill,
+        {
+          backgroundColor: color,
+          borderRadius: 10,
+          borderLeftWidth: 3,
+          borderLeftColor: color,
+        },
+        animatedStyle,
+      ]}
+    />
+  );
+});
+
 interface ContinuousSectionProps {
   section: Section;
   sectionIndex: number;
@@ -90,6 +136,7 @@ interface ContinuousSectionProps {
   selectedVerseNumbers: Set<number>;
   chapterHighlights: Record<number, Highlight>;
   focusedVerse: number | null;
+  focusPulse: SharedValue<number>;
   onToggleVerse: (verseNum: number, text: string) => void;
   onLayoutSection: (
     sectionIdx: number,
@@ -107,6 +154,7 @@ const ContinuousSectionBlock = memo(function ContinuousSectionBlock({
   selectedVerseNumbers,
   chapterHighlights,
   focusedVerse,
+  focusPulse,
   onToggleVerse,
   onLayoutSection,
 }: ContinuousSectionProps) {
@@ -115,6 +163,17 @@ const ContinuousSectionBlock = memo(function ContinuousSectionBlock({
     y: 0,
     height: 0,
   });
+
+  const hasFocusedVerse =
+    focusedVerse !== null && section.verses.some((v) => v.verse === focusedVerse);
+
+  const focusBarStyle = useAnimatedStyle(() => {
+    const p = focusPulse.get();
+    return {
+      opacity: hasFocusedVerse ? p * 0.9 : 0,
+      transform: [{ scaleY: hasFocusedVerse ? 0.85 + p * 0.15 : 0.85 }],
+    };
+  }, [hasFocusedVerse]);
 
   const emitLayout = () => {
     onLayoutSection(sectionIndex, {
@@ -135,6 +194,7 @@ const ContinuousSectionBlock = memo(function ContinuousSectionBlock({
       }}
       style={{
         marginTop: sectionIndex === 0 ? 0 : section.title ? 26 : 16,
+        position: "relative",
       }}
     >
       {section.title ? (
@@ -155,56 +215,77 @@ const ContinuousSectionBlock = memo(function ContinuousSectionBlock({
         </Text>
       ) : null}
 
-      <Text
-        style={{
-          fontFamily: FONT_FAMILY.sansRegular,
-          fontSize,
-          lineHeight,
-          color: theme.text,
-        }}
-      >
-        {section.verses.map((v, vIdx) => {
-          const isSelected = selectedVerseNumbers.has(v.verse);
-          const highlight = chapterHighlights[v.verse];
-          const isFocused = focusedVerse === v.verse;
-          const cleaned = formatContinuousVerseText(v.text);
-          const trailingSpace = vIdx < section.verses.length - 1 ? " " : "";
+      <View style={{ position: "relative" }}>
+        {hasFocusedVerse ? (
+          <Animated.View
+            testID="verse-focus-pulse"
+            pointerEvents="none"
+            style={[
+              {
+                position: "absolute",
+                left: -10,
+                top: 2,
+                bottom: 2,
+                width: 3,
+                borderRadius: 2,
+                backgroundColor: theme.secondary,
+              },
+              focusBarStyle,
+            ]}
+          />
+        ) : null}
 
-          const spanBg = isSelected
-            ? theme.secondarySoft
-            : highlight
-              ? theme.highlights[highlight.color].bg
-              : isFocused
-                ? theme.secondarySoft
-                : undefined;
+        <Text
+          style={{
+            fontFamily: FONT_FAMILY.sansRegular,
+            fontSize,
+            lineHeight,
+            color: theme.text,
+          }}
+        >
+          {section.verses.map((v, vIdx) => {
+            const isSelected = selectedVerseNumbers.has(v.verse);
+            const highlight = chapterHighlights[v.verse];
+            const isFocused = focusedVerse === v.verse;
+            const cleaned = formatContinuousVerseText(v.text);
+            const trailingSpace = vIdx < section.verses.length - 1 ? " " : "";
 
-          return (
-            <Text
-              key={v.verse}
-              onPress={() => onToggleVerse(v.verse, cleaned)}
-              accessibilityLabel={`Câu ${v.verse}: ${cleaned}`}
-              style={{
-                backgroundColor: spanBg,
-                textDecorationLine: isSelected ? "underline" : undefined,
-                textDecorationColor: theme.secondary,
-              }}
-            >
+            const spanBg = isSelected
+              ? theme.secondarySoft
+              : highlight
+                ? theme.highlights[highlight.color].bg
+                : isFocused
+                  ? theme.secondarySoft
+                  : undefined;
+
+            return (
               <Text
+                key={v.verse}
+                onPress={() => onToggleVerse(v.verse, cleaned)}
+                accessibilityLabel={`Câu ${v.verse}: ${cleaned}`}
                 style={{
-                  fontFamily: FONT_FAMILY.sansBold,
-                  fontSize: verseNumberSize,
-                  color: isSelected ? theme.primary : theme.secondary,
+                  backgroundColor: spanBg,
+                  textDecorationLine: isSelected ? "underline" : undefined,
+                  textDecorationColor: theme.secondary,
                 }}
               >
-                {v.verse}
-                {"\u00A0"}
+                <Text
+                  style={{
+                    fontFamily: FONT_FAMILY.sansBold,
+                    fontSize: verseNumberSize,
+                    color: isSelected ? theme.primary : theme.secondary,
+                  }}
+                >
+                  {v.verse}
+                  {"\u00A0"}
+                </Text>
+                {cleaned}
+                {trailingSpace}
               </Text>
-              {cleaned}
-              {trailingSpace}
-            </Text>
-          );
-        })}
-      </Text>
+            );
+          })}
+        </Text>
+      </View>
     </View>
   );
 });
@@ -351,13 +432,100 @@ export default function BibleReaderScreen() {
     [autoHideReaderChrome, setScrollHidden]
   );
 
+  const reducedMotion = useReducedMotion();
+  const chapterOpacity = useSharedValue(1);
+  const chapterTranslateX = useSharedValue(0);
+  const focusPulse = useSharedValue(0);
+  const lastAnimatedChapterRef = useRef<{
+    bookId: string;
+    chapter: number;
+  } | null>(null);
+
+  // Chuyển chương kiểu lật trang nhẹ đúng chiều tới/lui (chỉ khi đổi chương qua nút hoặc mục lục)
+  useEffect(() => {
+    if (!currentChapterData) return;
+    const nextPos = {
+      bookId: currentChapterData.bookId,
+      chapter: currentChapterData.chapter,
+    };
+    const dir = computeChapterTransitionDirection(
+      lastAnimatedChapterRef.current,
+      nextPos
+    );
+    lastAnimatedChapterRef.current = nextPos;
+
+    if (dir === 0 || reducedMotion) {
+      chapterOpacity.set(1);
+      chapterTranslateX.set(0);
+      return;
+    }
+
+    chapterOpacity.set(0.32);
+    chapterTranslateX.set(dir * 18);
+    chapterOpacity.set(
+      withTiming(1, {
+        duration: SANCTUARY_TIMING.normal,
+        easing: Easing.out(Easing.cubic),
+      })
+    );
+    chapterTranslateX.set(
+      withTiming(0, {
+        duration: SANCTUARY_TIMING.normal,
+        easing: Easing.out(Easing.cubic),
+      })
+    );
+  }, [
+    currentChapterData,
+    reducedMotion,
+    chapterOpacity,
+    chapterTranslateX,
+  ]);
+
+  // Ánh sáng định vị câu 2 nhịp dịu khi nhảy từ Tìm kiếm / Trích dẫn bài giảng
+  useEffect(() => {
+    if (focusedVerse === null) {
+      focusPulse.set(0);
+      return;
+    }
+    if (reducedMotion) {
+      focusPulse.set(0.65);
+      return;
+    }
+    focusPulse.set(0);
+    focusPulse.set(
+      withSequence(
+        withTiming(1, {
+          duration: SANCTUARY_TIMING.pulseHalf,
+          easing: Easing.out(Easing.cubic),
+        }),
+        withTiming(0.28, {
+          duration: SANCTUARY_TIMING.pulseHalf,
+          easing: Easing.inOut(Easing.cubic),
+        }),
+        withTiming(1, {
+          duration: SANCTUARY_TIMING.pulseHalf,
+          easing: Easing.out(Easing.cubic),
+        }),
+        withTiming(0, {
+          duration: SANCTUARY_TIMING.pulseFade,
+          easing: Easing.out(Easing.cubic),
+        })
+      )
+    );
+  }, [focusedVerse, reducedMotion, focusPulse]);
+
   const headerAnimatedStyle = useAnimatedStyle(() => {
-    const p = headerProgress.value;
+    const p = headerProgress.get();
     return {
       transform: [{ translateY: -p * (headerHeight + 6) }],
       opacity: 1 - p * 0.15,
     };
   }, [headerHeight]);
+
+  const chapterStageAnimatedStyle = useAnimatedStyle(() => ({
+    opacity: chapterOpacity.get(),
+    transform: [{ translateX: chapterTranslateX.get() }],
+  }));
 
   // Tạm trì hoãn modal chúc mừng chuỗi ngày khi người dùng đang chọn câu hoặc mở hộp thoại đọc
   useEffect(() => {
@@ -899,7 +1067,10 @@ export default function BibleReaderScreen() {
           </Text>
         </View>
       ) : readingLayout === "verse" ? (
-        <View style={styles.listFlex}>
+        <Animated.View
+          testID="bible-chapter-stage"
+          style={[styles.listFlex, chapterStageAnimatedStyle]}
+        >
           <FlashList
             ref={flashListRef}
             data={verseRows}
@@ -977,9 +1148,17 @@ export default function BibleReaderScreen() {
                       backgroundColor: bgColor,
                       borderLeftWidth: isSelected ? 3 : 0,
                       borderLeftColor: theme.secondary,
+                      position: "relative",
+                      overflow: "hidden",
                     },
                   ]}
                 >
+                  {isFocused ? (
+                    <FocusedPulseOverlay
+                      pulse={focusPulse}
+                      color={theme.secondary}
+                    />
+                  ) : null}
                   <Text
                     style={{
                       fontFamily: FONT_FAMILY.sansRegular,
@@ -1003,44 +1182,50 @@ export default function BibleReaderScreen() {
               );
             }}
           />
-        </View>
+        </Animated.View>
       ) : (
-        <ScrollView
-          ref={scrollRef}
-          showsVerticalScrollIndicator={false}
-          onScroll={handleReaderScroll}
-          scrollEventThrottle={16}
-          onScrollEndDrag={handleScrollEnd}
-          onMomentumScrollEnd={handleScrollEnd}
-          contentContainerStyle={[
-            styles.scrollContent,
-            {
-              paddingTop: headerHeight + 22,
-              paddingBottom: STABLE_BOTTOM_PADDING + tabBarHeight,
-            },
-          ]}
+        <Animated.View
+          testID="bible-chapter-stage"
+          style={[styles.listFlex, chapterStageAnimatedStyle]}
         >
-          {renderChapterTitle()}
+          <ScrollView
+            ref={scrollRef}
+            showsVerticalScrollIndicator={false}
+            onScroll={handleReaderScroll}
+            scrollEventThrottle={16}
+            onScrollEndDrag={handleScrollEnd}
+            onMomentumScrollEnd={handleScrollEnd}
+            contentContainerStyle={[
+              styles.scrollContent,
+              {
+                paddingTop: headerHeight + 22,
+                paddingBottom: STABLE_BOTTOM_PADDING + tabBarHeight,
+              },
+            ]}
+          >
+            {renderChapterTitle()}
 
-          {currentChapterData.sections.map((section, sIdx) => (
-            <ContinuousSectionBlock
-              key={section.id ?? sIdx}
-              section={section}
-              sectionIndex={sIdx}
-              fontSize={fontSize}
-              lineHeight={lineHeight}
-              verseNumberSize={verseNumberSize}
-              theme={theme}
-              selectedVerseNumbers={selectedVerseNumbers}
-              chapterHighlights={chapterHighlights}
-              focusedVerse={focusedVerse}
-              onToggleVerse={toggleVerseSelection}
-              onLayoutSection={handleLayoutSection}
-            />
-          ))}
+            {currentChapterData.sections.map((section, sIdx) => (
+              <ContinuousSectionBlock
+                key={section.id ?? sIdx}
+                section={section}
+                sectionIndex={sIdx}
+                fontSize={fontSize}
+                lineHeight={lineHeight}
+                verseNumberSize={verseNumberSize}
+                theme={theme}
+                selectedVerseNumbers={selectedVerseNumbers}
+                chapterHighlights={chapterHighlights}
+                focusedVerse={focusedVerse}
+                focusPulse={focusPulse}
+                onToggleVerse={toggleVerseSelection}
+                onLayoutSection={handleLayoutSection}
+              />
+            ))}
 
-          {renderChapterFooter()}
-        </ScrollView>
+            {renderChapterFooter()}
+          </ScrollView>
+        </Animated.View>
       )}
 
       {/* Floating Multi-Verse Selection Toolbar (3 tầng chống tràn) */}

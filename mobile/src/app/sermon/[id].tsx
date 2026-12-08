@@ -192,6 +192,7 @@ export default function SermonBlogReaderScreen() {
   const [pastCover, setPastCover] = useState(false);
   const scrollChromeRef = useRef(createScrollChromeState());
   const headerProgress = useSharedValue(0);
+  const coverScrollY = useSharedValue(0);
 
   const effectiveHeaderHidden = hasCover
     ? !pastCover || (autoHideReaderChrome && scrollHidden)
@@ -214,7 +215,7 @@ export default function SermonBlogReaderScreen() {
   }, [effectiveHeaderHidden, hasCover, headerProgress]);
 
   const headerAnimatedStyle = useAnimatedStyle(() => {
-    const p = headerProgress.value;
+    const p = headerProgress.get();
     return {
       transform: [{ translateY: -p * (topBarHeight + 6) }],
       opacity: 1 - p * 0.15,
@@ -225,6 +226,7 @@ export default function SermonBlogReaderScreen() {
 
   const handleScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
+    coverScrollY.set(contentOffset.y);
     const maxScroll = Math.max(1, contentSize.height - layoutMeasurement.height);
     const ratio = Math.min(1, Math.max(0, contentOffset.y / maxScroll));
     setReadProgress(ratio);
@@ -448,13 +450,14 @@ export default function SermonBlogReaderScreen() {
         onScroll={handleScroll}
         scrollEventThrottle={16}
       >
-        {/* 1. Hero Ảnh bìa tràn viền kiểu trang Blog */}
+        {/* 1. Hero Ảnh bìa tràn viền kiểu trang Blog (có hiệu ứng Parallax 0.4x & Stretchy) */}
         {hasCover && sermon ? (
           <SermonCoverBanner
             coverImageUri={sermon.coverImageUri}
             coverPreset={sermon.coverPreset}
             height={252 + insets.top}
             bottomScrim
+            scrollY={coverScrollY}
           >
             <View
               style={[

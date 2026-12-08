@@ -39,9 +39,11 @@ import {
 } from "../../components/seasonal/SkiaSeasonalStage";
 import { ArmorBadge } from "../../components/streak/ArmorBadge";
 import { StreakRoadmapModal } from "../../components/streak/StreakRoadmapModal";
+import { AnimatedProgressBar } from "../../components/ui/AnimatedProgressBar";
 import { AppPressable } from "../../components/ui/AppPressable";
 import { BrandLogo } from "../../components/ui/BrandLogo";
 import { HelpIconButton } from "../../components/ui/HelpIconButton";
+import { RollingCounter } from "../../components/ui/RollingCounter";
 import { useTheme } from "../../components/ui/ThemeContext";
 import { useToast } from "../../components/ui/ToastContext";
 import {
@@ -734,9 +736,11 @@ export default function HomeScreen() {
             </View>
 
             <View style={styles.streakCounter}>
-              <Text style={[styles.streakNum, { color: theme.secondary }]}>
-                {streak.currentStreak}
-              </Text>
+              <RollingCounter
+                testID="home-streak-counter"
+                value={streak.currentStreak}
+                style={[styles.streakNum, { color: theme.secondary }]}
+              />
               <Text style={[styles.streakUnit, { color: theme.secondary }]}>
                 ngày
               </Text>
@@ -779,24 +783,17 @@ export default function HomeScreen() {
                     : "Trọn bộ"}
                 </Text>
               </View>
-              <View
-                style={[
-                  styles.armorTrack,
-                  { backgroundColor: theme.surfaceHigh },
-                ]}
-              >
-                <View
-                  style={{
-                    width: `${Math.max(
-                      streak.currentStreak > 0 ? 8 : 0,
-                      Math.round(armorProgress.progressRatio * 100)
-                    )}%`,
-                    height: "100%",
-                    borderRadius: 3,
-                    backgroundColor: theme.secondary,
-                  }}
-                />
-              </View>
+              <AnimatedProgressBar
+                testID="home-armor-progress"
+                percent={Math.max(
+                  streak.currentStreak > 0 ? 8 : 0,
+                  Math.round(armorProgress.progressRatio * 100)
+                )}
+                trackColor={theme.surfaceHigh}
+                fillColor={theme.secondary}
+                height={6}
+                borderRadius={3}
+              />
               <Text
                 numberOfLines={1}
                 style={[styles.armorNext, { color: theme.textMuted }]}

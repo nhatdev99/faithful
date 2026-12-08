@@ -26,6 +26,7 @@ import { AppPressable } from "../../components/ui/AppPressable";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { FormattedText } from "../../components/ui/FormattedText";
 import { ScreenHeader } from "../../components/ui/ScreenHeader";
+import { SlidingSegmentedControl } from "../../components/ui/SlidingSegmentedControl";
 import { useTheme } from "../../components/ui/ThemeContext";
 import { useToast } from "../../components/ui/ToastContext";
 import { getBookName } from "../../constants/book-index";
@@ -319,52 +320,24 @@ export default function StudyScreen() {
         }
       />
 
-      {/* 4 Segmented Tabs */}
+      {/* 4 Segmented Tabs (trượt viên nền lò xo Sanctuary Calm) */}
       <View style={styles.tabsWrap}>
-        <View
-          style={[
-            styles.tabsTrack,
-            { backgroundColor: theme.surfaceContainer },
-          ]}
-        >
-          {STUDY_TABS.map((tab) => {
-            const active = activeTab === tab.id;
-            return (
-              <AppPressable
-                key={tab.id}
-                onPress={() => {
-                  setActiveTab(tab.id);
-                  setSearchText("");
-                }}
-                haptic="selection"
-                accessibilityRole="tab"
-                accessibilityState={{ selected: active }}
-                style={[
-                  styles.tabBtn,
-                  { backgroundColor: active ? theme.card : "transparent" },
-                ]}
-              >
-                <Text
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.85}
-                  maxFontSizeMultiplier={1.1}
-                  style={[
-                    styles.tabLabel,
-                    {
-                      fontFamily: active
-                        ? FONT_FAMILY.sansBold
-                        : FONT_FAMILY.sansMedium,
-                      color: active ? theme.primary : theme.textMuted,
-                    },
-                  ]}
-                >
-                  {tab.label}
-                </Text>
-              </AppPressable>
-            );
-          })}
-        </View>
+        <SlidingSegmentedControl
+          testID="study-segmented-tabs"
+          indicatorTestID="study-tab-pill"
+          role="tab"
+          options={STUDY_TABS.map((t) => ({ value: t.id, label: t.label }))}
+          value={activeTab}
+          onChange={(nextTab) => {
+            setActiveTab(nextTab);
+            setSearchText("");
+          }}
+          padding={3}
+          borderRadius={12}
+          pillRadius={9}
+          fontSize={12.5}
+          verticalPadding={9}
+        />
       </View>
 
       {/* Search bar */}

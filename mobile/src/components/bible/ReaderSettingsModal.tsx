@@ -18,6 +18,7 @@ import {
 import { useSettingsStore } from "../../store/settings-store";
 import { ReadingLayoutMode } from "../../types";
 import { AppPressable } from "../ui/AppPressable";
+import { SlidingSegmentedControl } from "../ui/SlidingSegmentedControl";
 import { useTheme } from "../ui/ThemeContext";
 
 interface ReaderSettingsModalProps {
@@ -26,12 +27,15 @@ interface ReaderSettingsModalProps {
 }
 
 const LINE_HEIGHT_OPTIONS = [
-  { value: 1.55, label: "Gọn" },
-  { value: 1.7, label: "Vừa" },
-  { value: 1.9, label: "Thoáng" },
+  { value: "1.55", numericValue: 1.55, label: "Gọn" },
+  { value: "1.7", numericValue: 1.7, label: "Vừa" },
+  { value: "1.9", numericValue: 1.9, label: "Thoáng" },
 ] as const;
 
-const READING_LAYOUT_OPTIONS: { value: ReadingLayoutMode; label: string }[] = [
+const READING_LAYOUT_OPTIONS: readonly {
+  value: ReadingLayoutMode;
+  label: string;
+}[] = [
   { value: "continuous", label: "Liền mạch" },
   { value: "verse", label: "Từng câu" },
 ];
@@ -57,6 +61,10 @@ export function ReaderSettingsModal({
 
   const previewLineHeight = Math.ceil(fontSize * lineHeightMultiplier);
   const previewVerseNumSize = Math.max(11, Math.round(fontSize * 0.65));
+  const activeLineHeightKey =
+    LINE_HEIGHT_OPTIONS.find(
+      (opt) => Math.abs(lineHeightMultiplier - opt.numericValue) < 0.05
+    )?.value ?? "1.7";
 
   return (
     <Modal
@@ -224,43 +232,16 @@ export function ReaderSettingsModal({
             <Text style={[styles.label, { color: theme.textMuted }]}>
               Kiểu hiển thị
             </Text>
-            <View
-              style={[
-                styles.segmentedTrack,
-                { backgroundColor: theme.surfaceContainer },
-              ]}
-            >
-              {READING_LAYOUT_OPTIONS.map((opt) => {
-                const active = readingLayout === opt.value;
-                return (
-                  <AppPressable
-                    key={opt.value}
-                    onPress={() => setReadingLayout(opt.value)}
-                    haptic="selection"
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: active }}
-                    style={[
-                      styles.segmentBtn,
-                      { backgroundColor: active ? theme.card : "transparent" },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.segmentText,
-                        {
-                          fontFamily: active
-                            ? FONT_FAMILY.sansBold
-                            : FONT_FAMILY.sansMedium,
-                          color: active ? theme.primary : theme.textMuted,
-                        },
-                      ]}
-                    >
-                      {opt.label}
-                    </Text>
-                  </AppPressable>
-                );
-              })}
-            </View>
+            <SlidingSegmentedControl
+              testID="settings-layout-segmented"
+              indicatorTestID="settings-layout-pill"
+              options={READING_LAYOUT_OPTIONS}
+              value={readingLayout}
+              onChange={setReadingLayout}
+              padding={4}
+              verticalPadding={9}
+              style={styles.segmentedControl}
+            />
           </View>
 
           {/* Font size */}
@@ -305,44 +286,21 @@ export function ReaderSettingsModal({
             <Text style={[styles.label, { color: theme.textMuted }]}>
               Giãn dòng
             </Text>
-            <View
-              style={[
-                styles.segmentedTrack,
-                { backgroundColor: theme.surfaceContainer },
-              ]}
-            >
-              {LINE_HEIGHT_OPTIONS.map((opt) => {
-                const active =
-                  Math.abs(lineHeightMultiplier - opt.value) < 0.05;
-                return (
-                  <AppPressable
-                    key={opt.label}
-                    onPress={() => setLineHeightMultiplier(opt.value)}
-                    haptic="selection"
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: active }}
-                    style={[
-                      styles.segmentBtn,
-                      { backgroundColor: active ? theme.card : "transparent" },
-                    ]}
-                  >
-                    <Text
-                      style={[
-                        styles.segmentText,
-                        {
-                          fontFamily: active
-                            ? FONT_FAMILY.sansBold
-                            : FONT_FAMILY.sansMedium,
-                          color: active ? theme.primary : theme.textMuted,
-                        },
-                      ]}
-                    >
-                      {opt.label}
-                    </Text>
-                  </AppPressable>
+            <SlidingSegmentedControl
+              testID="settings-lineheight-segmented"
+              indicatorTestID="settings-lineheight-pill"
+              options={LINE_HEIGHT_OPTIONS}
+              value={activeLineHeightKey}
+              onChange={(nextKey) => {
+                const matched = LINE_HEIGHT_OPTIONS.find(
+                  (opt) => opt.value === nextKey
                 );
-              })}
-            </View>
+                if (matched) setLineHeightMultiplier(matched.numericValue);
+              }}
+              padding={4}
+              verticalPadding={9}
+              style={styles.segmentedControl}
+            />
           </View>
 
           {/* Auto-hide Header & Bottom Tabs while scrolling */}
@@ -475,22 +433,8 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 17,
   },
-  segmentedTrack: {
-    flexDirection: "row",
-    borderRadius: 12,
-    padding: 4,
-    gap: 4,
-  },
-  segmentBtn: {
-    minHeight: 38,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 9,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  segmentText: {
-    fontSize: 13,
+  segmentedControl: {
+    width: 204,
   },
   stepperTrack: {
     flexDirection: "row",

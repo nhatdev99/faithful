@@ -1,3 +1,4 @@
+import * as Haptics from "expo-haptics";
 import {
   BookOpen,
   Check,
@@ -9,8 +10,20 @@ import {
   Sun,
   Wind,
 } from "lucide-react-native";
-import React, { useState } from "react";
-import { StyleSheet, Text, TextInput, View } from "react-native";
+import React, { useEffect, useState } from "react";
+import { Platform, StyleSheet, Text, TextInput, View } from "react-native";
+import Animated, {
+  Easing,
+  FadeIn,
+  FadeInDown,
+  FadeOut,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSequence,
+  withSpring,
+  withTiming,
+} from "react-native-reanimated";
 import {
   DEVOTION_MOOD_LIST,
   DEVOTION_MOODS,
@@ -20,6 +33,10 @@ import { FONT_FAMILY } from "../../constants/theme";
 import { upsertTodayCheckin } from "../../services/devotion-journal-service";
 import { DevotionCheckin, DevotionMoodId } from "../../types";
 import { getLocalDateKey } from "../../utils/date-format";
+import {
+  SANCTUARY_SPRING,
+  SANCTUARY_TIMING,
+} from "../../utils/sanctuary-motion";
 import { AppButton } from "../ui/AppButton";
 import { AppPressable } from "../ui/AppPressable";
 import { useTheme } from "../ui/ThemeContext";
@@ -52,12 +69,52 @@ export function DailyCheckinCard({
   onShareVerse,
 }: DailyCheckinCardProps) {
   const { theme } = useTheme();
+  const reducedMotion = useReducedMotion();
   const todayKey = getLocalDateKey();
 
   const [isEditing, setIsEditing] = useState(false);
   const [selectedMood, setSelectedMood] = useState<DevotionMoodId | null>(null);
   const [gratitudeDraft, setGratitudeDraft] = useState("");
   const [saving, setSaving] = useState(false);
+  const [celebrateTick, setCelebrateTick] = useState(0);
+
+  const rippleProgress = useSharedValue(0);
+  const checkPopScale = useSharedValue(1);
+
+  useEffect(() => {
+    if (celebrateTick === 0 || reducedMotion) return;
+
+    rippleProgress.set(0);
+    rippleProgress.set(
+      withTiming(1, {
+        duration: SANCTUARY_TIMING.ripple,
+        easing: Easing.out(Easing.cubic),
+      })
+    );
+
+    checkPopScale.set(0.74);
+    checkPopScale.set(
+      withSequence(
+        withTiming(1.08, {
+          duration: 150,
+          easing: Easing.out(Easing.cubic),
+        }),
+        withSpring(1, SANCTUARY_SPRING)
+      )
+    );
+  }, [celebrateTick, reducedMotion, rippleProgress, checkPopScale]);
+
+  const rippleAnimatedStyle = useAnimatedStyle(() => {
+    const p = rippleProgress.get();
+    return {
+      opacity: p > 0 && p < 1 ? (1 - p) * 0.55 : 0,
+      transform: [{ scale: 0.9 + p * 1.55 }],
+    };
+  });
+
+  const checkBadgeAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: checkPopScale.get() }],
+  }));
 
   const handleStartEdit = () => {
     setSelectedMood(checkin?.mood ?? "peaceful");
@@ -94,15 +151,19 @@ export function DailyCheckinCard({
         verseNumber: scripture.verse,
         verseText: scripture.text,
       });
+      if (Platform.OS !== "web") {
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      }
       setIsEditing(false);
       setSelectedMood(null);
+      setCelebrateTick((n) => n + 1);
       onSaved(saved);
     } finally {
       setSaving(false);
     }
   };
 
-  // Trạng thái đã check-in hôm nay (thu gọn tinh tế, có nút Sửa)
+  // Trạng thái đã check-in hôm nay (thu gọn tinh tế, hào quang vàng dịu khi vừa lưu)
   if (checkin && !isEditing) {
     const moodMeta = DEVOTION_MOODS[checkin.mood];
     const MoodIcon = MOOD_ICONS[checkin.mood];
@@ -112,7 +173,9 @@ export function DailyCheckinCard({
     );
 
     return (
-      <View
+      <Animated.View
+        testID="daily-checkin-saved-card"
+        entering={reducedMotion ? undefined : FadeIn.duration(SANCTUARY_TIMING.normal)}
         style={[
           styles.card,
           {
@@ -123,13 +186,24 @@ export function DailyCheckinCard({
       >
         <View style={styles.headerRow}>
           <View style={styles.titleRow}>
-            <View
-              style={[
-                styles.moodBadgeCircle,
-                { backgroundColor: theme.secondarySoft },
-              ]}
-            >
-              <MoodIcon size={16} color={theme.secondary} strokeWidth={2.1} />
+            <View style={styles.moodBadgeAnchor}>
+              <Animated.View
+                testID="checkin-golden-ripple"
+                pointerEvents="none"
+                style={[
+                  styles.goldenRippleRing,
+                  { borderColor: theme.secondary, backgroundColor: theme.secondarySoft },
+                  rippleAnimatedStyle,
+                ]}
+              />
+              <View
+                style={[
+                  styles.moodBadgeCircle,
+                  { backgroundColor: theme.secondarySoft },
+                ]}
+              >
+                <MoodIcon size={16} color={theme.secondary} strokeWidth={2.1} />
+              </View>
             </View>
             <View style={styles.headerTextCol}>
               <Text style={[styles.kicker, { color: theme.secondary }]}>
@@ -199,14 +273,16 @@ export function DailyCheckinCard({
             </Text>
           </AppPressable>
 
-          <View style={styles.doneCheckBadge}>
+          <Animated.View
+            style={[styles.doneCheckBadge, checkBadgeAnimatedStyle]}
+          >
             <Check size={12} color={theme.secondary} strokeWidth={2.8} />
             <Text style={[styles.doneCheckText, { color: theme.secondary }]}>
               Đã lưu
             </Text>
-          </View>
+          </Animated.View>
         </View>
-      </View>
+      </Animated.View>
     );
   }
 
@@ -295,7 +371,17 @@ export function DailyCheckinCard({
 
       {/* Matched Scripture + 1-Line Gratitude Input */}
       {activeMood && activeScripture ? (
-        <View style={styles.expandedBody}>
+        <Animated.View
+          entering={
+            reducedMotion
+              ? undefined
+              : FadeInDown.duration(SANCTUARY_TIMING.normal)
+          }
+          exiting={
+            reducedMotion ? undefined : FadeOut.duration(SANCTUARY_TIMING.fast)
+          }
+          style={styles.expandedBody}
+        >
           <View
             style={[
               styles.scriptureBox,
@@ -389,7 +475,7 @@ export function DailyCheckinCard({
             loading={saving}
             onPress={() => void handleSave()}
           />
-        </View>
+        </Animated.View>
       ) : null}
     </View>
   );
@@ -417,6 +503,21 @@ const styles = StyleSheet.create({
   headerTextCol: {
     flex: 1,
     gap: 2,
+  },
+  moodBadgeAnchor: {
+    width: 36,
+    height: 36,
+    position: "relative",
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "visible",
+  },
+  goldenRippleRing: {
+    position: "absolute",
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 1.5,
   },
   moodBadgeCircle: {
     width: 36,

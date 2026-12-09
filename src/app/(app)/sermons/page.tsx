@@ -20,9 +20,14 @@ export default function SermonsPage() {
   const loadSermons = async () => {
     if (!user?.id) return;
     setLoading(true);
-    const data = await getSermons(user.id);
-    setSermons(data);
-    setLoading(false);
+    try {
+      const data = await getSermons(user.id);
+      setSermons(Array.isArray(data) ? data : []);
+    } catch {
+      setSermons([]);
+    } finally {
+      setLoading(false);
+    }
   };
 
   if (!user) {
@@ -38,9 +43,9 @@ export default function SermonsPage() {
         <div className="space-y-4">
           {sermons.map((sermon) => (
             <div key={sermon.id} className="border p-4 rounded">
-              <h2 className="font-semibold">{sermon.title}</h2>
-              <p className="text-sm text-gray-600">{sermon.description}</p>
-              <p className="mt-2">{sermon.content.substring(0, 200)}...</p>
+              <h2 className="font-semibold">{sermon.title || "Bài giảng chưa có tiêu đề"}</h2>
+              <p className="text-sm text-gray-600">{sermon.description ?? ""}</p>
+              <p className="mt-2">{(sermon.content ?? "").substring(0, 200)}...</p>
             </div>
           ))}
           {sermons.length === 0 && (
@@ -89,7 +94,7 @@ export default function SermonsPage() {
                   </div>
 
                   <p className="text-sm italic border-t border-[#a8812f]/10 pt-4">
-                    "Chúng tôi cam kết luôn ghi rõ nguồn và giữ nguyên các liên kết gốc để tôn trọng công khó của những người phục vụ."
+                    “Chúng tôi cam kết luôn ghi rõ nguồn và giữ nguyên các liên kết gốc để tôn trọng công khó của những người phục vụ.”
                   </p>
                 </div>
               </div>

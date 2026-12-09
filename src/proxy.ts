@@ -45,6 +45,7 @@ export async function proxy(request: NextRequest) {
 
   const publicRoutes = [
     "/",
+    "/invite",
     "/install",
     "/policies",
     "/privacy",

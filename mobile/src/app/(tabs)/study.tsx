@@ -79,6 +79,10 @@ const SERMON_FILTERS: { id: SermonFilter; label: string }[] = [
   { id: "pinned", label: "Đã ghim" },
 ];
 
+function StudyListSeparator() {
+  return <View style={styles.separator} />;
+}
+
 export default function StudyScreen() {
   const { theme } = useTheme();
   const { showToast } = useToast();
@@ -522,11 +526,12 @@ export default function StudyScreen() {
       <View style={styles.listFlex}>
         {activeTab === "verses" ? (
           <FlashList
+            key="study-verses"
             data={filteredVerses}
             keyExtractor={(item) => item.id}
             extraData={theme}
             contentContainerStyle={styles.listContent}
-            ItemSeparatorComponent={() => <View style={styles.separator} />}
+            ItemSeparatorComponent={StudyListSeparator}
             ListEmptyComponent={
               <EmptyState
                 icon={<Bookmark size={24} color={theme.secondary} />}
@@ -625,11 +630,12 @@ export default function StudyScreen() {
           />
         ) : activeTab === "notes" ? (
           <FlashList
+            key="study-notes"
             data={filteredNotes}
             keyExtractor={(item) => item.id}
             extraData={theme}
             contentContainerStyle={styles.listContent}
-            ItemSeparatorComponent={() => <View style={styles.separator} />}
+            ItemSeparatorComponent={StudyListSeparator}
             ListEmptyComponent={
               <EmptyState
                 icon={<PenLine size={24} color={theme.secondary} />}
@@ -715,11 +721,12 @@ export default function StudyScreen() {
           />
         ) : activeTab === "sermons" ? (
           <FlashList
+            key="study-sermons"
             data={filteredSermons}
             keyExtractor={(item) => item.id}
             extraData={theme}
             contentContainerStyle={styles.listContent}
-            ItemSeparatorComponent={() => <View style={styles.separator} />}
+            ItemSeparatorComponent={StudyListSeparator}
             ListEmptyComponent={
               <EmptyState
                 icon={<ScrollText size={24} color={theme.secondary} />}
@@ -737,8 +744,11 @@ export default function StudyScreen() {
             renderItem={({ item }) => {
               const hasCover = Boolean(item.coverImageUri || item.coverPreset);
               const excerpt =
-                item.description || htmlToPlainText(item.content);
-              const metrics = computeReadingMetrics(item.content);
+                item.description || htmlToPlainText(item.content ?? "");
+              const metrics = computeReadingMetrics(item.content ?? "");
+              const verseRefCount = Array.isArray(item.verseReferences)
+                ? item.verseReferences.length
+                : 0;
               return (
                 <AppPressable
                   pressedScale={0.985}
@@ -824,7 +834,7 @@ export default function StudyScreen() {
                       numberOfLines={2}
                       style={[styles.sermonHeading, { color: theme.primary }]}
                     >
-                      {item.title}
+                      {item.title || "Bài giảng chưa có tiêu đề"}
                     </Text>
 
                     {excerpt ? (
@@ -844,8 +854,8 @@ export default function StudyScreen() {
                         >
                           {[
                             item.speaker || null,
-                            item.verseReferences.length > 0
-                              ? `${item.verseReferences.length} phân đoạn`
+                            verseRefCount > 0
+                              ? `${verseRefCount} phân đoạn`
                               : null,
                             `~${metrics.readMinutes} phút đọc`,
                           ]
@@ -914,11 +924,12 @@ export default function StudyScreen() {
           />
         ) : (
           <FlashList
+            key="study-highlights"
             data={filteredHighlights}
             keyExtractor={(item) => item.id}
             extraData={theme}
             contentContainerStyle={styles.listContent}
-            ItemSeparatorComponent={() => <View style={styles.separator} />}
+            ItemSeparatorComponent={StudyListSeparator}
             ListEmptyComponent={
               <EmptyState
                 icon={<Highlighter size={24} color={theme.secondary} />}
@@ -938,7 +949,8 @@ export default function StudyScreen() {
                   {
                     backgroundColor: theme.card,
                     borderColor: theme.borderSubtle,
-                    borderLeftColor: theme.highlights[item.color].swatch,
+                    borderLeftColor:
+                      theme.highlights[item.color]?.swatch ?? theme.secondary,
                   },
                 ]}
               >

@@ -1,7 +1,8 @@
 import { generateLocalId } from "../utils/id";
+import { generateInviteCode } from "../utils/invite-code";
 import { SqlAdapter } from "./types";
 
-export const USER_DB_SCHEMA_VERSION = 4;
+export const USER_DB_SCHEMA_VERSION = 5;
 
 async function hasColumn(
   db: SqlAdapter,
@@ -224,6 +225,25 @@ export async function runUserDbMigrations(db: SqlAdapter): Promise<void> {
     await addColumnIfMissing(db, "sermons", "content_format", "TEXT NOT NULL DEFAULT 'markdown'");
   }
 
+  // Schema v5: Mã mời 100% offline + kho Khiên Ân Điển dự phòng (bonus_shields)
+  if (currentVersion < 5) {
+    let deviceId = await getSyncMetaValue(db, "device_id");
+    if (!deviceId) {
+      deviceId = generateLocalId("dev");
+      await db.runAsync(
+        `INSERT OR IGNORE INTO sync_meta (key, value) VALUES ('device_id', ?)`,
+        deviceId
+      );
+    }
+    await db.runAsync(
+      `INSERT OR IGNORE INTO sync_meta (key, value) VALUES ('my_invite_code', ?)`,
+      generateInviteCode(deviceId)
+    );
+    await db.runAsync(
+      `INSERT OR IGNORE INTO sync_meta (key, value) VALUES ('bonus_shields', '0')`
+    );
+  }
+
   await db.runAsync(
     `INSERT OR REPLACE INTO sync_meta (key, value) VALUES ('schema_version', ?)`,
     String(USER_DB_SCHEMA_VERSION)
@@ -240,4 +260,16 @@ export async function getSyncMetaValue(
     key
   );
   return row?.value ?? null;
+}
+
+export async function setSyncMetaValue(
+  db: SqlAdapter,
+  key: string,
+  value: string
+): Promise<void> {
+  await db.runAsync(
+    `INSERT OR REPLACE INTO sync_meta (key, value) VALUES (?, ?)`,
+    key,
+    value
+  );
 }

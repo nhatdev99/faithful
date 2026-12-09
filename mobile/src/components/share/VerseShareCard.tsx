@@ -1,7 +1,15 @@
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
+import {
+  CloudRain,
+  Compass,
+  Heart,
+  Sun,
+  Wind,
+} from "lucide-react-native";
 import React, { forwardRef } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Platform, StyleSheet, Text, View } from "react-native";
+import { DEVOTION_MOODS } from "../../constants/mood-scriptures";
 import { SEASONAL_THEMES } from "../../constants/seasonal-themes";
 import {
   computeShareTypography,
@@ -10,6 +18,7 @@ import {
 } from "../../constants/share-templates";
 import { FONT_FAMILY } from "../../constants/theme";
 import {
+  DevotionMoodId,
   SeasonalThemeId,
   ShareDateFormat,
   ShareFontScale,
@@ -22,11 +31,23 @@ import { formatShareTimestamp } from "../../utils/date-format";
 import { formatBibleReference } from "../../utils/reference-formatter";
 import { SeasonalGlyph } from "../seasonal/SeasonalMotif";
 
+const MOOD_ICONS: Record<DevotionMoodId, typeof Sun> = {
+  peaceful: Sun,
+  grateful: Heart,
+  tired: CloudRain,
+  anxious: Wind,
+  seeking: Compass,
+};
+
 interface VerseShareCardProps {
   payload: ShareVersePayload;
   templateId: ShareTemplateId;
   seasonId?: SeasonalThemeId;
   customPhotoUri: string | null;
+  unsplashPhotoUri?: string | null;
+  devotionMood?: DevotionMoodId | null;
+  onBackgroundLoadEnd?: () => void;
+  onBackgroundLoadError?: () => void;
   ratio: ShareRatio;
   fontScale: ShareFontScale;
   textAlign: ShareTextAlign;
@@ -37,7 +58,8 @@ interface VerseShareCardProps {
 }
 
 /**
- * Thẻ hiển thị và xuất ảnh câu Kinh Thánh 100% offline.
+ * Thẻ hiển thị và xuất ảnh câu Kinh Thánh 100% offline (kèm tùy chọn ảnh nền Unsplash ngẫu nhiên
+ * và huy hiệu trạng thái "Hôm nay với Chúa").
  * Tự động co tỷ lệ padding & cỡ chữ theo cardWidth thực tế để tỷ lệ 9:16, 4:5, 1:1 luôn cân đối, không bị cắt chữ.
  */
 export type ShareCardRef = React.ComponentRef<typeof View>;
@@ -49,6 +71,10 @@ export const VerseShareCard = forwardRef<ShareCardRef, VerseShareCardProps>(
       templateId,
       seasonId = "default",
       customPhotoUri,
+      unsplashPhotoUri = null,
+      devotionMood = null,
+      onBackgroundLoadEnd,
+      onBackgroundLoadError,
       ratio,
       fontScale,
       textAlign,
@@ -67,6 +93,16 @@ export const VerseShareCard = forwardRef<ShareCardRef, VerseShareCardProps>(
     const seasonMeta = SEASONAL_THEMES[seasonId];
     const isSeasonalTemplate =
       templateId === "seasonal" && seasonId !== "default" && Boolean(seasonMeta);
+
+    const activePhotoUri =
+      templateId === "photo"
+        ? customPhotoUri
+        : templateId === "unsplash"
+          ? unsplashPhotoUri
+          : null;
+    const isLightTemplate = templateId === "ivory" || templateId === "gold";
+    const moodMeta = devotionMood ? DEVOTION_MOODS[devotionMood] : null;
+    const MoodIcon = devotionMood ? MOOD_ICONS[devotionMood] : null;
 
     const cardHeight = Math.round(cardWidth / ratioMeta.aspectRatio);
     const scaleFactor = Math.max(0.62, Math.min(1.05, cardWidth / 320));
@@ -92,11 +128,11 @@ export const VerseShareCard = forwardRef<ShareCardRef, VerseShareCardProps>(
     const padX = Math.round(
       (template.hasLeftAccentBar ? 26 : 24) * scaleFactor
     );
-    const padY = Math.round((ratio === "9:16" ? 30 : 24) * scaleFactor);
+    const padY = Math.round((ratio === "9:16" ? 28 : 22) * scaleFactor);
     const frameInset = Math.round(12 * scaleFactor);
-    const quoteSize = Math.round(32 * scaleFactor);
+    const quoteSize = Math.round(30 * scaleFactor);
     const refSize = Math.max(11.5, Math.round(14.5 * scaleFactor * 2) / 2);
-    const metaSize = Math.max(9.5, Math.round(11 * scaleFactor * 2) / 2);
+    const metaSize = Math.max(9, Math.round(10.5 * scaleFactor * 2) / 2);
 
     return (
       <View
@@ -111,29 +147,55 @@ export const VerseShareCard = forwardRef<ShareCardRef, VerseShareCardProps>(
           },
         ]}
       >
-        {/* Background: Photo + scrim OR Sacred Grace Gradient */}
-        {templateId === "photo" && customPhotoUri ? (
+        {/* Base Sacred Grace Gradient (always underneath as graceful fallback while remote photo loads) */}
+        <LinearGradient
+          colors={template.gradientColors}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={StyleSheet.absoluteFill}
+        />
+
+        {/* Background Photo (Device Photo or Random Unsplash Photo) + Legibility Scrim */}
+        {activePhotoUri ? (
           <>
-            <Image
-              source={{ uri: customPhotoUri }}
-              contentFit="cover"
-              style={StyleSheet.absoluteFill}
-            />
+            {Platform.OS === "web" && templateId === "unsplash" ? (
+              <img
+                src={activePhotoUri}
+                alt="Hình nền Unsplash"
+                crossOrigin="anonymous"
+                onLoad={onBackgroundLoadEnd}
+                onError={onBackgroundLoadError}
+                style={{
+                  position: "absolute",
+                  inset: 0,
+                  width: "100%",
+                  height: "100%",
+                  objectFit: "cover",
+                  pointerEvents: "none",
+                }}
+              />
+            ) : (
+              <Image
+                source={{ uri: activePhotoUri }}
+                contentFit="cover"
+                transition={220}
+                onLoad={onBackgroundLoadEnd}
+                onError={onBackgroundLoadError}
+                style={StyleSheet.absoluteFill}
+              />
+            )}
             <LinearGradient
-              colors={["rgba(12,14,18,0.42)", "rgba(12,14,18,0.68)"]}
+              colors={
+                templateId === "unsplash"
+                  ? ["rgba(8,12,24,0.44)", "rgba(8,12,24,0.34)", "rgba(8,12,24,0.72)"]
+                  : ["rgba(12,14,18,0.42)", "rgba(12,14,18,0.68)"]
+              }
               start={{ x: 0.5, y: 0 }}
               end={{ x: 0.5, y: 1 }}
               style={StyleSheet.absoluteFill}
             />
           </>
-        ) : (
-          <LinearGradient
-            colors={template.gradientColors}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={StyleSheet.absoluteFill}
-          />
-        )}
+        ) : null}
 
         {/* Left sacred accent bar (for light parchment & warm gold cards) */}
         {template.hasLeftAccentBar ? (
@@ -172,7 +234,7 @@ export const VerseShareCard = forwardRef<ShareCardRef, VerseShareCardProps>(
             },
           ]}
         >
-          {/* Top decorative quote mark (+ subtle seasonal badge on seasonal template) */}
+          {/* Top decorative quote mark + optional Devotion Mood & Seasonal Tag */}
           <View style={styles.topRow}>
             <Text
               style={{
@@ -185,34 +247,77 @@ export const VerseShareCard = forwardRef<ShareCardRef, VerseShareCardProps>(
             >
               “
             </Text>
-            {isSeasonalTemplate ? (
-              <View style={styles.seasonTag}>
-                <SeasonalGlyph
-                  motif={seasonMeta.motif}
-                  size={Math.round(14 * scaleFactor + 2)}
-                  color={template.accentColor}
-                />
-                <Text
-                  numberOfLines={1}
-                  style={{
-                    fontFamily: FONT_FAMILY.sansBold,
-                    fontSize: Math.max(8.5, Math.round(9.5 * scaleFactor * 2) / 2),
-                    letterSpacing: 0.9,
-                    textTransform: "uppercase",
-                    color: template.accentColor,
-                  }}
+
+            <View style={styles.topBadgesCol}>
+              {moodMeta && MoodIcon ? (
+                <View
+                  testID="share-card-mood-badge"
+                  style={[
+                    styles.moodPill,
+                    {
+                      backgroundColor: isLightTemplate
+                        ? "rgba(125, 89, 18, 0.11)"
+                        : "rgba(255, 255, 255, 0.13)",
+                      borderColor: template.borderColor,
+                      paddingHorizontal: Math.round(9 * scaleFactor),
+                      paddingVertical: Math.round(4 * scaleFactor),
+                    },
+                  ]}
                 >
-                  {seasonMeta.shortName}
-                </Text>
-              </View>
-            ) : null}
+                  <MoodIcon
+                    size={Math.max(10, Math.round(11.5 * scaleFactor))}
+                    color={template.accentColor}
+                  />
+                  <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.8}
+                    style={{
+                      fontFamily: FONT_FAMILY.sansSemiBold,
+                      fontSize:
+                        ratio === "9:16"
+                          ? 8.5
+                          : Math.max(8.5, Math.round(9.5 * scaleFactor * 2) / 2),
+                      color: template.textColor,
+                      flexShrink: 1,
+                    }}
+                  >
+                    {ratio === "9:16"
+                      ? `${moodMeta.label} · Với Chúa`
+                      : `Hôm nay với Chúa · ${moodMeta.label}`}
+                  </Text>
+                </View>
+              ) : null}
+
+              {isSeasonalTemplate ? (
+                <View style={styles.seasonTag}>
+                  <SeasonalGlyph
+                    motif={seasonMeta.motif}
+                    size={Math.round(13 * scaleFactor + 2)}
+                    color={template.accentColor}
+                  />
+                  <Text
+                    numberOfLines={1}
+                    style={{
+                      fontFamily: FONT_FAMILY.sansBold,
+                      fontSize: Math.max(8, Math.round(9 * scaleFactor * 2) / 2),
+                      letterSpacing: 0.8,
+                      textTransform: "uppercase",
+                      color: template.accentColor,
+                    }}
+                  >
+                    {seasonMeta.shortName}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
           </View>
 
           {/* Center: Verse Text + Bible Reference */}
           <View
             style={{
               alignItems,
-              gap: Math.round(13 * scaleFactor),
+              gap: Math.round(12 * scaleFactor),
               flexShrink: 1,
             }}
           >
@@ -282,10 +387,10 @@ export const VerseShareCard = forwardRef<ShareCardRef, VerseShareCardProps>(
             <Text
               numberOfLines={1}
               adjustsFontSizeToFit
-              minimumFontScale={0.8}
+              minimumFontScale={0.78}
               style={{
                 fontFamily: FONT_FAMILY.sansMedium,
-                fontSize: ratio === "9:16" ? 9 : metaSize,
+                fontSize: ratio === "9:16" ? 8.5 : metaSize,
                 color: template.metaColor,
                 flexShrink: 1,
               }}
@@ -295,17 +400,22 @@ export const VerseShareCard = forwardRef<ShareCardRef, VerseShareCardProps>(
 
             {showBrand ? (
               <Text
+                testID="share-card-brand"
                 numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.78}
                 style={{
-                  fontFamily: FONT_FAMILY.sansBold,
-                  fontSize: ratio === "9:16" ? 8.5 : Math.max(9, Math.round(9.5 * scaleFactor * 2) / 2),
-                  letterSpacing: ratio === "9:16" ? 1.0 : 1.8,
-                  textTransform: "uppercase",
+                  fontFamily: FONT_FAMILY.sansSemiBold,
+                  fontSize:
+                    ratio === "9:16"
+                      ? 8.5
+                      : Math.max(9, Math.round(10 * scaleFactor * 2) / 2),
+                  letterSpacing: ratio === "9:16" ? 0.2 : 0.4,
                   color: template.accentColor,
                   flexShrink: 0,
                 }}
               >
-                TRUNG TÍN
+                Chia sẻ từ Trung Tín
               </Text>
             ) : null}
           </View>
@@ -338,8 +448,22 @@ const styles = StyleSheet.create({
   },
   topRow: {
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "flex-start",
     justifyContent: "space-between",
+    gap: 8,
+  },
+  topBadgesCol: {
+    alignItems: "flex-end",
+    gap: 5,
+    flexShrink: 1,
+  },
+  moodPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    borderRadius: 999,
+    borderWidth: 1,
+    maxWidth: "100%",
   },
   seasonTag: {
     flexDirection: "row",

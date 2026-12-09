@@ -31,6 +31,7 @@ export async function captureVerseCardImage(
     return toPng(node, {
       cacheBust: true,
       pixelRatio: 2,
+      fetchRequestInit: { mode: "cors" },
     });
   }
 

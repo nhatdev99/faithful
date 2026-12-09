@@ -114,6 +114,7 @@ export function computeCoverParallaxTransform(
   scrollY: number,
   bannerHeight: number
 ): { translateY: number; scale: number } {
+  "worklet";
   const safeScroll = Number.isFinite(scrollY) ? scrollY : 0;
   const safeHeight = Math.max(120, Number.isFinite(bannerHeight) ? bannerHeight : 252);
 

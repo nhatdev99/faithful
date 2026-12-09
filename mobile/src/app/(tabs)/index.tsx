@@ -224,7 +224,9 @@ export default function HomeScreen() {
           if (shieldOutcome.applied) {
             void loadStreak();
             showToast(
-              "Khiên Ân Điển đã bảo vệ chuỗi ngày đọc của bạn hôm qua!",
+              shieldOutcome.usedShieldKind === "bonus_shield"
+                ? "Khiên Ân Điển dự phòng đã bảo vệ chuỗi ngày đọc của bạn hôm qua!"
+                : "Khiên Ân Điển đã bảo vệ chuỗi ngày đọc của bạn hôm qua!",
               "info"
             );
           }

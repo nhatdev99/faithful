@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   computeChapterTransitionDirection,
@@ -98,5 +100,31 @@ describe("Sanctuary Calm motion math helpers (sanctuary-motion.ts)", () => {
     // 53-week full year stays smoothly capped <= 240ms
     expect(computeHeatmapColumnDelay(52, 53)).toBeLessThanOrEqual(240);
     expect(computeHeatmapColumnDelay(26, 53)).toBeGreaterThan(0);
+  });
+
+  it("guards against iOS Sermon tab crashes (worklet directive, FlashList keys, SVG absoluteFill)", () => {
+    const motionSrc = readFileSync(
+      resolve(__dirname, "../utils/sanctuary-motion.ts"),
+      "utf8"
+    );
+    expect(motionSrc).toMatch(
+      /function computeCoverParallaxTransform[\s\S]*?\{\s*"worklet";/
+    );
+
+    const bannerSrc = readFileSync(
+      resolve(__dirname, "../components/sermon/SermonCoverBanner.tsx"),
+      "utf8"
+    );
+    expect(bannerSrc).not.toMatch(/inset:\s*0/);
+    expect(bannerSrc).toContain("ParallaxCoverLayer");
+
+    const studySrc = readFileSync(
+      resolve(__dirname, "../app/(tabs)/study.tsx"),
+      "utf8"
+    );
+    expect(studySrc).toContain('key="study-verses"');
+    expect(studySrc).toContain('key="study-notes"');
+    expect(studySrc).toContain('key="study-sermons"');
+    expect(studySrc).toContain('key="study-highlights"');
   });
 });

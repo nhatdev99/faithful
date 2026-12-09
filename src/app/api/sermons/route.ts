@@ -9,13 +9,18 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const { data: sermons } = await db
+    const { data: sermons, error } = await db
       .from("sermons")
       .select("*")
       .eq("user_id", user.id)
       .order("updated_at", { ascending: false });
 
-    return NextResponse.json(sermons);
+    if (error) {
+      console.error("Error fetching sermons from Supabase:", error);
+      return NextResponse.json([]);
+    }
+
+    return NextResponse.json(Array.isArray(sermons) ? sermons : []);
   } catch (error) {
     console.error("Error fetching sermons:", error);
     return NextResponse.json(

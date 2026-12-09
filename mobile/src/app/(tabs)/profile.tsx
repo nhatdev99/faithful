@@ -37,6 +37,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ProfileInviteCard } from "../../components/invite/ProfileInviteCard";
 import { WelcomeSplashGuide } from "../../components/onboarding/WelcomeSplashGuide";
 import { WeeklyReadingChart } from "../../components/profile/WeeklyReadingChart";
 import { SeasonalGlyph } from "../../components/seasonal/SeasonalMotif";
@@ -62,6 +63,7 @@ import {
   THEME_PALETTES,
 } from "../../constants/theme";
 import { getHighlightsCount } from "../../services/highlight-service";
+import { getInviteRewardState } from "../../services/invite-service";
 import { getNotesCount } from "../../services/note-service";
 import { syncSmartReminders } from "../../services/notification-service";
 import {
@@ -80,6 +82,7 @@ import { useSettingsStore } from "../../store/settings-store";
 import {
   DailyReadingStat,
   GraceShieldStatus,
+  InviteRewardState,
   LocalProfile,
   Streak,
 } from "../../types";
@@ -123,6 +126,7 @@ export default function ProfileScreen() {
   const router = useRouter();
 
   const dataRevision = useBibleReaderStore((s) => s.dataRevision);
+  const bumpDomain = useBibleReaderStore((s) => s.bumpDomain);
   const storeStreak = useBibleReaderStore((s) => s.streak);
   const reminderEnabled = useSettingsStore((s) => s.reminderEnabled);
   const reminderHour = useSettingsStore((s) => s.reminderHour);
@@ -148,6 +152,9 @@ export default function ProfileScreen() {
   const [profile, setProfile] = useState<LocalProfile | null>(null);
   const [localStreak, setLocalStreak] = useState<Streak>(EMPTY_STREAK);
   const [shieldStatus, setShieldStatus] = useState<GraceShieldStatus | null>(
+    null
+  );
+  const [inviteState, setInviteState] = useState<InviteRewardState | null>(
     null
   );
   const [chartStats, setChartStats] = useState<DailyReadingStat[]>([]);
@@ -196,9 +203,19 @@ export default function ProfileScreen() {
       getVerseCollectionsCount(),
       getNotesCount(),
       getHighlightsCount(),
+      getInviteRewardState(),
     ])
       .then(
-        ([p, s, shield, stats, versesCount, notesCount, highlightsCount]) => {
+        ([
+          p,
+          s,
+          shield,
+          stats,
+          versesCount,
+          notesCount,
+          highlightsCount,
+          invite,
+        ]) => {
           if (!active) return;
           setProfile(p);
           setLocalStreak(s);
@@ -209,6 +226,7 @@ export default function ProfileScreen() {
             notes: notesCount,
             highlights: highlightsCount,
           });
+          setInviteState(invite);
         }
       )
       .catch((error: unknown) => {
@@ -685,6 +703,17 @@ export default function ProfileScreen() {
           </View>
         </View>
 
+        {/* Invite Friends & Offline QR Reward Card */}
+        {inviteState ? (
+          <ProfileInviteCard
+            inviteState={inviteState}
+            onRedeemed={() => {
+              bumpDomain("streak");
+              setFocusTick((t) => t + 1);
+            }}
+          />
+        ) : null}
+
         {/* Clean Grouped Settings */}
         <View
           style={[
@@ -1127,9 +1156,16 @@ export default function ProfileScreen() {
             </View>
             <Text style={[styles.seasonCaption, { color: theme.textMuted }]}>
               {graceShieldEnabled
-                ? shieldStatus?.available
-                  ? "Trạng thái: Sẵn sàng bảo vệ (1 lần mỗi 14 ngày)"
-                  : `Trạng thái: Đang hồi lại (còn ${shieldStatus?.cooldownDaysRemaining ?? 0} ngày)`
+                ? [
+                    shieldStatus?.available
+                      ? "Trạng thái: Sẵn sàng bảo vệ (1 lần mỗi 14 ngày)"
+                      : `Trạng thái: Đang hồi lại (còn ${shieldStatus?.cooldownDaysRemaining ?? 0} ngày)`,
+                    shieldStatus && shieldStatus.bonusShields > 0
+                      ? `+${shieldStatus.bonusShields} Khiên dự phòng`
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")
                 : "Đang tắt — Chuỗi sẽ tính lại từ đầu nếu bỏ lỡ 1 ngày"}
             </Text>
           </View>

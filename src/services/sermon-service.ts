@@ -11,8 +11,8 @@ export async function getSermons(userId: string): Promise<Sermon[]> {
       console.error("Failed to fetch sermons:", response.statusText);
       return [];
     }
-    const sermons: Sermon[] = await response.json();
-    return sermons;
+    const sermons: unknown = await response.json();
+    return Array.isArray(sermons) ? (sermons as Sermon[]) : [];
   } catch (error) {
     console.error("Error fetching sermons:", error);
     return [];

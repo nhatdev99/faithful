@@ -288,6 +288,15 @@ export interface GraceShieldStatus {
   cooldownDaysRemaining: number;
   lastUsedDate: string | null;
   totalUsed: number;
+  bonusShields: number;
+  totalAvailableShields: number;
+}
+
+export interface InviteRewardState {
+  myInviteCode: string;
+  redeemedInviteCode: string | null;
+  redeemedAt: string | null;
+  bonusShields: number;
 }
 
 export interface HeatmapDayCell {
@@ -347,6 +356,7 @@ export type ShareTemplateId =
   | "gold"
   | "olive"
   | "night"
+  | "unsplash"
   | "photo";
 export type ShareTextAlign = "left" | "center";
 export type ShareDateFormat = "compact" | "full";
@@ -376,7 +386,7 @@ export interface DataDomainRevisions {
 
 export interface BackupPayload {
   app: "trung-tin-offline";
-  version: 1 | 2 | 3 | 4;
+  version: 1 | 2 | 3 | 4 | 5;
   exportedAt: string;
   deviceId?: string;
   data: {
@@ -389,5 +399,6 @@ export interface BackupPayload {
     sermons: Sermon[];
     devotionCheckins?: DevotionCheckin[];
     graceDays?: GraceDayEntry[];
+    inviteState?: InviteRewardState;
   };
 }

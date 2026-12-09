@@ -218,9 +218,9 @@ describe("2. 21-Palette WCAG 2.1 Contrast Matrix (3 Surfaces x 7 Protestant Seas
 
       const templates = getShareTemplatesForSeason(seasonId);
       if (seasonId === "default") {
-        expect(templates).toHaveLength(6);
-      } else {
         expect(templates).toHaveLength(7);
+      } else {
+        expect(templates).toHaveLength(8);
         expect(templates[0].id).toBe("seasonal");
         for (const stop of templates[0].gradientColors) {
           expect(contrastRatio(templates[0].textColor, stop)).toBeGreaterThanOrEqual(7.0);
@@ -401,10 +401,10 @@ describe("5. Bible Reader State Integrity (ZERO Verse Jump) & SQLite Schema v2",
     expect(store.getState().pendingScrollTarget).toBeNull();
   });
 
-  it("initializes Schema v3 sync_meta, deterministic streak calculation, and v1/v2/v3 backup compatibility", async () => {
+  it("initializes Schema v5 sync_meta, deterministic streak calculation, and v1/v2/v3/v4/v5 backup compatibility", async () => {
     const schemaVer = await getSyncMetaValue(userHandle.adapter, "schema_version");
     const deviceId = await getSyncMetaValue(userHandle.adapter, "device_id");
-    expect(schemaVer).toBe("4");
+    expect(schemaVer).toBe("5");
     expect(deviceId).toMatch(/^dev_/);
 
     // Deterministic streak calculation from reading dates
@@ -417,10 +417,10 @@ describe("5. Bible Reader State Integrity (ZERO Verse Jump) & SQLite Schema v2",
     expect(s.totalReadDays).toBe(5);
     expect(s.todayReadCompleted).toBe(true);
 
-    // Backup v4 exports version=4 with deviceId
-    const v4 = await buildBackupPayload();
-    expect(v4.version).toBe(4);
-    expect(v4.deviceId).toBe(deviceId);
+    // Backup v5 exports version=5 with deviceId
+    const v5 = await buildBackupPayload();
+    expect(v5.version).toBe(5);
+    expect(v5.deviceId).toBe(deviceId);
 
     // Legacy v1 backup still parses & restores cleanly
     const legacyV1 = parseAndValidateBackup(

@@ -84,8 +84,8 @@ describe("Personal Spiritual Diary, Grace Shield, 66-Book Progress & Seasonal Sh
     setUserDbForTesting(userHandle.adapter);
   });
 
-  it("upgrades SQLite schema idempotently to version 4 with devotion_checkins, grace_days and sermon v4 columns", async () => {
-    expect(USER_DB_SCHEMA_VERSION).toBe(4);
+  it("upgrades SQLite schema idempotently to version 5 with devotion_checkins, grace_days, sermon v4 columns and invite wallet", async () => {
+    expect(USER_DB_SCHEMA_VERSION).toBe(5);
 
     // Chạy migration lần 2 phải hoàn toàn idempotent
     await expect(
@@ -102,7 +102,7 @@ describe("Personal Spiritual Diary, Grace Shield, 66-Book Progress & Seasonal Sh
     const versionRow = await userHandle.adapter.getFirstAsync<{ value: string }>(
       "SELECT value FROM sync_meta WHERE key = 'schema_version'"
     );
-    expect(versionRow?.value).toBe("4");
+    expect(versionRow?.value).toBe("5");
   });
 
   it("matches every single mood scripture verbatim against bible_content.db", async () => {
@@ -299,13 +299,13 @@ describe("Personal Spiritual Diary, Grace Shield, 66-Book Progress & Seasonal Sh
       today
     );
 
-    const v4 = await buildBackupPayload();
-    expect(v4.version).toBe(4);
-    expect(v4.data.devotionCheckins).toHaveLength(1);
+    const v5 = await buildBackupPayload();
+    expect(v5.version).toBe(5);
+    expect(v5.data.devotionCheckins).toHaveLength(1);
 
-    // Kiểm tra đọc lại JSON v4
-    const parsedV4 = parseAndValidateBackup(JSON.stringify(v4));
-    expect(parsedV4.data.devotionCheckins).toHaveLength(1);
+    // Kiểm tra đọc lại JSON v5
+    const parsedV5 = parseAndValidateBackup(JSON.stringify(v5));
+    expect(parsedV5.data.devotionCheckins).toHaveLength(1);
 
     // Kiểm tra tương thích ngược file sao lưu v2 (không có devotionCheckins/graceDays)
     const legacyV2 = JSON.stringify({
@@ -333,7 +333,7 @@ describe("Personal Spiritual Diary, Grace Shield, 66-Book Progress & Seasonal Sh
     await runUserDbMigrations(userHandle.adapter);
     setUserDbForTesting(userHandle.adapter);
 
-    const summary = await applyBackupPayload(parsedV4, "replace");
+    const summary = await applyBackupPayload(parsedV5, "replace");
     expect(summary.checkins).toBe(1);
     expect(await getAllDevotionCheckins()).toHaveLength(1);
   });

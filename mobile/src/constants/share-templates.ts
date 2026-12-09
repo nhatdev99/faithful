@@ -76,6 +76,16 @@ export const SHARE_TEMPLATES: ShareTemplate[] = [
     hasInnerFrame: true,
   },
   {
+    id: "unsplash",
+    label: "Unsplash",
+    gradientColors: ["#172236", "#2c3d59"],
+    textColor: "#ffffff",
+    accentColor: "#f2d28b",
+    metaColor: "rgba(255, 255, 255, 0.88)",
+    borderColor: "rgba(255, 255, 255, 0.28)",
+    swatchColor: "#263a5c",
+  },
+  {
     id: "photo",
     label: "Ảnh từ máy",
     gradientColors: ["#1d2028", "#2d323e"],

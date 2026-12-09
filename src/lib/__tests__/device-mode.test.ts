@@ -209,5 +209,20 @@ describe("Mobile Device Detection & Dual-Experience Routing", () => {
       })
     );
     expect(resPolicies.headers.get("location")).toBeNull();
+
+    // iPhone opening shared invite link /invite/TT-... must stay on SSR invite landing page (NO /m redirect)
+    const resInviteRoot = await proxy(
+      new NextRequest("https://faithful.rondev.io.vn/invite", {
+        headers: { "user-agent": IPHONE_UA },
+      })
+    );
+    expect(resInviteRoot.headers.get("location")).toBeNull();
+
+    const resInviteCode = await proxy(
+      new NextRequest("https://faithful.rondev.io.vn/invite/TT-7K4M-9X", {
+        headers: { "user-agent": IPHONE_UA },
+      })
+    );
+    expect(resInviteCode.headers.get("location")).toBeNull();
   });
 });

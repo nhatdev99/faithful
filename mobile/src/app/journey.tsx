@@ -422,16 +422,18 @@ export default function JourneyScreen() {
             style={[
               styles.shieldRow,
               {
-                backgroundColor: shieldStatus?.available
-                  ? theme.secondarySoft
-                  : theme.surfaceLow,
-                borderColor: shieldStatus?.available
-                  ? theme.secondary
-                  : theme.borderSubtle,
+                backgroundColor:
+                  shieldStatus && shieldStatus.totalAvailableShields > 0
+                    ? theme.secondarySoft
+                    : theme.surfaceLow,
+                borderColor:
+                  shieldStatus && shieldStatus.totalAvailableShields > 0
+                    ? theme.secondary
+                    : theme.borderSubtle,
               },
             ]}
           >
-            {shieldStatus?.available ? (
+            {shieldStatus && shieldStatus.totalAvailableShields > 0 ? (
               <ShieldCheck size={20} color={theme.secondary} strokeWidth={2} />
             ) : (
               <Shield size={20} color={theme.textMuted} strokeWidth={2} />
@@ -444,10 +446,15 @@ export default function JourneyScreen() {
                     ? "• Sẵn sàng"
                     : `• Hồi sau ${shieldStatus.cooldownDaysRemaining} ngày`
                   : "• Đang tắt"}
+                {shieldStatus && shieldStatus.bonusShields > 0
+                  ? ` · +${shieldStatus.bonusShields} Khiên dự phòng`
+                  : ""}
               </Text>
               <Text style={[styles.shieldDesc, { color: theme.textMuted }]}>
                 {shieldStatus?.enabled
-                  ? "Tự bảo vệ chuỗi 1 lần mỗi 14 ngày nếu bạn lỡ bận đột xuất 1 hôm (khi chuỗi từ 3 ngày trở lên)."
+                  ? shieldStatus.bonusShields > 0
+                    ? `Ưu tiên dùng Khiên 14 ngày trước; khi đang hồi chiêu hoặc chuỗi 1–2 ngày sẽ tự dùng Khiên dự phòng (hiện có ${shieldStatus.bonusShields}).`
+                    : "Tự bảo vệ chuỗi 1 lần mỗi 14 ngày nếu bạn lỡ bận đột xuất 1 hôm (khi chuỗi từ 3 ngày trở lên)."
                   : "Bạn có thể bật lại Khiên Ân Điển trong mục Cá nhân."}
               </Text>
             </View>

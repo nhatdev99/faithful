@@ -5,15 +5,23 @@ import {
   AlignLeft,
   CalendarClock,
   Check,
+  CloudRain,
+  Compass,
   Crop,
   Download,
+  Heart,
   ImagePlus,
+  Mountain,
+  RefreshCw,
   Share2,
   Sparkles,
+  Sun,
   Tag,
+  Wind,
 } from "lucide-react-native";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
+  ActivityIndicator,
   ScrollView,
   StyleSheet,
   Text,
@@ -32,10 +40,19 @@ import { ScreenHeader } from "../components/ui/ScreenHeader";
 import { useTheme } from "../components/ui/ThemeContext";
 import { useToast } from "../components/ui/ToastContext";
 import {
+  DEVOTION_MOOD_LIST,
+  DEVOTION_MOODS,
+} from "../constants/mood-scriptures";
+import {
   getShareTemplatesForSeason,
   SHARE_RATIO_OPTIONS,
 } from "../constants/share-templates";
 import { FONT_FAMILY } from "../constants/theme";
+import {
+  pickRandomUnsplashPhoto,
+  UnsplashBackgroundPhoto,
+} from "../constants/unsplash-backgrounds";
+import { getTodayCheckin } from "../services/devotion-journal-service";
 import {
   captureVerseCardImage,
   cleanupTempImage,
@@ -44,6 +61,7 @@ import {
 } from "../services/share-image-service";
 import { useBibleReaderStore } from "../store/bible-reader-store";
 import {
+  DevotionMoodId,
   SeasonalThemeId,
   ShareDateFormat,
   ShareFontScale,
@@ -53,6 +71,14 @@ import {
 } from "../types";
 import { CropModeId } from "../utils/image-crop-math";
 import { formatBibleReference } from "../utils/reference-formatter";
+
+const MOOD_ICONS: Record<DevotionMoodId, typeof Sun> = {
+  peaceful: Sun,
+  grateful: Heart,
+  tired: CloudRain,
+  anxious: Wind,
+  seeking: Compass,
+};
 
 interface SelectedSourcePhoto {
   uri: string;
@@ -89,6 +115,11 @@ export default function ShareVerseScreen() {
     null
   );
   const [customPhotoUri, setCustomPhotoUri] = useState<string | null>(null);
+  const [unsplashPhoto, setUnsplashPhoto] =
+    useState<UnsplashBackgroundPhoto | null>(null);
+  const [unsplashLoading, setUnsplashLoading] = useState(false);
+  const failedUnsplashIdsRef = useRef<string[]>([]);
+
   const [cropModalOpen, setCropModalOpen] = useState(false);
   const [cropInitialMode, setCropInitialMode] = useState<CropModeId>("1:1");
   const [lastCropMode, setLastCropMode] = useState<CropModeId | null>(null);
@@ -97,11 +128,32 @@ export default function ShareVerseScreen() {
   const [textAlign, setTextAlign] = useState<ShareTextAlign>("left");
   const [dateFormat, setDateFormat] = useState<ShareDateFormat>("compact");
   const [showBrand, setShowBrand] = useState<boolean>(true);
+  const [showDevotionMood, setShowDevotionMood] = useState<boolean>(false);
+  const [selectedMood, setSelectedMood] = useState<DevotionMoodId>("peaceful");
+  const [todayCheckinMood, setTodayCheckinMood] =
+    useState<DevotionMoodId | null>(null);
   const [sharedAt] = useState<Date>(() => new Date());
   const [busyAction, setBusyAction] = useState<"share" | "save" | null>(null);
 
   const cardRef = useRef<React.ComponentRef<typeof View>>(null);
   const croppedTempUriRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    getTodayCheckin()
+      .then((checkin) => {
+        if (!active || !checkin) return;
+        setTodayCheckinMood(checkin.mood);
+        setSelectedMood(checkin.mood);
+      })
+      .catch(() => {
+        // Không chặn màn hình chia sẻ nếu chưa có check-in hôm nay
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -149,6 +201,42 @@ export default function ShareVerseScreen() {
     shareDraft.chapter,
     shareDraft.verses.map((v) => v.verse)
   );
+
+  const handleLoadRandomUnsplash = () => {
+    const exclude = unsplashPhoto
+      ? [unsplashPhoto.id, ...failedUnsplashIdsRef.current]
+      : [...failedUnsplashIdsRef.current];
+    const nextPhoto = pickRandomUnsplashPhoto(exclude);
+    setUnsplashPhoto(nextPhoto);
+    setUnsplashLoading(true);
+    setTemplateId("unsplash");
+  };
+
+  const handleUnsplashLoadEnd = () => {
+    setUnsplashLoading(false);
+  };
+
+  const handleUnsplashLoadError = () => {
+    if (unsplashPhoto) {
+      if (!failedUnsplashIdsRef.current.includes(unsplashPhoto.id)) {
+        failedUnsplashIdsRef.current = [
+          ...failedUnsplashIdsRef.current,
+          unsplashPhoto.id,
+        ];
+      }
+      // Tự động thử sang 1 ảnh khác tối đa 2 lần trước khi báo cần kết nối mạng
+      if (failedUnsplashIdsRef.current.length <= 2) {
+        const retryPhoto = pickRandomUnsplashPhoto(failedUnsplashIdsRef.current);
+        setUnsplashPhoto(retryPhoto);
+        return;
+      }
+    }
+    setUnsplashLoading(false);
+    showToast(
+      "Không tải được ảnh Unsplash lúc này (cần có mạng). Đang dùng nền màu dịu.",
+      "info"
+    );
+  };
 
   const handleSelectPhoto = async () => {
     const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -254,22 +342,22 @@ export default function ShareVerseScreen() {
           {
             label: "Nội dung trên ảnh",
             description:
-              "Mỗi ảnh luôn tự động đi kèm câu gốc, địa chỉ Kinh Thánh tiếng Việt chuẩn và thời gian chia sẻ.",
+              "Mỗi ảnh luôn tự động đi kèm câu gốc, địa chỉ Kinh Thánh tiếng Việt chuẩn, thời gian và nhãn Chia sẻ từ Trung Tín.",
           },
           {
-            label: "Mẫu nền & Bật/tắt Mùa lễ",
+            label: "Hình nền Unsplash ngẫu nhiên",
             description:
-              "Bạn có thể bật hoặc tắt nút Mùa lễ ngay tại đây để tạo thiệp trung tính dùng quanh năm mà không thay đổi giao diện chung của ứng dụng.",
+              "Chọn mẫu Unsplash để tải ngẫu nhiên một khung cảnh thiên nhiên tĩnh nguyện (cần kết nối mạng); bạn có thể bấm đổi ảnh khác bao nhiêu lần tùy thích.",
+          },
+          {
+            label: "Trạng thái Hôm nay với Chúa",
+            description:
+              "Bật tùy chọn Hôm nay với Chúa để gắn thêm huy hiệu tâm trạng tĩnh nguyện hôm nay (Bình an, Biết ơn, Mệt mỏi, Lo âu, Cần soi sáng) ngay trên thiệp ảnh.",
           },
           {
             label: "Cắt ảnh riêng từ máy",
             description:
-              "Chọn ảnh từ thư viện rồi cắt bằng trình cắt riêng theo tỷ lệ 1:1, 4:5, 9:16, 3:4, 16:9 hoặc Tự do (kèm xoay, lật và xem trước khung chữ).",
-          },
-          {
-            label: "Khung ảnh",
-            description:
-              "Vuông 1:1 phù hợp gửi tin nhắn, 4:5 đẹp khi đăng bài, 9:16 vừa trọn màn hình dọc.",
+              "Chọn ảnh từ thư viện rồi cắt bằng trình cắt riêng theo tỷ lệ 1:1, 4:5, 9:16, 3:4, 16:9 hoặc Tự do.",
           },
         ]}
       />
@@ -295,6 +383,10 @@ export default function ShareVerseScreen() {
               templateId={templateId}
               seasonId={effectiveSeasonId}
               customPhotoUri={customPhotoUri}
+              unsplashPhotoUri={unsplashPhoto?.url ?? null}
+              devotionMood={showDevotionMood ? selectedMood : null}
+              onBackgroundLoadEnd={handleUnsplashLoadEnd}
+              onBackgroundLoadError={handleUnsplashLoadError}
               ratio={ratio}
               fontScale={fontScale}
               textAlign={textAlign}
@@ -329,6 +421,7 @@ export default function ShareVerseScreen() {
               {templates.map((tpl) => {
                 const active = templateId === tpl.id;
                 const isPhoto = tpl.id === "photo";
+                const isUnsplash = tpl.id === "unsplash";
                 return (
                   <AppPressable
                     key={tpl.id}
@@ -338,6 +431,12 @@ export default function ShareVerseScreen() {
                           setTemplateId("photo");
                         } else {
                           void handleSelectPhoto();
+                        }
+                      } else if (isUnsplash) {
+                        if (unsplashPhoto && templateId !== "unsplash") {
+                          setTemplateId("unsplash");
+                        } else {
+                          handleLoadRandomUnsplash();
                         }
                       } else {
                         setTemplateId(tpl.id);
@@ -359,6 +458,12 @@ export default function ShareVerseScreen() {
                     >
                       {isPhoto ? (
                         <ImagePlus size={18} color="#ffffff" />
+                      ) : isUnsplash ? (
+                        unsplashLoading && active ? (
+                          <ActivityIndicator size="small" color="#f2d28b" />
+                        ) : (
+                          <Mountain size={18} color="#f2d28b" />
+                        )
                       ) : active ? (
                         <Check size={18} color={tpl.accentColor} />
                       ) : null}
@@ -381,6 +486,53 @@ export default function ShareVerseScreen() {
                 );
               })}
             </ScrollView>
+
+            {/* Thanh đổi ảnh ngẫu nhiên khi đang chọn hình nền Unsplash */}
+            {templateId === "unsplash" ? (
+              <View style={styles.unsplashBar}>
+                <View style={styles.unsplashInfoCol}>
+                  <Text
+                    numberOfLines={1}
+                    style={[styles.unsplashTitle, { color: theme.primary }]}
+                  >
+                    {unsplashPhoto?.labelVi ?? "Ảnh thiên nhiên ngẫu nhiên"}
+                  </Text>
+                  <Text
+                    numberOfLines={1}
+                    style={[styles.unsplashMeta, { color: theme.textSubtle }]}
+                  >
+                    {unsplashLoading
+                      ? "Đang tải hình nền từ Unsplash…"
+                      : "Hình nền ngẫu nhiên từ Unsplash"}
+                  </Text>
+                </View>
+
+                <AppPressable
+                  onPress={handleLoadRandomUnsplash}
+                  haptic="selection"
+                  accessibilityRole="button"
+                  accessibilityLabel="Đổi hình nền ngẫu nhiên khác từ Unsplash"
+                  style={[
+                    styles.unsplashShuffleBtn,
+                    {
+                      backgroundColor: theme.secondarySoft,
+                      borderColor: theme.secondary,
+                    },
+                  ]}
+                >
+                  {unsplashLoading ? (
+                    <ActivityIndicator size="small" color={theme.secondary} />
+                  ) : (
+                    <RefreshCw size={14} color={theme.secondary} />
+                  )}
+                  <Text
+                    style={[styles.photoToolLabel, { color: theme.primary }]}
+                  >
+                    Đổi ảnh khác
+                  </Text>
+                </AppPressable>
+              </View>
+            ) : null}
 
             {/* Thanh cắt lại / đổi ảnh khi đang dùng nền Ảnh từ máy */}
             {templateId === "photo" && sourcePhoto ? (
@@ -573,95 +725,191 @@ export default function ShareVerseScreen() {
             </View>
           </View>
 
-          {/* 4. Timestamp Format, Brand & Seasonal Toggle */}
-          <View style={styles.toggleRow}>
-            <AppPressable
-              onPress={() =>
-                setDateFormat((prev) =>
-                  prev === "compact" ? "full" : "compact"
-                )
-              }
-              haptic="selection"
-              accessibilityRole="button"
-              accessibilityLabel="Đổi định dạng thời gian chia sẻ"
-              style={[
-                styles.toggleChip,
-                { backgroundColor: theme.surfaceContainer },
-              ]}
-            >
-              <CalendarClock size={15} color={theme.secondary} />
-              <Text
-                numberOfLines={1}
-                style={[styles.toggleLabel, { color: theme.primary }]}
-              >
-                {dateFormat === "compact" ? "Ngày gọn" : "Có thứ"}
-              </Text>
-            </AppPressable>
-
-            <AppPressable
-              onPress={() => setShowBrand((prev) => !prev)}
-              haptic="selection"
-              accessibilityRole="button"
-              accessibilityState={{ selected: showBrand }}
-              accessibilityLabel="Bật hoặc tắt nhãn Trung Tín trên ảnh"
-              style={[
-                styles.toggleChip,
-                {
-                  backgroundColor: showBrand
-                    ? theme.secondarySoft
-                    : theme.surfaceContainer,
-                },
-              ]}
-            >
-              <Tag
-                size={15}
-                color={showBrand ? theme.secondary : theme.textSubtle}
-              />
-              <Text
-                numberOfLines={1}
-                style={[
-                  styles.toggleLabel,
-                  { color: showBrand ? theme.primary : theme.textMuted },
-                ]}
-              >
-                Nhãn Trung Tín
-              </Text>
-            </AppPressable>
-
-            {hasActiveSeason ? (
+          {/* 4. Timestamp Format, Brand, Today With God Mood & Seasonal Toggle */}
+          <View style={styles.sectionBlock}>
+            <View style={styles.toggleRow}>
               <AppPressable
-                onPress={handleToggleSeasonalTheme}
+                onPress={() =>
+                  setDateFormat((prev) =>
+                    prev === "compact" ? "full" : "compact"
+                  )
+                }
                 haptic="selection"
                 accessibilityRole="button"
-                accessibilityState={{ selected: useSeasonalTheme }}
-                accessibilityLabel="Bật hoặc tắt giao diện mùa lễ trên ảnh chia sẻ"
+                accessibilityLabel="Đổi định dạng thời gian chia sẻ"
+                style={[
+                  styles.toggleChip,
+                  { backgroundColor: theme.surfaceContainer },
+                ]}
+              >
+                <CalendarClock size={15} color={theme.secondary} />
+                <Text
+                  numberOfLines={1}
+                  style={[styles.toggleLabel, { color: theme.primary }]}
+                >
+                  {dateFormat === "compact" ? "Ngày gọn" : "Có thứ"}
+                </Text>
+              </AppPressable>
+
+              <AppPressable
+                onPress={() => setShowBrand((prev) => !prev)}
+                haptic="selection"
+                accessibilityRole="button"
+                accessibilityState={{ selected: showBrand }}
+                accessibilityLabel="Bật hoặc tắt nhãn Chia sẻ từ Trung Tín trên ảnh"
                 style={[
                   styles.toggleChip,
                   {
-                    backgroundColor: useSeasonalTheme
+                    backgroundColor: showBrand
                       ? theme.secondarySoft
                       : theme.surfaceContainer,
                   },
                 ]}
               >
-                <Sparkles
+                <Tag
                   size={15}
-                  color={useSeasonalTheme ? theme.secondary : theme.textSubtle}
+                  color={showBrand ? theme.secondary : theme.textSubtle}
+                />
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.toggleLabel,
+                    { color: showBrand ? theme.primary : theme.textMuted },
+                  ]}
+                >
+                  Chia sẻ từ Trung Tín
+                </Text>
+              </AppPressable>
+
+              <AppPressable
+                onPress={() => setShowDevotionMood((prev) => !prev)}
+                haptic="selection"
+                accessibilityRole="button"
+                accessibilityState={{ selected: showDevotionMood }}
+                accessibilityLabel="Bật hoặc tắt trạng thái Hôm nay với Chúa trên ảnh"
+                style={[
+                  styles.toggleChip,
+                  {
+                    backgroundColor: showDevotionMood
+                      ? theme.secondarySoft
+                      : theme.surfaceContainer,
+                  },
+                ]}
+              >
+                <Heart
+                  size={15}
+                  color={showDevotionMood ? theme.secondary : theme.textSubtle}
                 />
                 <Text
                   numberOfLines={1}
                   style={[
                     styles.toggleLabel,
                     {
-                      color: useSeasonalTheme
+                      color: showDevotionMood
                         ? theme.primary
                         : theme.textMuted,
                     },
                   ]}
                 >
-                  Mùa lễ
+                  Hôm nay với Chúa
                 </Text>
               </AppPressable>
+
+              {hasActiveSeason ? (
+                <AppPressable
+                  onPress={handleToggleSeasonalTheme}
+                  haptic="selection"
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: useSeasonalTheme }}
+                  accessibilityLabel="Bật hoặc tắt giao diện mùa lễ trên ảnh chia sẻ"
+                  style={[
+                    styles.toggleChip,
+                    {
+                      backgroundColor: useSeasonalTheme
+                        ? theme.secondarySoft
+                        : theme.surfaceContainer,
+                    },
+                  ]}
+                >
+                  <Sparkles
+                    size={15}
+                    color={
+                      useSeasonalTheme ? theme.secondary : theme.textSubtle
+                    }
+                  />
+                  <Text
+                    numberOfLines={1}
+                    style={[
+                      styles.toggleLabel,
+                      {
+                        color: useSeasonalTheme
+                          ? theme.primary
+                          : theme.textMuted,
+                      },
+                    ]}
+                  >
+                    Mùa lễ
+                  </Text>
+                </AppPressable>
+              ) : null}
+            </View>
+
+            {/* Chọn trạng thái Hôm nay với Chúa khi người dùng bật */}
+            {showDevotionMood ? (
+              <View style={styles.moodPickerBlock}>
+                <Text style={[styles.moodHint, { color: theme.textSubtle }]}>
+                  {todayCheckinMood
+                    ? `Đang lấy từ check-in hôm nay (${DEVOTION_MOODS[todayCheckinMood].label}) — bạn có thể đổi trạng thái khác:`
+                    : "Chọn trạng thái lòng bạn hôm nay với Chúa:"}
+                </Text>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.moodScroll}
+                >
+                  {DEVOTION_MOOD_LIST.map((moodId) => {
+                    const meta = DEVOTION_MOODS[moodId];
+                    const IconComp = MOOD_ICONS[moodId];
+                    const active = selectedMood === moodId;
+                    return (
+                      <AppPressable
+                        key={moodId}
+                        onPress={() => setSelectedMood(moodId)}
+                        haptic="selection"
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: active }}
+                        accessibilityLabel={`Chọn trạng thái ${meta.label}`}
+                        style={[
+                          styles.moodChip,
+                          {
+                            backgroundColor: active
+                              ? theme.primary
+                              : theme.surfaceLow,
+                            borderColor: active
+                              ? theme.primary
+                              : theme.borderSubtle,
+                          },
+                        ]}
+                      >
+                        <IconComp
+                          size={14}
+                          color={active ? "#e9c176" : theme.secondary}
+                        />
+                        <Text
+                          style={[
+                            styles.moodChipText,
+                            {
+                              color: active ? theme.onPrimary : theme.text,
+                            },
+                          ]}
+                        >
+                          {meta.label}
+                        </Text>
+                      </AppPressable>
+                    );
+                  })}
+                </ScrollView>
+              </View>
             ) : null}
           </View>
         </View>
@@ -717,6 +965,40 @@ export default function ShareVerseScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
+  },
+  unsplashBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+    marginTop: 4,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    borderRadius: 12,
+    backgroundColor: "rgba(168, 129, 47, 0.06)",
+  },
+  unsplashInfoCol: {
+    flex: 1,
+    gap: 2,
+  },
+  unsplashTitle: {
+    fontFamily: FONT_FAMILY.sansSemiBold,
+    fontSize: 12.5,
+  },
+  unsplashMeta: {
+    fontFamily: FONT_FAMILY.sansRegular,
+    fontSize: 11,
+  },
+  unsplashShuffleBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    minHeight: 36,
+    borderRadius: 10,
+    borderWidth: 1,
   },
   photoToolsRow: {
     flexDirection: "row",
@@ -872,6 +1154,32 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   toggleLabel: {
+    fontFamily: FONT_FAMILY.sansSemiBold,
+    fontSize: 12,
+  },
+  moodPickerBlock: {
+    gap: 8,
+    paddingTop: 4,
+  },
+  moodHint: {
+    fontFamily: FONT_FAMILY.sansRegular,
+    fontSize: 11.5,
+    lineHeight: 16,
+  },
+  moodScroll: {
+    gap: 8,
+    paddingVertical: 2,
+  },
+  moodChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  moodChipText: {
     fontFamily: FONT_FAMILY.sansSemiBold,
     fontSize: 12,
   },

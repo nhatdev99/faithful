@@ -1,7 +1,7 @@
 import * as DocumentPicker from "expo-document-picker";
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
-import { getSyncMetaValue } from "../db/migrations";
+import { getSyncMetaValue, setSyncMetaValue } from "../db/migrations";
 import { getUserDb } from "../db/user-db";
 import { BackupPayload } from "../types";
 import { getLocalDateKey } from "../utils/date-format";
@@ -12,6 +12,7 @@ import {
 } from "../utils/web-file-helpers";
 import { getAllDevotionCheckins } from "./devotion-journal-service";
 import { getAllHighlights } from "./highlight-service";
+import { getInviteRewardState, SYNC_META_KEYS } from "./invite-service";
 import { getNotes } from "./note-service";
 import { getLocalProfile } from "./profile-service";
 import { getSermons } from "./sermon-service";
@@ -34,8 +35,8 @@ export interface RestoreSummary {
 }
 
 /**
- * Thu thập toàn bộ dữ liệu cá nhân trong user_data.db thành gói sao lưu v3
- * (bao gồm nhật ký check-in hằng ngày và lịch sử Khiên Ân Điển).
+ * Thu thập toàn bộ dữ liệu cá nhân trong user_data.db thành gói sao lưu v5
+ * (bao gồm nhật ký check-in hằng ngày, lịch sử Khiên Ân Điển và kho Khiên dự phòng / mã mời).
  */
 export async function buildBackupPayload(): Promise<BackupPayload> {
   const db = await getUserDb();
@@ -50,6 +51,7 @@ export async function buildBackupPayload(): Promise<BackupPayload> {
     sermons,
     devotionCheckins,
     graceDays,
+    inviteState,
   ] = await Promise.all([
     getSyncMetaValue(db, "device_id"),
     getLocalProfile(),
@@ -61,11 +63,12 @@ export async function buildBackupPayload(): Promise<BackupPayload> {
     getSermons(),
     getAllDevotionCheckins(),
     getGraceDays(),
+    getInviteRewardState(),
   ]);
 
   return {
     app: "trung-tin-offline",
-    version: 4,
+    version: 5,
     exportedAt: new Date().toISOString(),
     deviceId: deviceId ?? undefined,
     data: {
@@ -78,12 +81,13 @@ export async function buildBackupPayload(): Promise<BackupPayload> {
       sermons,
       devotionCheckins,
       graceDays,
+      inviteState,
     },
   };
 }
 
 /**
- * Kiểm tra tính hợp lệ của dữ liệu đọc từ tệp sao lưu (tương thích ngược v1, v2, v3 và v4).
+ * Kiểm tra tính hợp lệ của dữ liệu đọc từ tệp sao lưu (tương thích ngược v1, v2, v3, v4 và v5).
  */
 export function parseAndValidateBackup(rawText: string): BackupPayload {
   let parsed: unknown;
@@ -101,7 +105,8 @@ export function parseAndValidateBackup(rawText: string): BackupPayload {
     (candidate.version !== 1 &&
       candidate.version !== 2 &&
       candidate.version !== 3 &&
-      candidate.version !== 4) ||
+      candidate.version !== 4 &&
+      candidate.version !== 5) ||
     !candidate.data
   ) {
     throw new Error("Tệp này không phải bản sao lưu của ứng dụng Trung Tín.");
@@ -130,6 +135,18 @@ export function parseAndValidateBackup(rawText: string): BackupPayload {
         ? data.devotionCheckins
         : [],
       graceDays: Array.isArray(data.graceDays) ? data.graceDays : [],
+      inviteState:
+        data.inviteState && typeof data.inviteState === "object"
+          ? {
+              myInviteCode: String(data.inviteState.myInviteCode ?? ""),
+              redeemedInviteCode: data.inviteState.redeemedInviteCode ?? null,
+              redeemedAt: data.inviteState.redeemedAt ?? null,
+              bonusShields: Math.max(
+                0,
+                Math.floor(Number(data.inviteState.bonusShields ?? 0) || 0)
+              ),
+            }
+          : undefined,
     },
   };
 }
@@ -306,6 +323,83 @@ export async function applyBackupPayload(
         gd.createdAt,
         gd.updatedAt ?? gd.createdAt
       );
+    }
+
+    if (data.inviteState) {
+      const incomingBonus = Math.max(
+        0,
+        Math.floor(Number(data.inviteState.bonusShields ?? 0) || 0)
+      );
+      if (mode === "replace") {
+        if (data.inviteState.myInviteCode) {
+          await setSyncMetaValue(
+            db,
+            SYNC_META_KEYS.myInviteCode,
+            data.inviteState.myInviteCode
+          );
+        }
+        if (data.inviteState.redeemedInviteCode) {
+          await setSyncMetaValue(
+            db,
+            SYNC_META_KEYS.redeemedInviteCode,
+            data.inviteState.redeemedInviteCode
+          );
+        } else {
+          await db.runAsync(
+            `DELETE FROM sync_meta WHERE key = ?`,
+            SYNC_META_KEYS.redeemedInviteCode
+          );
+        }
+        if (data.inviteState.redeemedAt) {
+          await setSyncMetaValue(
+            db,
+            SYNC_META_KEYS.redeemedAt,
+            data.inviteState.redeemedAt
+          );
+        } else {
+          await db.runAsync(
+            `DELETE FROM sync_meta WHERE key = ?`,
+            SYNC_META_KEYS.redeemedAt
+          );
+        }
+        await setSyncMetaValue(
+          db,
+          SYNC_META_KEYS.bonusShields,
+          String(incomingBonus)
+        );
+      } else {
+        const existingBonusRaw = await getSyncMetaValue(
+          db,
+          SYNC_META_KEYS.bonusShields
+        );
+        const existingBonus = Math.max(
+          0,
+          Number.parseInt(existingBonusRaw ?? "0", 10) || 0
+        );
+        await setSyncMetaValue(
+          db,
+          SYNC_META_KEYS.bonusShields,
+          String(Math.max(existingBonus, incomingBonus))
+        );
+        const existingRedeemed = await getSyncMetaValue(
+          db,
+          SYNC_META_KEYS.redeemedInviteCode
+        );
+        if (!existingRedeemed && data.inviteState.redeemedInviteCode) {
+          await setSyncMetaValue(
+            db,
+            SYNC_META_KEYS.redeemedInviteCode,
+            data.inviteState.redeemedInviteCode
+          );
+          if (data.inviteState.redeemedAt) {
+            await setSyncMetaValue(
+              db,
+              SYNC_META_KEYS.redeemedAt,
+              data.inviteState.redeemedAt
+            );
+          }
+        }
+      }
     }
   });
 

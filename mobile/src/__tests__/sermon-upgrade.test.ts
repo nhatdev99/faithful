@@ -197,8 +197,8 @@ describe("Nâng cấp Lưu bài giảng (WYSIWYG, trích dẫn nhiều câu, ả
     expect(SERMON_TEMPLATES.length).toBe(4);
   });
 
-  it("lưu trữ đầy đủ Schema v4 (ảnh bìa, mẫu bìa, diễn giả, nháp/đã lưu, ghim, khoảng nhiều câu), nhân bản & sao lưu v4 tương thích ngược", async () => {
-    expect(USER_DB_SCHEMA_VERSION).toBe(4);
+  it("lưu trữ đầy đủ Schema v4+ (ảnh bìa, mẫu bìa, diễn giả, nháp/đã lưu, ghim, khoảng nhiều câu), nhân bản & sao lưu v5 tương thích ngược", async () => {
+    expect(USER_DB_SCHEMA_VERSION).toBe(5);
 
     const created = await createSermon({
       title: "Bình An Trong Đêm Tối",
@@ -258,9 +258,9 @@ describe("Nâng cấp Lưu bài giảng (WYSIWYG, trích dẫn nhiều câu, ả
     expect(blogHtml).toContain("Thi Thiên 4:1–4");
     expect(blogHtml).toContain("MS. Nguyễn Văn A");
 
-    // Sao lưu v4 và khôi phục nguyên vẹn
+    // Sao lưu v5 và khôi phục nguyên vẹn
     const payload = await buildBackupPayload();
-    expect(payload.version).toBe(4);
+    expect(payload.version).toBe(5);
     const validated = parseAndValidateBackup(JSON.stringify(payload));
     expect(validated.data.sermons.length).toBe(2);
 

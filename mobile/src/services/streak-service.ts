@@ -15,9 +15,14 @@ import {
   WEEK_LABELS_VI,
 } from "../utils/date-format";
 import { generateLocalId } from "../utils/id";
+import {
+  consumeOneBonusShield,
+  getBonusShieldCount,
+} from "./invite-service";
 
 export const GRACE_SHIELD_COOLDOWN_DAYS = 14;
 export const GRACE_SHIELD_MIN_STREAK = 3;
+export const BONUS_SHIELD_MIN_STREAK = 1;
 
 interface StreakRow {
   current_streak: number;
@@ -180,36 +185,49 @@ export async function getGraceShieldStatus(
   enabled: boolean,
   now: Date = new Date()
 ): Promise<GraceShieldStatus> {
-  const days = await getGraceDays();
+  const [days, bonusShields] = await Promise.all([
+    getGraceDays(),
+    getBonusShieldCount(),
+  ]);
+  // Thời gian hồi 14 ngày chỉ tính theo Khiên tự hồi (không bị kéo dài khi tiêu thụ Khiên dự phòng)
+  const autoDays = days.filter((d) => d.reason !== "bonus_shield");
+  const lastAutoUsedDate = autoDays[0]?.graceDate ?? null;
   const lastUsedDate = days[0]?.graceDate ?? null;
 
-  if (!lastUsedDate) {
+  if (!lastAutoUsedDate) {
+    const autoAvailable = enabled;
     return {
       enabled,
-      available: enabled,
+      available: autoAvailable,
       cooldownDaysRemaining: 0,
-      lastUsedDate: null,
-      totalUsed: 0,
+      lastUsedDate,
+      totalUsed: days.length,
+      bonusShields,
+      totalAvailableShields: (autoAvailable ? 1 : 0) + bonusShields,
     };
   }
 
   const todayMs = parseDateKeyUTC(getLocalDateKey(now));
-  const lastMs = parseDateKeyUTC(lastUsedDate);
+  const lastMs = parseDateKeyUTC(lastAutoUsedDate);
   const daysSince = Math.max(0, Math.floor((todayMs - lastMs) / DAY_MS));
   const remaining = Math.max(0, GRACE_SHIELD_COOLDOWN_DAYS - daysSince);
+  const autoAvailable = enabled && remaining === 0;
 
   return {
     enabled,
-    available: enabled && remaining === 0,
+    available: autoAvailable,
     cooldownDaysRemaining: remaining,
     lastUsedDate,
     totalUsed: days.length,
+    bonusShields,
+    totalAvailableShields: (autoAvailable ? 1 : 0) + bonusShields,
   };
 }
 
 /**
- * Kiểm tra & tự động kích hoạt Khiên Ân Điển nếu người dùng lỡ đúng 1 ngày hôm qua
- * khi đang có chuỗi >= 3 ngày và khiên đã hết thời gian hồi 14 ngày.
+ * Kiểm tra & tự động kích hoạt Khiên Ân Điển nếu người dùng lỡ đúng 1 ngày hôm qua:
+ * 1. Ưu tiên Khiên tự hồi 14 ngày nếu đang sẵn sàng và chuỗi >= 3 ngày (`reason = 'auto_shield'`).
+ * 2. Nếu Khiên tự hồi đang hồi chiêu hoặc chuỗi mới đạt 1–2 ngày, tự dùng 1 Khiên dự phòng (`bonusShields > 0`, `reason = 'bonus_shield'`).
  */
 export async function evaluateAndApplyGraceShield(
   enabled: boolean,
@@ -217,6 +235,7 @@ export async function evaluateAndApplyGraceShield(
 ): Promise<{
   applied: boolean;
   protectedDate: string | null;
+  usedShieldKind: "auto_shield" | "bonus_shield" | null;
   streak: Streak;
 }> {
   const db = await getUserDb();
@@ -237,16 +256,15 @@ export async function evaluateAndApplyGraceShield(
   const readSet = new Set(readDates);
   const graceSet = new Set(graceDates);
 
-  // Chỉ kích hoạt khi: đã bật khiên, khiên sẵn sàng, hôm qua chưa đọc & chưa có khiên, và 2 ngày trước có đọc
+  // Chỉ kích hoạt khi: đã bật khiên, hôm qua chưa đọc & chưa có khiên, 2 ngày trước có đọc và hôm nay chưa đọc
   if (
     enabled &&
-    shieldStatus.available &&
+    (shieldStatus.available || shieldStatus.bonusShields > 0) &&
     !readSet.has(yesterdayKey) &&
     !graceSet.has(yesterdayKey) &&
     readSet.has(twoDaysAgoKey) &&
     !readSet.has(todayKey)
   ) {
-    // Kiểm tra chuỗi tính tới 2 ngày trước có đạt tối thiểu 3 ngày hay không
     const refDate = new Date(
       now.getFullYear(),
       now.getMonth(),
@@ -258,23 +276,41 @@ export async function evaluateAndApplyGraceShield(
       graceDates
     );
 
-    if (priorStreak.currentStreak >= GRACE_SHIELD_MIN_STREAK) {
-      const nowIso = now.toISOString();
-      await db.runAsync(
-        `INSERT OR IGNORE INTO grace_days (id, grace_date, reason, created_at, updated_at, deleted_at)
-         VALUES (?, ?, 'auto_shield', ?, ?, NULL)`,
-        generateLocalId("grace"),
-        yesterdayKey,
-        nowIso,
-        nowIso
-      );
+    const canUseAutoShield =
+      shieldStatus.available &&
+      priorStreak.currentStreak >= GRACE_SHIELD_MIN_STREAK;
+    const canUseBonusShield =
+      !canUseAutoShield &&
+      shieldStatus.bonusShields > 0 &&
+      priorStreak.currentStreak >= BONUS_SHIELD_MIN_STREAK;
 
-      const updatedStreak = await recalculateStreakFromHistory(now);
-      return {
-        applied: true,
-        protectedDate: yesterdayKey,
-        streak: updatedStreak,
-      };
+    if (canUseAutoShield || canUseBonusShield) {
+      const reason = canUseAutoShield ? "auto_shield" : "bonus_shield";
+      let readyToInsert = true;
+      if (canUseBonusShield) {
+        readyToInsert = await consumeOneBonusShield();
+      }
+
+      if (readyToInsert) {
+        const nowIso = now.toISOString();
+        await db.runAsync(
+          `INSERT OR IGNORE INTO grace_days (id, grace_date, reason, created_at, updated_at, deleted_at)
+           VALUES (?, ?, ?, ?, ?, NULL)`,
+          generateLocalId("grace"),
+          yesterdayKey,
+          reason,
+          nowIso,
+          nowIso
+        );
+
+        const updatedStreak = await recalculateStreakFromHistory(now);
+        return {
+          applied: true,
+          protectedDate: yesterdayKey,
+          usedShieldKind: reason,
+          streak: updatedStreak,
+        };
+      }
     }
   }
 
@@ -282,6 +318,7 @@ export async function evaluateAndApplyGraceShield(
   return {
     applied: false,
     protectedDate: null,
+    usedShieldKind: null,
     streak: currentStreak,
   };
 }

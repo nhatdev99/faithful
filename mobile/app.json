@@ -12,6 +12,7 @@
       "bundleIdentifier": "com.faithful.trungtin",
       "infoPlist": {
         "UIViewControllerBasedStatusBarAppearance": true,
+        "NSCameraUsageDescription": "Cho phép Trung Tín dùng camera để quét mã QR mời từ bạn bè.",
         "NSPhotoLibraryUsageDescription": "Ứng dụng cần quyền truy cập thư viện ảnh để bạn chọn ảnh nền hoặc ảnh đại diện.",
         "NSPhotoLibraryAddUsageDescription": "Ứng dụng cần quyền lưu hình ảnh câu Kinh Thánh vào thư viện ảnh của bạn."
       }
@@ -32,6 +33,12 @@
       "expo-font",
       "expo-sharing",
       "expo-image",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Cho phép Trung Tín dùng camera để quét mã QR mời từ bạn bè."
+        }
+      ],
       [
         "expo-asset",
         {

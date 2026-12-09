@@ -3,11 +3,12 @@ import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
+  CheckCircle2,
   Heart,
   Sparkles,
   Sun,
 } from "lucide-react-native";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Modal, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
@@ -15,6 +16,9 @@ import {
   OnboardingIconKind,
 } from "../../constants/onboarding-slides";
 import { FONT_FAMILY } from "../../constants/theme";
+import { getInviteRewardState } from "../../services/invite-service";
+import { useBibleReaderStore } from "../../store/bible-reader-store";
+import { InviteCodeRedeemBox } from "../invite/InviteCodeRedeemBox";
 import { AppButton } from "../ui/AppButton";
 import { AppPressable } from "../ui/AppPressable";
 import { BrandLogo } from "../ui/BrandLogo";
@@ -61,7 +65,24 @@ export function WelcomeSplashGuide({
 }: WelcomeSplashGuideProps) {
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
+  const bumpDomain = useBibleReaderStore((s) => s.bumpDomain);
   const [stepIndex, setStepIndex] = useState(0);
+  const [redeemedCode, setRedeemedCode] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!visible) return;
+    let active = true;
+    getInviteRewardState()
+      .then((state) => {
+        if (active) setRedeemedCode(state.redeemedInviteCode);
+      })
+      .catch(() => {
+        // Không chặn onboarding nếu chưa tải được trạng thái mã mời
+      });
+    return () => {
+      active = false;
+    };
+  }, [visible]);
 
   const slide = ONBOARDING_SLIDES[stepIndex] ?? ONBOARDING_SLIDES[0];
   const isFirst = stepIndex === 0;
@@ -134,6 +155,7 @@ export function WelcomeSplashGuide({
           style={styles.scroll}
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
         >
           <View style={styles.heroWrap}>
             <SlideMedallion icon={slide.icon} />
@@ -190,6 +212,34 @@ export function WelcomeSplashGuide({
               {slide.guideTip}
             </Text>
           </View>
+
+          {/* Optional Invite Code / QR Entry on Final Slide (100% skip-friendly) */}
+          {isLast ? (
+            redeemedCode ? (
+              <View
+                style={[
+                  styles.tipRow,
+                  {
+                    backgroundColor: theme.card,
+                    borderColor: theme.secondary,
+                  },
+                ]}
+              >
+                <CheckCircle2 size={16} color={theme.secondary} />
+                <Text style={[styles.tipText, { color: theme.primary }]}>
+                  Đã nhận +1 Khiên Ân Điển dự phòng từ mã mời {redeemedCode}.
+                </Text>
+              </View>
+            ) : (
+              <InviteCodeRedeemBox
+                compact
+                onRedeemed={(res) => {
+                  setRedeemedCode(res.code);
+                  bumpDomain("streak");
+                }}
+              />
+            )
+          ) : null}
         </ScrollView>
 
         {/* Bottom Progress Dots & Navigation Buttons */}

@@ -15,8 +15,7 @@ export default async function InviteCodeOpenGraphImage({
   params: Promise<{ code: string }>;
 }) {
   const { code: rawCode } = await params;
-  const decoded = decodeURIComponent(rawCode || "");
-  const normalized = normalizeInviteCode(decoded);
+  const normalized = normalizeInviteCode(rawCode);
   const valid = Boolean(normalized && isValidInviteCode(normalized));
 
   return renderFaithfulOgImage({

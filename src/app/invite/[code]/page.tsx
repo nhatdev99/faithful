@@ -32,8 +32,7 @@ export async function generateMetadata({
   params,
 }: InviteCodePageProps): Promise<Metadata> {
   const { code: rawCode } = await params;
-  const decoded = decodeURIComponent(rawCode || "");
-  const normalized = normalizeInviteCode(decoded);
+  const normalized = normalizeInviteCode(rawCode);
   const valid = Boolean(normalized && isValidInviteCode(normalized));
 
   const title = valid
@@ -68,8 +67,7 @@ export async function generateMetadata({
 
 export default async function InviteCodePage({ params }: InviteCodePageProps) {
   const { code: rawCode } = await params;
-  const decoded = decodeURIComponent(rawCode || "");
-  const normalized = normalizeInviteCode(decoded);
+  const normalized = normalizeInviteCode(rawCode);
   const isValid = Boolean(normalized && isValidInviteCode(normalized));
   const shareUrl = isValid && normalized ? buildInviteShareUrl(normalized) : null;
 
